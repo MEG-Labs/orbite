@@ -589,7 +589,9 @@ export function installerLot9(c) {
   const contactDe = u => S.personnes.find(p => p.nature === 'Organisation' && p.compagnie_id === u.id);
   // Compagnie d’une personne : sa compagnie, sinon celle de son département.
   const compagniePersonne = p => parId(S.unites, p.compagnie_id) || (p.departement_id ? compagnieDe(p.departement_id) : null);
-  const membres = u => { const un = sousUnites(u.id); return S.personnes.filter(p => p.nature !== 'Organisation' && (p.compagnie_id === u.id || (p.departement_id && un.has(p.departement_id)))); };
+  // Membres d’une compagnie : toute personne qui l’a parmi ses compagnies (lot 16 : plusieurs possibles).
+  const membres = u => { const un = sousUnites(u.id); return S.personnes.filter(p => p.nature !== 'Organisation' && c.compagniesDe(p).some(x => x.compagnie_id === u.id || (x.departement_id && un.has(x.departement_id)))); };
+  const depDans = (p, u) => { const un = sousUnites(u.id); return c.compagniesDe(p).find(x => x.compagnie_id === u.id || (x.departement_id && un.has(x.departement_id)))?.departement_id || null; };
   // Organisations saisies comme « personnes » sans compagnie correspondante : à convertir.
   // Poste d’une personne : son poste dans l’organigramme, sinon l’ancienne fonction saisie en texte.
   const posteDe = p => S.titulaires.filter(t => t.personne_id === p.id).map(t => parId(S.postes, t.poste_id)?.titre).filter(Boolean).join(', ') || p.fonction || '';
@@ -599,12 +601,13 @@ export function installerLot9(c) {
     const f = S.filtres; const sous = f.sous || 'compagnies';
     if (f.compagnieId && !parId(S.unites, f.compagnieId)) f.compagnieId = null;
     const tete = `<div class="entete-vue"><div><h1>Parties prenantes</h1><p class="sous-titre">Compagnies, personnes et organigramme : une compagnie n’existe qu’une fois, partout.</p></div></div>
-      <div class="outils"><div class="onglets" role="tablist">${[['compagnies', 'Compagnies'], ['personnes', 'Personnes'], ['fiches', 'Fiches'], ['organigramme', 'Organigramme']].map(([k, l]) => `<button aria-pressed="${sous === k}" data-sous="${k}">${l}</button>`).join('')}</div></div>`;
+      <div class="outils"><div class="onglets" role="tablist">${[['compagnies', 'Compagnies'], ['personnes', 'Personnes'], ['fiches', 'Fiches'], ['grades', 'Par grade'], ['organigramme', 'Organigramme']].map(([k, l]) => `<button aria-pressed="${sous === k}" data-sous="${k}">${l}</button>`).join('')}</div></div>`;
     if (sous === 'organigramme') {
       v.innerHTML = tete + '<div class="sous-vue-org"></div>';
       c.vueOrganigramme(v.querySelector('.sous-vue-org'));
     } else if (sous === 'personnes') { v.innerHTML = tete + vuePersonnes(); brancherPersonnes(v); }
     else if (sous === 'fiches') { v.innerHTML = tete + '<div class="sous-vue-fiches"></div>'; c.vueFiches(v.querySelector('.sous-vue-fiches')); } // lot 15
+    else if (sous === 'grades') { v.innerHTML = tete + '<div class="sous-vue-grades"></div>'; c.vueGrades(v.querySelector('.sous-vue-grades')); } // lot 16
     else if (f.compagnieId) { v.innerHTML = tete + pageCompagnie(parId(S.unites, f.compagnieId)); brancherCompagnie(v); }
     else { v.innerHTML = tete + vueCompagnies(); brancherCompagnies(v); }
     v.querySelectorAll('[data-sous]').forEach(b => b.onclick = () => { S.filtres = { sous: b.dataset.sous }; rendre(); window.scrollTo(0, 0); });
@@ -662,7 +665,7 @@ export function installerLot9(c) {
     const meDoit = S.actions.filter(a => ouvert(a) && (ids.has(a.delegue_a_id) || ids.has(a.en_attente_de_id)));
     const jeDois = S.actions.filter(a => ouvert(a) && ids.has(a.promis_a_id));
     const arbre = (id, niv) => S.unites.filter(x => x.parent_id === id).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(x => {
-      const n = S.personnes.filter(p => p.departement_id === x.id).length;
+      const n = S.personnes.filter(p => c.compagniesDe(p).some(l => l.departement_id === x.id)).length;
       return `<li class="ligne" data-unite-cie="${x.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto;padding-left:${14 + niv * 18}px"><div><div class="titre">${esc(x.nom)}</div><div class="meta"><span>${esc(x.categorie)}</span>${x.code ? `<span>${esc(x.code)}</span>` : ''}</div></div><div class="droite">${n ? pluriel(n, 'personne') : ''}</div></li>` + arbre(x.id, niv + 1);
     }).join('');
     const deps = arbre(u.id, 0);
@@ -672,7 +675,7 @@ export function installerLot9(c) {
         <div class="boutons-entete"><button class="btn" data-org-cie>Organigramme</button><button class="btn primaire" data-modif-cie>Modifier</button></div></div>
       <div class="grille">
         <div class="colonne">
-          ${bloc('Personnes', m.length, m.length ? `<ul class="lignes">${m.map(p => `<li class="ligne" data-pers-cie="${p.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${esc(p.nom)}</div><div class="meta">${[posteDe(p), parId(S.unites, p.departement_id)?.nom].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></div><div class="droite">${esc(p.courriel || '')}</div></li>`).join('')}</ul>` : vide('Personne pour l’instant.'), '<button class="btn" data-aj-pers-cie>Ajouter</button>')}
+          ${bloc('Personnes', m.length, m.length ? `<ul class="lignes">${m.map(p => `<li class="ligne" data-pers-cie="${p.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${esc(p.nom)}</div><div class="meta">${[posteDe(p), parId(S.unites, depDans(p, u))?.nom].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div></div><div class="droite">${esc(p.courriel || '')}</div></li>`).join('')}</ul>` : vide('Personne pour l’instant.'), '<button class="btn" data-aj-pers-cie>Ajouter</button>')}
           ${bloc('Départements et équipes', S.unites.filter(x => sousUnites(u.id).has(x.id)).length - 1, deps ? `<ul class="lignes">${deps}</ul>` : vide('Aucun département. Ils apparaissent aussi dans l’organigramme.'), '<button class="btn" data-aj-dep-cie>Ajouter</button>')}
         </div>
         <div class="colonne">
@@ -724,14 +727,14 @@ export function installerLot9(c) {
   function vuePersonnes() {
     const f = S.filtres, q = norm(f.qp), cie = f.ciePers || '';
     const gens = S.personnes.filter(p => p.nature !== 'Organisation')
-      .filter(p => (!q || norm([p.nom, posteDe(p), p.courriel].join(' ')).includes(q)) && (!cie || (cie === 'aucune' ? !compagniePersonne(p) : compagniePersonne(p)?.id === cie)))
+      .filter(p => (!q || norm([p.nom, posteDe(p), p.courriel].join(' ')).includes(q)) && (!cie || (cie === 'aucune' ? !c.compagniesDe(p).length : c.compagniesDe(p).some(x => x.compagnie_id === cie))))
       .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     return `<div class="outils"><input type="search" id="qp" placeholder="Chercher une personne" value="${esc(f.qp || '')}" aria-label="Chercher une personne">
         <select id="ciePers" aria-label="Compagnie"><option value="">Toutes les compagnies</option><option value="aucune" ${cie === 'aucune' ? 'selected' : ''}>Sans compagnie</option>${compagnies().map(u => `<option value="${u.id}" ${u.id === cie ? 'selected' : ''}>${esc(u.nom)}</option>`).join('')}</select>
         <button class="btn primaire" data-aj-pers>Ajouter une personne</button></div>
       ${bloc(pluriel(gens.length, 'personne'), null, gens.length ? `<table class="tableau"><thead><tr><th>Nom</th><th>Compagnie</th><th class="opt">Poste et département</th><th class="opt">Courriel</th><th>Me doit</th></tr></thead><tbody>
         ${gens.map(p => { const n = S.actions.filter(a => ouvert(a) && (a.delegue_a_id === p.id || a.en_attente_de_id === p.id)).length;
-          return `<tr data-pers="${p.id}" tabindex="0"><td>${c.pastilleFiche(p)}${esc(p.nom)}${p.nature === 'Équipe' ? ' <span class="pastille">Équipe</span>' : ''}</td><td>${esc(compagniePersonne(p)?.nom || '—')}</td><td class="opt">${esc([posteDe(p), parId(S.unites, p.departement_id)?.nom].filter(Boolean).join(' · '))}</td><td class="opt">${esc(p.courriel || '')}</td><td>${n || ''}</td></tr>`; }).join('')}
+          return `<tr data-pers="${p.id}" tabindex="0"><td>${c.pastilleFiche(p)}${esc(p.nom)}${p.nature === 'Équipe' ? ' <span class="pastille">Équipe</span>' : ''}</td><td>${esc(c.compagniesDe(p).map(x => parId(S.unites, x.compagnie_id)?.nom).filter(Boolean).join(' · ') || '—')}</td><td class="opt">${esc([posteDe(p), parId(S.unites, p.departement_id)?.nom].filter(Boolean).join(' · '))}</td><td class="opt">${esc(p.courriel || '')}</td><td>${n || ''}</td></tr>`; }).join('')}
         </tbody></table>` : vide('Aucune personne pour ces filtres.'))}`;
   }
   function brancherPersonnes(v) {

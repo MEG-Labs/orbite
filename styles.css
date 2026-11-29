@@ -1232,28 +1232,71 @@ body.en-presentation { overflow: hidden; }
 
 /* ---------- Lot 15 · Fiches personnes ---------- */
 .fiche-perso[hidden] { display: none !important; }
-.fiche-perso .case-titulaire span { flex-direction: row; display: flex; gap: 8px; align-items: center; color: var(--craie); font-size: 14px; }
+.fiche-perso .case-titulaire { align-self: end; padding-bottom: 8px; cursor: pointer; }
+.fiche-perso .case-titulaire span { color: var(--craie); font-size: 13.5px; }
 .fiche-perso .boutons-fiche .rangee { display: flex; gap: 8px; flex-wrap: wrap; }
 .fiche-perso .boutons-fiche .aide { font-size: 12px; color: var(--brume); }
 .apercu-fiche { margin-top: 4px; }
-/* La pièce : papier clair, peu importe le thème (même rendu à l’écran et à l’impression). */
-.carte-fiche { background: #faf8f3; color: #26241f; border: 1px solid #2b2924; max-width: 560px; font: 14px/1.45 var(--sans);
-  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.carte-fiche .cf-bandeau { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; font: 700 13px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-.carte-fiche .cf-bandeau span { font-weight: 400; opacity: .8; }
-.carte-fiche .cf-corps { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 14px 14px 6px; align-items: start; }
-.carte-fiche h3 { margin: 0 0 2px; font: 700 20px/1.2 var(--sans); color: #26241f; }
-.carte-fiche .cf-numero { font: 13px var(--mono); color: #57534a; margin-bottom: 8px; }
-.carte-fiche .cf-ligne { font-size: 14px; }
-.carte-fiche b { font-weight: 700; margin-right: 4px; }
-.carte-fiche .cf-insigne { text-align: center; }
-.carte-fiche .cf-insigne svg { display: block; }
-.carte-fiche .cf-code { font: 700 13px var(--mono); margin-top: 2px; }
-.carte-fiche .cf-grade, .carte-fiche .cf-ns, .carte-fiche .cf-notes { padding: 8px 14px; border-top: 1px solid #e0dccf; }
-.carte-fiche .cf-aide { color: #57534a; font-size: 13px; }
-.carte-fiche .cf-ns { display: flex; gap: 12px; align-items: center; }
-.carte-fiche .cf-ns-code { font: 700 15px var(--mono); border: 2px solid #26241f; padding: 4px 8px; white-space: nowrap; }
-.carte-fiche .cf-notes p { margin: 4px 0 0; }
+/* La carte, format passeport (page d’identité ISO ID-3 : 125 × 88 mm). Mesures internes en cqw : 1 cqw = 1,25 mm à
+   la taille réelle, donc la carte garde ses proportions exactes à l’écran. Papier clair, peu importe le thème. */
+.passeport { position: relative; container-type: inline-size; width: min(100%, 125mm); aspect-ratio: 125 / 88; background: #faf8f3; color: #26241f;
+  border: 1px solid #2b2924; border-radius: 2.6cqw; overflow: hidden; display: flex; flex-direction: column; font-family: var(--sans);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  background-image: repeating-linear-gradient(135deg, rgba(38,36,31,.025) 0 0.4cqw, transparent 0.4cqw 1.6cqw); }
+.passeport .pp-bandes { display: flex; height: 3.6cqw; flex: none; }
+.passeport .pp-bandes i { flex: 1 1 0; }
+.passeport .pp-tete { display: flex; justify-content: space-between; padding: 1.4cqw 3.2cqw 0.6cqw; font: 700 1.9cqw/1.2 var(--mono);
+  letter-spacing: .12em; text-transform: uppercase; color: #57534a; flex: none; }
+.passeport .pp-tete i { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.passeport .pp-corps { flex: 1; display: grid; grid-template-columns: 25.6cqw minmax(0, 1fr); gap: 3.2cqw; padding: 0.4cqw 3.2cqw; min-height: 0; }
+.passeport .pp-photo { display: flex; flex-direction: column; align-items: center; gap: 0.6cqw; }
+.passeport .pp-photo svg { width: 100%; height: auto; display: block; }
+.passeport .pp-photo b { font: 700 2.4cqw/1 var(--mono); }
+.passeport .pp-sans { margin-top: 10cqw; font: 1.9cqw var(--mono); color: #57534a; text-align: center; }
+.passeport .pp-champs { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6cqw 2.4cqw; align-content: start; }
+.passeport .pp-sphere { grid-column: span 2; }
+.passeport .pp-champ { min-width: 0; }
+.passeport .pp-champ.large { grid-column: 1 / -1; }
+.passeport dt { font: 1.45cqw/1.2 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #6b665b; }
+.passeport dd { margin: 0.1cqw 0 0; font-size: 2.1cqw; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.passeport .pp-nom dd { font-size: 3.1cqw; font-weight: 700; }
+.passeport .pp-ns dd { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 2cqw; }
+.passeport .pp-doms dd { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.passeport .pp-dom { display: inline-flex; align-items: center; gap: 0.6cqw; margin-right: 1.6cqw; }
+.passeport .pp-dom i { width: 1.6cqw; height: 1.6cqw; border: 1px solid rgba(38,36,31,.35); display: inline-block; }
+.passeport .pp-pied { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 1.6cqw;
+  padding: 1cqw 3.2cqw 1.6cqw; border-top: 1px solid #e0dccf; }
+.passeport .pp-mrz { min-width: 0; font: 2.2cqw/1.35 "OCR-B", Consolas, "Courier New", monospace; letter-spacing: .05em; color: #3d3a33;
+  white-space: pre; overflow: hidden; }
+/* Code-barres Code 128 du n° personnel (RM-AAAA-II-NNN, 14 caractères) : 209 modules zone de silence comprise, sur
+   40 cqw = 50 mm, soit 0,24 mm par module à l’impression. Fond transparent : les barres noires se lisent sur le papier crème. */
+.passeport .pp-cb { flex: none; width: 40cqw; display: flex; flex-direction: column; align-items: center; background: transparent; }
+.passeport .pp-cb svg { width: 100%; height: 6.4cqw; display: block; background: transparent; }
+.passeport .pp-cb span { font: 1.6cqw/1.2 var(--mono); letter-spacing: .12em; color: #26241f; }
+.passeport .pp-cb .pp-cb-vide { font: 1.45cqw/1.3 var(--mono); letter-spacing: 0; color: #6b665b; text-align: center; padding: 1.2cqw 0.8cqw; border: 1px dashed #c9c4b6; background: transparent; }
+.passeport .pp-numero { font: 700 2.1cqw var(--mono); letter-spacing: .02em; }
+.passeport .pp-expiree { color: #a63a2e; font-weight: 700; }
+.passeport .pp-bientot { color: #9a6b00; font-weight: 700; }
+/* Tampon « EXPIRÉE » : en travers de la carte, rouge, comme un tampon encreur */
+.passeport .pp-tampon { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-14deg); z-index: 2; pointer-events: none;
+  font: 800 7cqw/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: rgba(166, 58, 46, .85);
+  border: 0.7cqw solid rgba(166, 58, 46, .85); border-radius: 1.2cqw; padding: 1cqw 3cqw; mix-blend-mode: multiply; }
+/* Barre verticale de domaines (listes) : une bande par domaine, à parts égales */
+.barre-doms { display: flex; flex-direction: column; width: 6px; align-self: stretch; flex: none; border-radius: 1px; overflow: hidden; }
+.barre-doms i { flex: 1 1 0; }
+/* Choix des domaines dans la fiche */
+.choix-domaines { display: flex; flex-wrap: wrap; gap: 6px; }
+.puce-dom { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border: 1px solid var(--acier); border-radius: var(--r); cursor: pointer; font-size: 13.5px; color: var(--craie); }
+.puce-dom input { width: 16px; height: 16px; padding: 0; accent-color: var(--orange); }
+.puce-dom i { width: 12px; height: 12px; background: var(--dom); display: inline-block; }
+.puce-dom:has(input:checked) { border-color: var(--dom); background: color-mix(in srgb, var(--dom) 18%, transparent); }
+/* Autres compagnies (lot 16) */
+.autres-cies[hidden] { display: none !important; }
+.autres-cies .lignes-cies { display: flex; flex-direction: column; gap: 6px; }
+.autres-cies .rangee-cie { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
+.autres-cies .aide { font-size: 13px; color: var(--brume); }
+.autres-cies [data-ac-ajout] { justify-self: start; }
+@media (max-width: 760px) { .autres-cies .rangee-cie { grid-template-columns: 1fr auto; } .autres-cies .rangee-cie [data-ac-dep] { grid-column: 1; } }
 /* Listes : pastille 24 px + code */
 .pastille-grade { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; vertical-align: middle; font: 700 11px var(--mono); color: var(--brume); }
 .pastille-grade svg { display: block; }
@@ -1261,15 +1304,14 @@ body.en-presentation { overflow: hidden; }
 .ns-resume { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
 .ns-resume .aide { font-size: 13px; color: var(--brume); margin-left: 6px; }
 .grille-fiches { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.fiche-mini { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 12px; background: var(--coque); border: 1px solid var(--acier);
-  border-left: 6px solid var(--dom); cursor: pointer; border-radius: var(--r); }
-.fiche-mini:hover { border-color: var(--brume); border-left-color: var(--dom); }
+.fiche-mini { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 12px 10px 8px; background: var(--coque); border: 1px solid var(--acier);
+  cursor: pointer; border-radius: var(--r); }
+.fiche-mini:hover { border-color: var(--brume); }
 .fiche-mini svg { flex: none; }
 .fm-texte { display: flex; flex-direction: column; min-width: 0; }
 .fm-texte b { font-size: 15px; }
 .fm-texte small { font: 12px/1.4 var(--mono); color: var(--brume); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-texte .fm-rel { font-family: var(--sans); font-style: italic; }
-@media (max-width: 760px) { .carte-fiche .cf-corps { grid-template-columns: 1fr; } .carte-fiche .cf-insigne { text-align: left; } }
 /* Impression : la fiche seule */
 #impressionFiche { display: none; }
 @media print {
@@ -1277,6 +1319,43 @@ body.en-presentation { overflow: hidden; }
   body.imprime-fiche > *:not(#impressionFiche) { display: none !important; }
   body.imprime-fiche::after { display: none !important; }
   body.imprime-fiche #impressionFiche { display: block; padding: 0; }
-  body.imprime-fiche .carte-fiche { max-width: none; border-color: #26241f; }
+  body.imprime-fiche .passeport { width: 125mm; }
   @page { margin: 15mm; }
 }
+
+/* ---------- Lot 16 · Organigramme par grade ---------- */
+.case-vides { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--brume); }
+.case-vides input { width: 16px; height: 16px; padding: 0; accent-color: var(--orange); }
+.org-grades { display: flex; flex-direction: column; gap: 14px; }
+.og-classe { border: 1px solid var(--acier); background: var(--coque); }
+.og-classe.direction { border-color: #6b5a2e; }
+.og-classe > header { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--acier);
+  font: 13px var(--mono); color: var(--brume); }
+.og-classe > header b { color: var(--craie); }
+.og-classe.direction > header b { color: #d8b45e; }
+.og-rang { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; align-items: center; padding: 8px 14px; border-top: 1px solid rgba(143,168,184,.12); }
+.og-rang:first-of-type { border-top: 0; }
+.og-rang.vide { opacity: .45; }
+.og-insigne { display: flex; gap: 10px; align-items: center; }
+.og-insigne svg { flex: none; }
+.og-insigne b { display: block; font-size: 14.5px; }
+.og-insigne small { font: 12px var(--mono); color: var(--brume); }
+.og-titulaires { display: flex; flex-wrap: wrap; gap: 8px; }
+.og-titulaires .aide { font-size: 13px; color: var(--brume); }
+.og-titulaire { display: flex; gap: 8px; align-items: stretch; text-align: left; padding: 6px 10px 6px 6px; background: var(--coque-2); border: 1px solid var(--acier);
+  border-radius: var(--r); cursor: pointer; max-width: 260px; }
+.og-titulaire:hover { border-color: var(--brume); }
+.og-titulaire span { display: flex; flex-direction: column; min-width: 0; }
+.og-titulaire b { font-size: 14px; }
+.og-titulaire small { font: 12px var(--mono); color: var(--brume); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-ligne { display: flex; align-items: center; gap: 10px; color: #d8b45e; font: 12px var(--mono); }
+.og-ligne::before, .og-ligne::after { content: ""; flex: 1; border-top: 2px dashed #6b5a2e; }
+@media (max-width: 760px) { .og-rang { grid-template-columns: 1fr; gap: 8px; } }
+
+/* ---------- Lot 16 · Validité des cartes ---------- */
+.fm-texte .val-expiree, .fm-texte .val-bientot { font-weight: 700; }
+.fm-texte .val-expiree { color: var(--rouge); }
+.fm-texte .val-bientot { color: var(--jaune); }
+.og-titulaire.expiree { border: 1px dashed var(--rouge); }
+.og-titulaire.bientot { border-color: var(--jaune); }
+.pastille-grade.expiree b { color: var(--rouge); }

@@ -836,9 +836,10 @@ export function installerModules(c) {
     if (!u) return null;
     const unites = sousUnites(u.id), cie = compagnieDe(u.id), estCie = !u.parent_id;
     // Une personne est gardée si elle appartient à la compagnie (ou si sa compagnie n’est pas renseignée).
-    const garderPersonne = x => !x.compagnie_id || x.compagnie_id === cie;
+    const ciesDe = x => c.compagniesDe(x).map(l => compagnieDe(l.compagnie_id)); // lot 16 : plusieurs compagnies
+    const garderPersonne = x => { const l = ciesDe(x); return !l.length || l.includes(cie); };
     const tousTit = pid => S.titulaires.filter(t => t.poste_id === pid).map(t => parId(S.personnes, t.personne_id)).filter(Boolean);
-    const postes = new Set(S.postes.filter(p => unites.has(p.unite_id) || (estCie && tousTit(p.id).some(x => x.compagnie_id === cie))).map(p => p.id));
+    const postes = new Set(S.postes.filter(p => unites.has(p.unite_id) || (estCie && tousTit(p.id).some(x => ciesDe(x).includes(cie)))).map(p => p.id));
     return { postes, unites, garderPersonne };
   }
   const titulaires = pid => { const pr = perimetre(); return S.titulaires.filter(t => t.poste_id === pid).map(t => parId(S.personnes, t.personne_id)).filter(Boolean).filter(x => !pr || pr.garderPersonne(x)); };
@@ -1009,7 +1010,8 @@ export function installerModules(c) {
     let titChoisis = new Set([...selT.selectedOptions].map(o => o.value));
     selT.addEventListener('change', () => { titChoisis = new Set([...selT.selectedOptions].map(o => o.value)); });
     const lbT = selT.closest('label').querySelector('span');
-    const cieDePersonne = x => x.compagnie_id ? compagnieDe(x.compagnie_id) : x.departement_id ? compagnieDe(x.departement_id) : null;
+    // Lot 16 : une personne peut avoir plusieurs compagnies.
+    const ciesDePersonne = x => c.compagniesDe(x).map(l => compagnieDe(l.compagnie_id)).filter(Boolean);
     const remplirTit = () => {
       const cieId = selU.value && compagnieDe(selU.value), cie = cieId && parId(S.unites, cieId);
       const tri = l => l.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -1017,8 +1019,8 @@ export function installerModules(c) {
       const pers = S.personnes.filter(x => x.nature !== 'Organisation');
       const groupe = (lib, l, suf) => l.length ? `<optgroup label="${esc(lib)}">${tri(l).map(x => opt(x, suf)).join('')}</optgroup>` : '';
       if (!cieId) { selT.innerHTML = groupe('Toutes les personnes', pers); lbT.textContent = 'Titulaires (choisis l’unité pour ne voir que sa compagnie · Ctrl ou Cmd pour plusieurs)'; return; }
-      const deCie = pers.filter(x => cieDePersonne(x) === cieId), sans = pers.filter(x => !cieDePersonne(x));
-      const autres = pers.filter(x => cieDePersonne(x) && cieDePersonne(x) !== cieId && titChoisis.has(x.id));
+      const deCie = pers.filter(x => ciesDePersonne(x).includes(cieId)), sans = pers.filter(x => !ciesDePersonne(x).length);
+      const autres = pers.filter(x => ciesDePersonne(x).length && !ciesDePersonne(x).includes(cieId) && titChoisis.has(x.id));
       selT.innerHTML = groupe(cie?.nom || 'Compagnie', deCie) + groupe('Sans compagnie', sans) + groupe('Autre compagnie (déjà titulaire)', autres, ' ⚠');
       lbT.textContent = `Titulaires : ${cie?.nom || 'compagnie'} et personnes sans compagnie (Ctrl ou Cmd pour plusieurs)`;
     };

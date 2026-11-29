@@ -1,16 +1,21 @@
-// ORBITE · Lot 15 : fiches personnes (« pièces ») dans Parties prenantes.
-// Une fiche n’est pas un nouvel objet : c’est la personne du répertoire (table `personnes`), enrichie de six colonnes
-// (migration supabase/migrations/20261129_fiches_personnes.sql) :
-//   numero_personnel  P-0001… attribué par la base au premier grade enregistré, jamais modifié ensuite
-//   domaine_id        domaine de vie (table `domaines`, la même que pour les tâches et projets); sa couleur = le bandeau
+// ORBITE · Lot 15 (+ lot 16) : fiches personnes (« pièces ») dans Parties prenantes.
+// Une fiche n’est pas un nouvel objet : c’est la personne du répertoire (table `personnes`), enrichie
+// (migrations supabase/migrations/20261129_fiches_personnes.sql puis 20261130_compagnies_domaines_multiples.sql) :
+//   numero_enregistrement  P-0001… (code-barres) attribué par la base au premier grade enregistré, jamais modifié ensuite
+//   numero_personnel       RM-AAAA-II-NNN (année d’enregistrement, initiales, rang global) attribué en même temps, figé
+//   valide_du / valide_jusqu_au  période de validité de la carte, calculée par la base : durée selon la classe
+//                          (DUREES_VALIDITE), redémarrée à chaque changement de grade et par « Renouveler la carte »
+//   domaine_ids       un ou plusieurs domaines de vie (table `domaines`); une bande de couleur par domaine, à parts égales
 //   sphere            personnel | professionnel | les_deux
 //   grade             1 à 20 (échelle fixe ci-dessous)
 //   relation_role     texte libre (« Voisin, prête sa remorque »)
 //   est_titulaire     ma propre fiche (une seule); seule fiche qui peut porter le niveau 20
+// Les compagnies (plusieurs, chacune avec son département) viennent du lot 16 (table `personnes_compagnies`).
 // Le niveau de sécurité (NS-0 à NS-5) n’est jamais stocké : il est toujours déduit du grade par niveauSecurite().
 // Seules les personnes de nature « Personne » ont une fiche (pas les équipes ni les compagnies).
-// Où ça s’affiche : section « Fiche » dans la fiche d’une personne (aperçu en direct, imprimer, .txt),
-// sous-onglet « Fiches » de Parties prenantes (filtres et tri par grade), pastille 24 px + code dans Personnes.
+// Où ça s’affiche : section « Fiche » dans la fiche d’une personne (carte format passeport en direct, imprimer, .txt),
+// sous-onglets « Fiches » (cartes filtrables) et « Par grade » (organigramme du 20 au 1) de Parties prenantes,
+// pastille 24 px + code dans Personnes.
 
 /* =====================================================================
    1. ÉCHELLE (fixe, non modifiable dans l’interface)
@@ -58,6 +63,38 @@ export const NIVEAUX_SECURITE = [
 ];
 
 export const SPHERES = { personnel: 'Personnelle', professionnel: 'Professionnelle', les_deux: 'Personnelle et professionnelle' };
+
+// Durée de validité de la carte selon la classe : plus courte en haut de l’échelle (plus on a de pouvoir, plus souvent on revoit).
+// ⚠ La base calcule les vraies dates avec prive.duree_validite() (migration 20261130) : garder les deux identiques.
+export const DUREES_VALIDITE = [
+  { de: 1,  a: 4,  mois: 60, lib: '5 ans' },
+  { de: 5,  a: 8,  mois: 36, lib: '3 ans' },
+  { de: 9,  a: 12, mois: 24, lib: '2 ans' },
+  { de: 13, a: 15, mois: 12, lib: '1 an' },
+  { de: 16, a: 18, mois: 6,  lib: '6 mois' },
+  { de: 19, a: 20, mois: 3,  lib: '3 mois' }
+];
+export const RENOUVELER_AVANT_JOURS = 30; // « À renouveler » = expirée, ou expire dans 30 jours ou moins
+export const dureeValidite = g => DUREES_VALIDITE.find(d => g >= d.de && g <= d.a);
+// Dates en AAAA-MM-JJ, à l’heure de l’Est (comme la base).
+export const aujourdhuiISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// Dernier jour de validité (inclus) : début + durée − 1 jour. Ex. 2026-11-30 + 1 an → 2027-11-29.
+export function finValidite(duISO, g) {
+  const [y, m, d] = duISO.split('-').map(Number), dt = new Date(Date.UTC(y, m - 1 + dureeValidite(g).mois, d));
+  if (dt.getUTCDate() !== d) dt.setUTCDate(0); // 31 → dernier jour du mois (comme l’arithmétique d’intervalles de Postgres)
+  dt.setUTCDate(dt.getUTCDate() - 1);
+  return dt.toISOString().slice(0, 10);
+}
+const joursEntre = (aISO, bISO) => Math.round((Date.parse(bISO) - Date.parse(aISO)) / 86400000);
+// État de validité d’une période : { du, au, statut: 'valide' | 'bientot' | 'expiree', jours (restants, négatif si expirée) } ou null.
+export function etatValidite(du, au) {
+  if (!du || !au) return null;
+  const jours = joursEntre(aujourdhuiISO(), au);
+  return { du, au, jours, statut: jours < 0 ? 'expiree' : jours <= RENOUVELER_AVANT_JOURS ? 'bientot' : 'valide' };
+}
+// Date courte pour la carte (comme un passeport) : 30 nov. 2026.
+export const dateCourte = iso => iso ? new Intl.DateTimeFormat('fr-CA', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso + 'T00:00:00Z')) : '';
+export const dateLongue = iso => iso ? new Intl.DateTimeFormat('fr-CA', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T00:00:00Z')) : '';
 
 // Nuancier des domaines (Réglages › Domaines de vie › Couleur de fiche). Un domaine sans couleur reçoit le gris.
 export const COULEURS_DOMAINE = [
@@ -140,6 +177,36 @@ function plaquetteEnMots(g) {
 }
 
 /* =====================================================================
+   2 bis. CODE-BARRES CODE 128 (jeu B) du n° personnel (RM-AAAA-II-NNN), pour la carte
+   Norme ISO/IEC 15417 : départ B (104), un symbole par caractère (valeur = code ASCII − 32), clé de contrôle
+   = (104 + Σ valeur × position) modulo 103, arrêt. Chaque symbole = 6 largeurs (barre, espace, barre…) qui font
+   11 modules; l’arrêt en fait 13. Zone de silence de 10 modules de chaque côté (obligatoire pour la lecture).
+   ===================================================================== */
+const C128 = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132',
+  '122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112',
+  '322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331',
+  '132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311',
+  '332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112',
+  '142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211',
+  '212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412',
+  '211214','211232','2331112'];
+// Largeurs successives (barre, espace, barre…) en modules, zone de silence non comprise. null si un caractère est hors du jeu B.
+export function code128B(texte) {
+  const vals = [...String(texte)].map(ch => ch.charCodeAt(0) - 32);
+  if (!vals.length || vals.some(v => v < 0 || v > 94)) return null;
+  const cle = (104 + vals.reduce((t, v, i) => t + v * (i + 1), 0)) % 103;
+  return [104, ...vals, cle, 106].map(v => C128[v]).join('').split('').map(Number);
+}
+// SVG du code-barres : barres noires, fond transparent (aucun rectangle de fond), hauteur libre (preserveAspectRatio none).
+export function codeBarresSVG(texte) {
+  const l = code128B(texte); if (!l) return '';
+  const SILENCE = 10, total = l.reduce((t, w) => t + w, 0) + 2 * SILENCE;
+  let x = SILENCE, barres = '';
+  l.forEach((w, i) => { if (i % 2 === 0) barres += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; });
+  return `<svg class="code-barres" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} 40" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Code-barres Code 128 : ${texte}"><g fill="#000">${barres}</g></svg>`;
+}
+
+/* =====================================================================
    3. INSTALLATION
    ===================================================================== */
 export function installerLot15(c) {
@@ -147,28 +214,31 @@ export function installerLot15(c) {
   const rendre = () => c.rendre();
   const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-  // La migration est-elle appliquée? (sinon on n’affiche rien de neuf et on n’envoie aucune colonne inconnue)
-  const migre = () => S.personnes.some(p => 'grade' in p);
+  // Les deux migrations sont-elles appliquées? (sinon on n’affiche rien de neuf et on n’envoie aucune colonne inconnue)
+  const migre = () => S.personnes.some(p => 'grade' in p && 'domaine_ids' in p && 'valide_jusqu_au' in p);
   const couleursMigrees = () => S.domaines.some(d => 'couleur' in d);
+  const MSG_MIGRATION = 'Les fiches demandent les migrations <code>20261129_fiches_personnes.sql</code> et <code>20261130_lot16_compagnies_domaines_numeros_validite.sql</code> (dossier supabase/migrations). Exécute-les dans Supabase › SQL Editor, puis recharge ORBITE.';
 
-  /* ---------- Domaines : couleur et texte lisible ---------- */
-  const domaine = id => id ? parId(S.domaines, id) : null;
-  const couleurDomaine = dm => dm?.couleur || (dm ? '#8a8578' : GRIS_SANS_DOMAINE);
-  function texteSur(hex) {
-    const n = parseInt(String(hex).replace('#', ''), 16);
-    if (Number.isNaN(n)) return '#ffffff';
-    const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-    const L = 0.2126 * lin(n >> 16 & 255) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255);
-    return L > 0.35 ? '#26241f' : '#ffffff';
-  }
+  /* ---------- Domaines : liste ordonnée, couleurs ---------- */
+  // Domaines d’une liste d’identifiants, dans l’ordre de Réglages › Domaines de vie (ordre stable sur toutes les cartes).
+  const domainesDe = idsDom => S.domaines.filter(d => (idsDom || []).includes(d.id));
+  const couleurDomaine = dm => dm?.couleur || '#8a8578';
+  const bandes = doms => doms.length ? doms.map(couleurDomaine) : [GRIS_SANS_DOMAINE];
+
+  /* ---------- Compagnies : libellé « A (Dép.) · B » ---------- */
+  const libLiens = liens => liens.map(x => {
+    const cie = parId(S.unites, x.compagnie_id)?.nom || 'Compagnie retirée', dep = x.departement_id ? parId(S.unites, x.departement_id)?.nom : null;
+    return dep ? `${cie} (${dep})` : cie;
+  }).join(' · ');
 
   /* ---------- Données d’une fiche (une personne, ou les valeurs du formulaire) ---------- */
-  function donnees(p) {
-    const g = p.grade ? +p.grade : null, dm = domaine(p.domaine_id);
+  function donnees(p, liens) {
+    const g = p.grade ? +p.grade : null, doms = domainesDe(p.domaine_ids);
     return {
-      nom: p.nom || 'Sans nom', numero: p.numero_personnel || null, grade: g,
-      domaine: dm, couleur: couleurDomaine(dm), sphere: p.sphere || null, relation: p.relation_role || '',
-      notes: p.notes || '', titulaire: !!p.est_titulaire
+      nom: p.nom || 'Sans nom', numero: p.numero_enregistrement || null, personnel: p.numero_personnel || null, grade: g,
+      validite: g ? etatValidite(p.valide_du, p.valide_jusqu_au) : null,
+      domaines: doms, couleurs: bandes(doms), sphere: p.sphere || null, relation: p.relation_role || '',
+      compagnies: libLiens(liens ?? c.compagniesDe(p)), notes: p.notes || '', titulaire: !!p.est_titulaire
     };
   }
 
@@ -177,28 +247,49 @@ export function installerLot15(c) {
     return `Niveau ${g} — ${NIVEAUX[g].nom} · Classe ${cl.r}, ${cl.nom} · étape ${e} sur ${cl.a - cl.de + 1} · code ${codeGrade(g)}`;
   }
 
-  // La pièce elle-même (aperçu, impression). Toujours sur « papier » clair, peu importe le thème.
+  /* ---------- Zone de lecture automatique (2 lignes de 36 caractères, à la manière d’un passeport) ---------- */
+  function mrz(x) {
+    const t = v => norm(v).toUpperCase().replace(/[^A-Z0-9]+/g, '<').replace(/^<+|<+$/g, '');
+    // 36 caractères par ligne (au lieu de 44 sur un vrai passeport) pour laisser la place au code-barres du n° personnel.
+    const plein = v => (v + '<'.repeat(36)).slice(0, 36);
+    const l1 = plein('ID<ORB<' + t(x.nom)); // ID = identification, ORB = ORBITE
+    const l2 = plein([(x.personnel || 'RM').replace(/-/g, ''), (x.numero || 'P0000').replace('-', ''),
+      x.grade ? codeGrade(x.grade).replace('.', '') : '', x.grade ? niveauSecurite(x.grade).code.replace('-', '') : '',
+      x.validite ? 'EXP' + x.validite.au.slice(2).replace(/-/g, '') : ''].join('<'));
+    return [l1, l2];
+  }
+
+  /* ---------- La carte, format passeport (page d’identité ISO ID-3 : 125 × 88 mm, à l’horizontale) ----------
+     Toutes les mesures internes sont en cqw (1 cqw = 1/100 de la largeur de la carte) : la carte garde exactement
+     ses proportions à l’écran, et s’imprime à 125 × 88 mm. Les notes ne sont pas sur la carte (elles sont dans le .txt). */
   function carte(x) {
-    const ns = x.grade ? niveauSecurite(x.grade) : null;
-    const bandeau = x.domaine ? esc(x.domaine.nom) : 'Domaine non attribué';
-    return `<article class="carte-fiche">
-      <div class="cf-bandeau" style="background:${esc(x.couleur)};color:${texteSur(x.couleur)}">${bandeau}<span>Fiche personne</span></div>
-      <div class="cf-corps">
-        <div class="cf-identite">
-          <h3>${esc(x.nom)}</h3>
-          <div class="cf-numero">N° personnel ${x.numero ? esc(x.numero) : '<i>attribué à l’enregistrement</i>'}</div>
-          ${x.sphere ? `<div class="cf-ligne"><b>Sphère</b> ${esc(SPHERES[x.sphere])}</div>` : ''}
-          ${x.relation ? `<div class="cf-ligne"><b>Relation / rôle</b> ${esc(x.relation)}</div>` : ''}
-        </div>
-        ${x.grade ? `<div class="cf-insigne">${plaquetteSVG(x.grade, 112)}<div class="cf-code">${codeGrade(x.grade)}</div></div>` : ''}
+    const g = x.grade, cl = g && classeDe(g), ns = g && niveauSecurite(g);
+    const champ = (lib, val, cls = '') => `<div class="pp-champ ${cls}"><dt>${lib}</dt><dd>${val || '—'}</dd></div>`;
+    const [l1, l2] = mrz(x);
+    return `<article class="passeport" aria-label="Carte d’identification de ${esc(x.nom)}">
+      <div class="pp-bandes" title="${esc(x.domaines.map(d => d.nom).join(' · ') || 'Domaine non attribué')}">${x.couleurs.map(col => `<i style="background:${esc(col)}"></i>`).join('')}</div>
+      <header class="pp-tete"><span>Identification</span><span>N° d’enregistrement ${x.numero ? esc(x.numero) : '<i>à l’enregistrement</i>'}</span></header>
+      ${x.validite?.statut === 'expiree' ? '<div class="pp-tampon" aria-label="Carte expirée">Expirée</div>' : ''}
+      <div class="pp-corps">
+        <div class="pp-photo">${g ? plaquetteSVG(g, 160) + `<b>${codeGrade(g)}</b>` : '<span class="pp-sans">Aucun grade</span>'}</div>
+        <dl class="pp-champs">
+          ${champ('Nom', esc(x.nom), 'large pp-nom')}
+          ${champ('N° personnel', x.personnel ? `<b class="pp-numero">${esc(x.personnel)}</b>` : '<i>à l’enregistrement</i>')}
+          ${champ('Délivrée le', x.validite ? esc(dateCourte(x.validite.du)) : '')}
+          ${champ('Valide jusqu’au', x.validite ? `<span class="pp-${x.validite.statut}">${esc(dateCourte(x.validite.au))}</span>` : '')}
+          ${champ('Grade', g ? `${g} — ${esc(NIVEAUX[g].nom)} · classe ${cl.r}, ${esc(cl.nom)} · étape ${etapeDe(g)} sur ${cl.a - cl.de + 1}` : '', 'large')}
+          ${champ('Niveau de sécurité', g ? `<b>${ns.code} · ${esc(ns.nom)}</b> — ${esc(ns.peut)}` : '', 'large pp-ns')}
+          ${champ('Filière', g ? (g >= 13 ? 'Direction' : 'Exécution') : '')}
+          ${champ('Sphère', x.sphere ? esc(SPHERES[x.sphere]) : '', 'pp-sphere')}
+          ${champ('Domaines', x.domaines.map(d => `<span class="pp-dom"><i style="background:${esc(couleurDomaine(d))}"></i>${esc(d.nom)}</span>`).join(''), 'large pp-doms')}
+          ${champ('Compagnies', esc(x.compagnies), 'large')}
+          ${champ('Relation / rôle', esc(x.relation), 'large')}
+        </dl>
       </div>
-      ${x.grade ? `<div class="cf-grade">
-          <div><b>Grade</b> ${esc(libGrade(x.grade))}</div>
-          <div class="cf-aide">${esc(classeDe(x.grade).filiere)} · ${esc(NIVEAUX[x.grade].desc)}</div>
-        </div>
-        <div class="cf-ns"><span class="cf-ns-code">${ns.code}</span><div><b>${esc(ns.nom)}</b><div class="cf-aide">${esc(ns.peut)}</div></div></div>`
-      : '<div class="cf-grade cf-aide">Aucun grade : choisis un niveau de 1 à 20 pour compléter la fiche.</div>'}
-      ${x.notes ? `<div class="cf-notes"><b>Notes</b><p>${esc(x.notes).replace(/\n/g, '<br>')}</p></div>` : ''}
+      <footer class="pp-pied">
+        <div class="pp-mrz" aria-hidden="true"><div>${esc(l1)}</div><div>${esc(l2)}</div></div>
+        <div class="pp-cb">${x.personnel ? codeBarresSVG(x.personnel) + `<span>${esc(x.personnel)}</span>` : '<span class="pp-cb-vide">Code-barres (n° personnel) au 1<sup>er</sup> enregistrement avec un grade</span>'}</div>
+      </footer>
     </article>`;
   }
 
@@ -206,14 +297,19 @@ export function installerLot15(c) {
   function pastille(p) {
     if (!p || !p.grade) return '';
     const ns = niveauSecurite(p.grade);
-    return `<span class="pastille-grade" title="${esc(`Niveau ${p.grade} — ${NIVEAUX[p.grade].nom} · ${ns.code} ${ns.nom}`)}">${plaquetteSVG(p.grade, 18)}<b>${codeGrade(p.grade)}</b></span>`;
+    const st = etatValidite(p.valide_du, p.valide_jusqu_au)?.statut;
+    return `<span class="pastille-grade ${st === 'expiree' ? 'expiree' : ''}" title="${esc(`Niveau ${p.grade} — ${NIVEAUX[p.grade].nom} · ${ns.code} ${ns.nom}${st === 'expiree' ? ' · carte expirée' : ''}`)}">${plaquetteSVG(p.grade, 18)}<b>${codeGrade(p.grade)}${st === 'expiree' ? ' ⚠' : ''}</b></span>`;
   }
+  // Petite barre verticale de bandes (une par domaine) pour les listes.
+  const barreDomaines = p => `<span class="barre-doms" aria-hidden="true">${bandes(domainesDe(p.domaine_ids)).map(col => `<i style="background:${esc(col)}"></i>`).join('')}</span>`;
 
   /* ---------- Export .txt et impression ---------- */
   function texte(x) {
-    const L = ['FICHE PERSONNE', '==============', '',
-      `Domaine : ${x.domaine ? x.domaine.nom : 'Domaine non attribué'}`,
-      `Nom : ${x.nom}`, `N° personnel : ${x.numero || '(attribué à l’enregistrement)'}`];
+    const L = ['IDENTIFICATION', '==============', '',
+      `Nom : ${x.nom}`, `N° personnel : ${x.personnel || '(attribué à l’enregistrement)'}`, `N° d’enregistrement : ${x.numero || '(attribué à l’enregistrement)'}`,
+      `Validité : ${x.validite ? `du ${dateLongue(x.validite.du)} au ${dateLongue(x.validite.au)} (${x.validite.statut === 'expiree' ? 'EXPIRÉE' : x.validite.statut === 'bientot' ? `expire dans ${x.validite.jours} j` : 'valide'}; durée de la classe : ${dureeValidite(x.grade).lib})` : '—'}`,
+      `Domaines : ${x.domaines.map(d => d.nom).join(', ') || 'aucun'}`,
+      `Compagnies : ${x.compagnies || 'aucune'}`];
     if (x.sphere) L.push(`Sphère : ${SPHERES[x.sphere]}`);
     if (x.relation) L.push(`Relation / rôle : ${x.relation}`);
     L.push('');
@@ -226,7 +322,7 @@ export function installerLot15(c) {
     return L.join('\n') + '\n';
   }
   function telecharger(x) {
-    const nomFichier = ['fiche', x.numero, norm(x.nom).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')].filter(Boolean).join('-') + '.txt';
+    const nomFichier = ['fiche', x.personnel, norm(x.nom).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')].filter(Boolean).join('-') + '.txt';
     const url = URL.createObjectURL(new Blob([texte(x)], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = nomFichier;
     document.body.appendChild(a); a.click(); a.remove();
@@ -246,40 +342,49 @@ export function installerLot15(c) {
      ===================================================================== */
   const titulaireAutre = p => S.personnes.find(x => x.est_titulaire && x.id !== p.id);
 
-  function optionsGrade(val, titulaire) {
+  // Le 20 n’est grisé que si une AUTRE fiche est déjà « ma fiche ». Sinon, le choisir coche « C’est ma fiche ».
+  function optionsGrade(val, autre) {
     return `<option value="">— Aucun grade</option>` + CLASSES.map(cl => `<optgroup label="Classe ${cl.r} · ${esc(cl.nom)}">${
       Array.from({ length: cl.a - cl.de + 1 }, (_, i) => cl.de + i).map(g =>
-        `<option value="${g}" ${g === val ? 'selected' : ''} ${g === 20 && !titulaire ? 'disabled' : ''}>${g} — ${esc(NIVEAUX[g].nom)}${g === 20 ? ' (ma fiche seulement)' : ''}</option>`).join('')
+        `<option value="${g}" ${g === val ? 'selected' : ''} ${g === 20 && autre ? 'disabled' : ''}>${g} — ${esc(NIVEAUX[g].nom)}${g === 20 ? (autre ? ` (réservé à ${esc(autre.nom)})` : ' (ma fiche)') : ''}</option>`).join('')
     }</optgroup>`).join('');
   }
 
   function sectionFiche(p) {
     if (!migre()) return '';
-    const autre = titulaireAutre(p);
-    const doms = S.domaines.filter(d => d.actif !== false || d.id === p.domaine_id);
+    const autre = titulaireAutre(p), choisis = p.domaine_ids || [];
+    const doms = S.domaines.filter(d => d.actif !== false || choisis.includes(d.id));
     return `<fieldset class="fiche-perso" data-fiche ${p.nature && p.nature !== 'Personne' ? 'hidden' : ''}>
-      <legend>Fiche ${p.numero_personnel ? '· ' + esc(p.numero_personnel) : ''}</legend>
-      <label class="champ"><span>Grade</span><select name="grade">${optionsGrade(p.grade ? +p.grade : null, !!p.est_titulaire)}</select></label>
-      <label class="champ"><span>Domaine</span><select name="domaine_id"><option value="">—</option>${doms.map(d => `<option value="${d.id}" ${d.id === p.domaine_id ? 'selected' : ''}>${esc(d.nom)}</option>`).join('')}</select></label>
+      <legend>Fiche ${p.numero_personnel ? '· ' + esc(p.numero_personnel) + ' · ' + esc(p.numero_enregistrement || '') : ''}</legend>
+      <input type="hidden" name="renouveler" value="">
+      <label class="champ"><span>Grade</span><select name="grade">${optionsGrade(p.grade ? +p.grade : null, autre)}</select></label>
+      ${autre ? '' : `<label class="champ case case-titulaire"><input type="checkbox" name="est_titulaire" ${p.est_titulaire ? 'checked' : ''}><span>C’est ma fiche (seule fiche qui peut porter le niveau 20 — Centre)</span></label>`}
+      <div class="champ large"><span>Domaines (un ou plusieurs : une bande de couleur chacun sur la carte)</span>
+        <div class="choix-domaines">${doms.map(d => `<label class="puce-dom" style="--dom:${esc(couleurDomaine(d))}"><input type="checkbox" name="domaine_ids" value="${d.id}" ${choisis.includes(d.id) ? 'checked' : ''}><i></i>${esc(d.nom)}</label>`).join('') || '<span class="aide">Aucun domaine : ajoute-les dans Réglages › Domaines de vie.</span>'}</div></div>
       <label class="champ"><span>Sphère</span><select name="sphere"><option value="">—</option>${Object.entries(SPHERES).map(([k, l]) => `<option value="${k}" ${k === p.sphere ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="champ"><span>Relation / rôle</span><input name="relation_role" value="${esc(p.relation_role)}" placeholder="Ex. voisin, prête sa remorque" autocomplete="off"></label>
-      ${autre ? '' : `<label class="champ large case-titulaire"><span><input type="checkbox" name="est_titulaire" ${p.est_titulaire ? 'checked' : ''}> C’est ma fiche (seule fiche qui peut porter le niveau 20 — Centre)</span></label>`}
       <div class="champ large apercu-fiche" aria-live="polite"></div>
       <div class="champ large boutons-fiche"><div class="rangee">
-        <button type="button" class="btn" data-imprimer-fiche>🖨 Imprimer / PDF</button>
+        <button type="button" class="btn" data-imprimer-fiche>🖨 Imprimer / PDF (125 × 88 mm)</button>
         <button type="button" class="btn" data-txt-fiche>⬇ Fiche .txt</button>
-      </div><span class="aide">L’aperçu suit le formulaire en direct; le n° personnel est attribué au premier enregistrement avec un grade.</span></div>
+        ${p.grade ? '<button type="button" class="btn" data-renouveler>↻ Renouveler la carte</button>' : ''}
+      </div><span class="aide">La carte suit le formulaire en direct (compagnies comprises). Les deux numéros sont attribués au premier enregistrement avec un grade. Validité selon la classe (I : 5 ans · II : 3 ans · III : 2 ans · IV : 1 an · V : 6 mois · VI : 3 mois), redémarrée à chaque changement de grade ou par « Renouveler la carte ». Les notes ne sont pas sur la carte : elles sont dans le .txt.</span></div>
     </fieldset>`;
   }
 
   // Valeurs du formulaire → données de fiche (pour l’aperçu, l’impression et le .txt).
   function depuisFormulaire(d, p) {
     const f = d.querySelector('form'), v = k => f.elements[k]?.value?.trim() || '';
+    const domIds = [...f.querySelectorAll('input[name=domaine_ids]:checked')].map(i => i.value);
+    // Validité prévue : nouvelle période (aujourd’hui + durée de la classe) si le grade change ou si la carte est renouvelée.
+    const g = v('grade') ? +v('grade') : null;
+    let du = p.valide_du, au = p.valide_jusqu_au;
+    if (g && (g !== (p.grade ? +p.grade : null) || f.elements.renouveler?.value === '1' || !du)) { du = aujourdhuiISO(); au = finValidite(du, g); }
     return donnees({
-      ...p, nom: v('nom') || p.nom, grade: v('grade') || null, domaine_id: v('domaine_id') || null, sphere: v('sphere') || null,
+      ...p, valide_du: du, valide_jusqu_au: au, nom: v('nom') || p.nom, grade: v('grade') || null, domaine_ids: domIds, sphere: v('sphere') || null,
       relation_role: v('relation_role'), notes: f.elements.notes ? f.elements.notes.value.trim() : p.notes,
       est_titulaire: f.elements.est_titulaire ? f.elements.est_titulaire.checked : p.est_titulaire
-    });
+    }, c.lireCompagnies ? c.lireCompagnies(d) : undefined);
   }
 
   function brancherFiche(d, p) {
@@ -290,18 +395,27 @@ export function installerLot15(c) {
     const nat = f.elements.nature;
     // Une personne qui a déjà un grade garde la section visible (pour pouvoir retirer le grade avant de changer de nature).
     if (nat) nat.addEventListener('change', () => { fs.hidden = nat.value !== 'Personne' && !f.elements.grade.value; });
-    // Ma fiche : le niveau 20 n’est offert qu’ici.
+    // Ma fiche : choisir le 20 coche la case; décocher la case retire le 20.
     const tit = f.elements.est_titulaire, sel = f.elements.grade;
+    sel.addEventListener('change', () => {
+      if (sel.value === '20' && tit && !tit.checked) { tit.checked = true; toast('Niveau 20 : cette fiche devient « ma fiche »'); }
+    });
     if (tit) tit.addEventListener('change', () => {
-      const g = sel.value; sel.innerHTML = optionsGrade(g ? +g : null, tit.checked);
-      if (!tit.checked && g === '20') { sel.value = ''; toast('Le niveau 20 est réservé à ta propre fiche'); }
-      maj();
+      if (!tit.checked && sel.value === '20') { sel.value = ''; toast('Le niveau 20 est réservé à ta propre fiche : grade retiré'); }
     });
-    ['grade', 'domaine_id', 'sphere', 'relation_role', 'nom', 'notes'].forEach(k => {
-      const el = f.elements[k]; if (el) { el.addEventListener('input', maj); el.addEventListener('change', maj); }
-    });
+    // Tout changement dans le formulaire (y compris compagnie, département, autres compagnies) met la carte à jour.
+    // (après les écouteurs ci-dessus, pour que la carte voie la case cochée ou le grade retiré)
+    f.addEventListener('change', () => setTimeout(maj));
+    f.addEventListener('input', () => setTimeout(maj));
     fs.querySelector('[data-imprimer-fiche]').onclick = () => imprimer(depuisFormulaire(d, p));
     fs.querySelector('[data-txt-fiche]').onclick = () => telecharger(depuisFormulaire(d, p));
+    const ren = fs.querySelector('[data-renouveler]');
+    if (ren) ren.onclick = () => {
+      const h = f.elements.renouveler, oui = h.value !== '1';
+      h.value = oui ? '1' : '';
+      ren.textContent = oui ? '↻ Renouvelée à l’enregistrement (annuler)' : '↻ Renouveler la carte';
+      ren.classList.toggle('primaire', oui); maj();
+    };
     maj();
   }
 
@@ -316,11 +430,17 @@ export function installerLot15(c) {
     }
     const g = fd.get('grade') ? +fd.get('grade') : null;
     const titulaire = fd.has('est_titulaire');
-    if (g === 20 && !titulaire) return { erreur: 'Le niveau 20 — Centre est réservé à ta propre fiche (case « C’est ma fiche »).' };
+    if (g === 20 && !titulaire) {
+      const autre = titulaireAutre(p);
+      return { erreur: autre ? `Le niveau 20 — Centre est réservé à ta fiche, qui est déjà ${autre.nom}.` : 'Le niveau 20 — Centre demande la case « C’est ma fiche ».' };
+    }
+    const choisis = fd.getAll('domaine_ids');
     const ligne = {
-      grade: g, domaine_id: fd.get('domaine_id') || null, sphere: fd.get('sphere') || null,
+      grade: g, domaine_ids: S.domaines.filter(d => choisis.includes(d.id)).map(d => d.id), sphere: fd.get('sphere') || null,
       relation_role: (fd.get('relation_role') || '').trim() || null
     };
+    // Renouveler : la base redémarre la période au jour même (valide_du changée) et recalcule la fin.
+    if (g && fd.get('renouveler') === '1') ligne.valide_du = aujourdhuiISO();
     // La case n’existe que si aucune autre fiche n’est titulaire : on n’écrit est_titulaire que dans ce cas.
     if (!titulaireAutre(p)) ligne.est_titulaire = titulaire;
     return { ligne };
@@ -336,60 +456,126 @@ export function installerLot15(c) {
   }
 
   /* =====================================================================
-     5. SOUS-ONGLET « FICHES » DE PARTIES PRENANTES
+     5. FILTRES COMMUNS (sous-onglets Fiches et Par grade)
      ===================================================================== */
-  function vueFiches(v) {
-    if (!migre()) {
-      v.innerHTML = `<section class="bloc"><div class="vide">Les fiches demandent la migration <code>supabase/migrations/20261129_fiches_personnes.sql</code>. Exécute-la dans Supabase › SQL Editor, puis recharge ORBITE.</div></section>`;
-      return;
-    }
-    const f = S.filtres, q = norm(f.qf);
-    const gens = S.personnes.filter(p => p.nature === 'Personne');
-    const avecGrade = gens.filter(p => p.grade);
-    const liste = avecGrade
-      .filter(p => !q || norm([p.nom, p.numero_personnel, p.relation_role].join(' ')).includes(q))
-      .filter(p => !f.fDom || (f.fDom === 'aucun' ? !p.domaine_id : p.domaine_id === f.fDom))
-      // « Personnelle » ou « Professionnelle » inclut aussi les fiches « Personnelle et professionnelle ».
+  // « Personnelle » ou « Professionnelle » inclut aussi les fiches « Personnelle et professionnelle ».
+  function filtrer(gens, f) {
+    const q = norm(f.qf);
+    return gens
+      .filter(p => !q || norm([p.nom, p.numero_personnel, p.numero_enregistrement, p.relation_role].join(' ')).includes(q))
+      .filter(p => { if (!f.fValid) return true; const st = etatValidite(p.valide_du, p.valide_jusqu_au)?.statut;
+        return f.fValid === 'a_renouveler' ? st === 'expiree' || st === 'bientot' : st === f.fValid; })
+      .filter(p => !f.fDom || (f.fDom === 'aucun' ? !(p.domaine_ids || []).length : (p.domaine_ids || []).includes(f.fDom)))
+      .filter(p => !f.fCie || (f.fCie === 'aucune' ? !c.compagniesDe(p).length : c.compagniesDe(p).some(x => x.compagnie_id === f.fCie)))
       .filter(p => !f.fSphere || p.sphere === f.fSphere || (f.fSphere !== 'les_deux' && p.sphere === 'les_deux'))
-      .filter(p => !f.fNs || niveauSecurite(p.grade).code === f.fNs)
-      .sort((a, b) => b.grade - a.grade || a.nom.localeCompare(b.nom, 'fr'));
-    const sans = gens.length - avecGrade.length;
-    const parNs = NIVEAUX_SECURITE.map(n => [n, avecGrade.filter(p => niveauSecurite(p.grade).code === n.code).length]);
-    v.innerHTML = `<div class="outils">
+      .filter(p => !f.fNs || niveauSecurite(p.grade).code === f.fNs);
+  }
+  function barreFiltres(f, { ns = true, vides = false } = {}) {
+    return `<div class="outils">
         <input type="search" id="qf" placeholder="Chercher une fiche" value="${esc(f.qf || '')}" aria-label="Chercher une fiche">
         <select id="fDom" aria-label="Domaine"><option value="">Tous les domaines</option><option value="aucun" ${f.fDom === 'aucun' ? 'selected' : ''}>Sans domaine</option>${S.domaines.map(d => `<option value="${d.id}" ${d.id === f.fDom ? 'selected' : ''}>${esc(d.nom)}</option>`).join('')}</select>
+        <select id="fCie" aria-label="Compagnie"><option value="">Toutes les compagnies</option><option value="aucune" ${f.fCie === 'aucune' ? 'selected' : ''}>Sans compagnie</option>${c.compagnies().map(u => `<option value="${u.id}" ${u.id === f.fCie ? 'selected' : ''}>${esc(u.nom)}</option>`).join('')}</select>
         <select id="fSphere" aria-label="Sphère"><option value="">Toutes les sphères</option>${Object.entries(SPHERES).map(([k, l]) => `<option value="${k}" ${k === f.fSphere ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <select id="fNs" aria-label="Niveau de sécurité"><option value="">Tous les niveaux de sécurité</option>${NIVEAUX_SECURITE.map(n => `<option value="${n.code}" ${n.code === f.fNs ? 'selected' : ''}>${n.code} — ${n.nom}</option>`).join('')}</select>
-      </div>
-      <div class="ns-resume">${parNs.map(([n, k]) => `<span class="pastille" title="${esc(n.peut)}">${n.code} · ${k}</span>`).join('')}${sans ? `<span class="aide">${sans} personne${sans > 1 ? 's' : ''} sans grade : ouvre une personne pour lui en attribuer un.</span>` : ''}</div>
-      ${liste.length ? `<div class="grille-fiches">${liste.map(p => {
-        const x = donnees(p), ns = niveauSecurite(p.grade);
-        return `<button class="fiche-mini" data-fiche-pers="${p.id}" style="--dom:${esc(x.couleur)}">
-          ${plaquetteSVG(p.grade, 44)}
-          <span class="fm-texte"><b>${esc(p.nom)}</b>
-            <small>${esc(p.numero_personnel || '')} · ${codeGrade(p.grade)} ${esc(NIVEAUX[p.grade].nom)}</small>
-            <small>${ns.code} ${esc(ns.nom)}${x.domaine ? ' · ' + esc(x.domaine.nom) : ''}${p.sphere ? ' · ' + esc(SPHERES[p.sphere]) : ''}</small>
-            ${p.relation_role ? `<small class="fm-rel">${esc(p.relation_role)}</small>` : ''}</span>
-        </button>`; }).join('')}</div>`
-      : `<section class="bloc"><div class="vide">${avecGrade.length ? 'Aucune fiche pour ces filtres.' : 'Aucune fiche pour l’instant. Ouvre une personne (sous-onglet Personnes) et choisis son grade dans la section « Fiche ».'}</div></section>`}`;
+        ${ns ? `<select id="fNs" aria-label="Niveau de sécurité"><option value="">Tous les niveaux de sécurité</option>${NIVEAUX_SECURITE.map(n => `<option value="${n.code}" ${n.code === f.fNs ? 'selected' : ''}>${n.code} — ${n.nom}</option>`).join('')}</select>` : ''}
+        <select id="fValid" aria-label="Validité"><option value="">Toutes les validités</option>${[['a_renouveler', `À renouveler (expirées ou ≤ ${RENOUVELER_AVANT_JOURS} j)`], ['expiree', 'Expirées'], ['bientot', `Expirent dans ${RENOUVELER_AVANT_JOURS} j ou moins`], ['valide', 'Valides']].map(([k, l]) => `<option value="${k}" ${k === f.fValid ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        ${vides ? `<label class="case-vides"><input type="checkbox" id="fVides" ${f.fVides ? 'checked' : ''}> Masquer les niveaux sans titulaire</label>` : ''}
+      </div>`;
+  }
+  function brancherFiltres(v, ici) {
     const qf = v.querySelector('#qf');
-    qf.oninput = () => { clearTimeout(vueFiches.t); vueFiches.t = setTimeout(() => { S.filtres.qf = qf.value; const pos = qf.selectionStart; rendre(); const n = document.querySelector('#qf'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 200); };
-    ['fDom', 'fSphere', 'fNs'].forEach(k => v.querySelector('#' + k).onchange = e => { S.filtres[k] = e.target.value; rendre(); });
+    qf.oninput = () => { clearTimeout(ici.t); ici.t = setTimeout(() => { S.filtres.qf = qf.value; const pos = qf.selectionStart; rendre(); const n = document.querySelector('#qf'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 200); };
+    ['fDom', 'fCie', 'fSphere', 'fNs', 'fValid'].forEach(k => { const el = v.querySelector('#' + k); if (el) el.onchange = e => { S.filtres[k] = e.target.value; rendre(); }; });
+    const fv = v.querySelector('#fVides'); if (fv) fv.onchange = e => { S.filtres.fVides = e.target.checked; rendre(); };
     v.querySelectorAll('[data-fiche-pers]').forEach(b => b.onclick = () => c.ouvrirPersonne(parId(S.personnes, b.dataset.fichePers)));
   }
 
+  // Ligne de validité pour les listes.
+  function libValidite(p) {
+    const v = etatValidite(p.valide_du, p.valide_jusqu_au); if (!v) return '';
+    const t = v.statut === 'expiree' ? `⚠ Expirée depuis le ${dateLongue(v.au)}` : v.statut === 'bientot' ? `⚠ Expire le ${dateLongue(v.au)} (dans ${v.jours} j)` : `Valide jusqu’au ${dateLongue(v.au)}`;
+    return `<small class="val-${v.statut}">${esc(t)}</small>`;
+  }
+
   /* =====================================================================
-     6. COULEUR D’UN DOMAINE (Réglages › Domaines de vie)
+     6. SOUS-ONGLET « FICHES »
+     ===================================================================== */
+  function vueFiches(v) {
+    if (!migre()) { v.innerHTML = `<section class="bloc"><div class="vide">${MSG_MIGRATION}</div></section>`; return; }
+    const f = S.filtres;
+    const gens = S.personnes.filter(p => p.nature === 'Personne');
+    const avecGrade = gens.filter(p => p.grade);
+    const liste = filtrer(avecGrade, f).sort((a, b) => b.grade - a.grade || a.nom.localeCompare(b.nom, 'fr'));
+    const sans = gens.length - avecGrade.length;
+    const parNs = NIVEAUX_SECURITE.map(n => [n, avecGrade.filter(p => niveauSecurite(p.grade).code === n.code).length]);
+    v.innerHTML = barreFiltres(f) + `
+      <div class="ns-resume">${parNs.map(([n, k]) => `<span class="pastille" title="${esc(n.peut)}">${n.code} · ${k}</span>`).join('')}${sans ? `<span class="aide">${sans} personne${sans > 1 ? 's' : ''} sans grade : ouvre une personne pour lui en attribuer un.</span>` : ''}</div>
+      ${liste.length ? `<div class="grille-fiches">${liste.map(p => {
+        const ns = niveauSecurite(p.grade), doms = domainesDe(p.domaine_ids), cies = libLiens(c.compagniesDe(p));
+        return `<button class="fiche-mini" data-fiche-pers="${p.id}">
+          ${barreDomaines(p)}${plaquetteSVG(p.grade, 44)}
+          <span class="fm-texte"><b>${esc(p.nom)}</b>
+            <small>${esc(p.numero_personnel || '')} · ${codeGrade(p.grade)} ${esc(NIVEAUX[p.grade].nom)} · ${ns.code} ${esc(ns.nom)}</small>
+            ${libValidite(p)}
+            <small>${esc(doms.map(d => d.nom).join(' · ') || 'Sans domaine')}${p.sphere ? ' · ' + esc(SPHERES[p.sphere]) : ''}</small>
+            ${cies ? `<small>${esc(cies)}</small>` : ''}
+            ${p.relation_role ? `<small class="fm-rel">${esc(p.relation_role)}</small>` : ''}</span>
+        </button>`; }).join('')}</div>`
+      : `<section class="bloc"><div class="vide">${avecGrade.length ? 'Aucune fiche pour ces filtres.' : 'Aucune fiche pour l’instant. Ouvre une personne (sous-onglet Personnes) et choisis son grade dans la section « Fiche ».'}</div></section>`}`;
+    brancherFiltres(v, vueFiches);
+  }
+
+  /* =====================================================================
+     7. SOUS-ONGLET « PAR GRADE » : organigramme du 20 (en haut) au 1 (en bas)
+     Une rangée par niveau : plaquette, nom, code et NS, puis les titulaires. Regroupé par classe; la ligne entre
+     12 et 13 sépare l’exécution (en dessous) de la direction (au-dessus). Les niveaux vides restent affichés,
+     estompés, sauf si « Masquer les niveaux sans titulaire » est coché.
+     ===================================================================== */
+  function vueGrades(v) {
+    if (!migre()) { v.innerHTML = `<section class="bloc"><div class="vide">${MSG_MIGRATION}</div></section>`; return; }
+    const f = S.filtres;
+    const gens = filtrer(S.personnes.filter(p => p.nature === 'Personne' && p.grade), f);
+    const parNiveau = g => gens.filter(p => +p.grade === g).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    const carteT = p => {
+      const cie = c.compagniesDe(p)[0], nomCie = cie ? parId(S.unites, cie.compagnie_id)?.nom : '';
+      const st = etatValidite(p.valide_du, p.valide_jusqu_au)?.statut;
+      return `<button class="og-titulaire ${st === 'expiree' ? 'expiree' : st === 'bientot' ? 'bientot' : ''}" data-fiche-pers="${p.id}" title="${esc([p.numero_personnel, p.relation_role, st === 'expiree' ? 'Carte expirée' : st === 'bientot' ? 'Carte à renouveler bientôt' : ''].filter(Boolean).join(' · '))}">
+        ${barreDomaines(p)}<span><b>${esc(p.nom)}</b>${nomCie || p.relation_role ? `<small>${esc(nomCie || p.relation_role)}</small>` : ''}</span></button>`;
+    };
+    const classes = CLASSES.slice().reverse();
+    let html = barreFiltres(f, { ns: false, vides: true }) + '<div class="org-grades">';
+    classes.forEach(cl => {
+      const ns = niveauSecurite(cl.de);
+      const niveaux = Array.from({ length: cl.a - cl.de + 1 }, (_, i) => cl.a - i);
+      const rangs = niveaux.map(g => {
+        const t = parNiveau(g);
+        if (!t.length && f.fVides) return '';
+        return `<div class="og-rang ${t.length ? '' : 'vide'}">
+          <div class="og-insigne">${plaquetteSVG(g, 46)}<div><b>${g} · ${esc(NIVEAUX[g].nom)}</b><small>${codeGrade(g)} · ${t.length} titulaire${t.length > 1 ? 's' : ''}</small></div></div>
+          <div class="og-titulaires">${t.map(carteT).join('') || '<span class="aide">Aucun titulaire</span>'}</div>
+        </div>`;
+      }).join('');
+      if (rangs) html += `<section class="og-classe ${cl.de >= 13 ? 'direction' : ''}">
+        <header><b>Classe ${cl.r} · ${esc(cl.nom)}</b><span>${esc(cl.filiere)} · ${ns.code} ${esc(ns.nom)}</span></header>${rangs}</section>`;
+      if (cl.r === 'IV') html += `<div class="og-ligne" role="separator"><span>Ligne de direction — au-dessus : coordination et décisions · en dessous : exécution</span></div>`;
+    });
+    html += '</div>';
+    if (!gens.length) html += `<section class="bloc"><div class="vide">Aucune fiche pour ces filtres.</div></section>`;
+    v.innerHTML = html;
+    brancherFiltres(v, vueGrades);
+  }
+
+  /* =====================================================================
+     8. COULEUR D’UN DOMAINE (Réglages › Domaines de vie)
      ===================================================================== */
   function champCouleurDomaine(dm) {
     if (!couleursMigrees()) return '';
     const actuelle = dm.couleur || '';
-    return `<label class="champ large"><span>Couleur de fiche (bandeau des fiches personnes)</span><select name="couleur">
+    return `<label class="champ large"><span>Couleur de fiche (bande de ce domaine sur les cartes)</span><select name="couleur">
       <option value="">— Aucune (gris)</option>${COULEURS_DOMAINE.map(([n, h]) => `<option value="${h}" ${h === actuelle ? 'selected' : ''}>${n}</option>`).join('')}
       ${actuelle && !COULEURS_DOMAINE.some(([, h]) => h === actuelle) ? `<option value="${esc(actuelle)}" selected>${esc(actuelle)}</option>` : ''}</select></label>`;
   }
   const ligneCouleurDomaine = fd => couleursMigrees() ? { couleur: fd.get('couleur') || null } : {};
 
-  return { sectionFiche, brancherFiche, ligneFiche, messageErreur, vueFiches, pastille, champCouleurDomaine, ligneCouleurDomaine,
+  return { sectionFiche, brancherFiche, ligneFiche, messageErreur, vueFiches, vueGrades, pastille, champCouleurDomaine, ligneCouleurDomaine,
     carte, imprimer, telecharger, plaquetteSVG, niveauSecurite, codeGrade };
 }

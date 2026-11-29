@@ -1,6 +1,8 @@
 -- ORBITE · Lot 15 · Fiches personnes (grade, domaine, niveau de sécurité)
 -- À exécuter une fois dans Supabase › SQL Editor (projet orbite), AVANT de pousser le code de l'interface.
 -- Sans danger à réexécuter (if not exists / drop … if exists / create or replace).
+-- ⚠ Remplacée en partie par 20261130_lot16_compagnies_domaines_numeros_validite.sql : une fois celle-ci exécutée,
+--    NE PLUS réexécuter ce fichier (il remettrait l'ancien déclencheur de numérotation).
 --
 -- Une fiche n'est pas une nouvelle table : c'est la personne du répertoire (public.personnes), enrichie.
 -- Toutes les nouvelles colonnes sont facultatives : les personnes existantes restent valides telles quelles.

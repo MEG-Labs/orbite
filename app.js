@@ -13,6 +13,7 @@ import { installerLot12 } from './lot12.js';
 import { installerLot13 } from './lot13.js';
 import { installerLot14 } from './lot14.js';
 import { installerLot15 } from './lot15.js';
+import { installerLot16 } from './lot16.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -28,7 +29,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -132,6 +133,8 @@ async function charger() {
     projets: sb.from('projets_suivi').select('*').order('titre'),
     domaines: sb.from('domaines').select('*').order('ordre'),
     personnes: sb.from('personnes').select('*').order('nom'),
+    // Lot 16 : compagnies multiples. Table absente (migration pas encore faite) → null, et l’app garde une seule compagnie.
+    liensCies: sb.from('personnes_compagnies').select('*').then(r => r.error ? { data: null } : r),
     vehicules: sb.from('vehicules').select('*').order('nom'),
     entretiens: sb.from('entretiens').select('*').order('entretien'),
     interventions: sb.from('interventions').select('*'),
@@ -1620,12 +1623,13 @@ function ouvrirPersonne(p) {
     <div class="corps">
       <label class="champ large"><span>Nom</span><input name="nom" required value="${esc(p.nom)}" ${nouveau ? 'autofocus' : ''}></label>
       <label class="champ"><span>Nature</span><select name="nature">${['Personne', 'Équipe', ...(p.nature === 'Organisation' ? ['Organisation'] : [])].map(n => `<option value="${n}" ${n === p.nature ? 'selected' : ''}>${n === 'Organisation' ? 'Compagnie (fiche de contact)' : n}</option>`).join('')}</select></label>
-      <label class="champ"><span>Compagnie</span><select name="compagnie_id">${opts(L9.compagnies().concat(S.unites.filter(u => u.id === p.compagnie_id && u.actif === false)), p.compagnie_id)}<option value="__nouvelle">＋ Nouvelle compagnie…</option></select></label>
+      <label class="champ"><span>${L16.actif() ? 'Compagnie principale' : 'Compagnie'}</span><select name="compagnie_id">${opts(L9.compagnies().concat(S.unites.filter(u => u.id === p.compagnie_id && u.actif === false)), p.compagnie_id)}<option value="__nouvelle">＋ Nouvelle compagnie…</option></select></label>
       <label class="champ champ-nouvelle-cie" hidden><span>Nom de la nouvelle compagnie</span><input name="nouvelle_cie" autocomplete="off"></label>
       <label class="champ"><span>Département</span><select name="departement_id"></select></label>
       <label class="champ"><span>Poste (organigramme)</span><select name="poste_id"></select></label>
       <label class="champ champ-nouveau-poste" hidden><span>Titre du nouveau poste</span><input name="nouveau_poste" autocomplete="off" value="${esc(postesDe(p).length ? '' : p.fonction)}"></label>
       <p class="champ large aide aide-poste" style="margin:0"></p>
+      ${L16.blocAutres(p)}
       <label class="champ"><span>Courriel</span><input type="email" name="courriel" value="${esc(p.courriel)}"></label>
       <label class="champ"><span>Téléphone</span><input type="tel" name="telephone" value="${esc(p.telephone)}"></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>
@@ -1661,6 +1665,9 @@ function ouvrirPersonne(p) {
     if (error) { toast(L15.messageErreur(error)); return false; }
     // Titulaire : on remplace seulement le poste affiché ici; les autres postes de la personne ne bougent pas.
     const ancien = posteAffiche, idPers = enr?.id || p.id;
+    // Toutes les compagnies de la personne (lot 16).
+    const errCies = await L16.enregistrer(d, idPers, ligne);
+    if (errCies) toast('Personne enregistrée, mais pas ses autres compagnies : ' + errCies);
     if (posteChoisi !== ancien) {
       if (ancien) {
         await sb.from('postes_titulaires').delete().eq('poste_id', ancien).eq('personne_id', idPers);
@@ -1714,6 +1721,7 @@ function ouvrirPersonne(p) {
     majPostes();
   };
   selC.onchange = majDeps; selD.onchange = majPostes; majDeps();
+  L16.brancher(d, p);      // autres compagnies (lot 16)
   L15.brancherFiche(d, p); // fiche personne : aperçu en direct, imprimer, .txt (lot 15)
 }
 // Postes d’une personne dans l’organigramme (le premier est celui affiché dans sa fiche).
@@ -1775,7 +1783,7 @@ async function demarrer(session) {
   try { await charger(); M.synchroTheme(); rendre(); X.viderFile(); if (h !== 'fermer') setTimeout(() => M.proposerRevue(), 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
 }
 
-M = installerModules({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
+M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
   dialogue, rafraichir, rendre: () => rendre(), liste, ouvert, enRetard, manquants, carteProjet, ouvrirPersonne, ouvrirAction, MODULES, ico, ouvrirNote: n => L9.ouvrirNote(n), texteBrut: t => L9.texteBrut(t), blocBienEtre: () => L6.blocInterruptions() + L7.blocRevue() + L6.blocRevue(),
   conflitDe: t => L.conflitDe(t), agendaDe: t => L.agendaDe(t), moiTransport: () => L.moi(), encartPneus: () => L.encartPneus(), creerActionsDepuisNote: (n, txt) => L.creerActionsDepuisNote(n, txt), SUPA_URL: SUPABASE_URL });
 
@@ -1794,7 +1802,8 @@ L7 = installerLot7({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, 
 
 L9 = installerLot9({ sb, S, esc, toast, parId, aujourdhui, jourDate, cleJour, fmtHeure, rafraichir, rendre: () => rendre(), liste, ouvert, ico, MODULES, dialogue, opts,
   ouvrirPersonne, ouvrirDomaine, ouvrirAction, ficheUnite: u => M.ficheUnite(u), vueOrganigramme: v => M.vues.organigramme(v),
-  vueFiches: v => L15.vueFiches(v), pastilleFiche: p => L15.pastille(p),
+  vueFiches: v => L15.vueFiches(v), vueGrades: v => L15.vueGrades(v), pastilleFiche: p => L15.pastille(p),
+  compagniesDe: p => L16.liens(p), libCompagnies: p => L16.libelle(p),
   creerActionsDepuisNote: (n, t) => L.creerActionsDepuisNote(n, t), rechargerActions: () => charger(), ouvrirTache: (id, o) => L14.ouvrir(id, o), titreTache: id => L14.titre(id) });
 
 L10 = installerLot10({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), noterSeance: (...x) => L11.noterSeance(...x) });
@@ -1806,7 +1815,9 @@ L13 = installerLot13({ sb, S, esc, toast, aujourdhui, cleJour, fmtHeure });
 L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: () => rendre(), ouvert, champsAction, lireLigneAction, brancherChampsAction,
   annoncerSuivante, onglets: () => L9, editeur: () => L9.editeur, notesLiees: () => M, compteRendu: a => L.compteRendu(a), libRencontre: a => L.libRencontre(a),
   ouvrirNote: n => L9.ouvrirNote(n), avertBac: d => { try { L11.brancherAvert(d); } catch { } } });
-L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne });
+L16 = installerLot16({ sb, S, esc, parId, compagnies: () => L9.compagnies(), compagnieDe: id => L9.compagnieDe(id) });
+L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne,
+  compagniesDe: p => L16.liens(p), lireCompagnies: d => L16.lire(d), libCompagnies: p => L16.libelle(p), compagnies: () => L9.compagnies() });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;
