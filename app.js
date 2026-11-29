@@ -12,6 +12,7 @@ import { installerLot11 } from './lot11.js';
 import { installerLot12 } from './lot12.js';
 import { installerLot13 } from './lot13.js';
 import { installerLot14 } from './lot14.js';
+import { installerLot15 } from './lot15.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -27,7 +28,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -1628,11 +1629,16 @@ function ouvrirPersonne(p) {
       <label class="champ"><span>Courriel</span><input type="email" name="courriel" value="${esc(p.courriel)}"></label>
       <label class="champ"><span>Téléphone</span><input type="tel" name="telephone" value="${esc(p.telephone)}"></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>
+      ${L15.sectionFiche(p)}
     </div>
     <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
   </form>`, async fd => {
     const vide = k => (fd.get(k) || '').trim() || null;
     const ligne = { nom: fd.get('nom').trim(), nature: fd.get('nature'), courriel: vide('courriel'), telephone: vide('telephone'), notes: vide('notes'), compagnie_id: vide('compagnie_id'), departement_id: vide('departement_id') };
+    // Fiche personne (lot 15) : grade, domaine, sphère, relation, ma fiche.
+    const fiche = L15.ligneFiche(fd, p);
+    if (fiche.erreur) { toast(fiche.erreur); return false; }
+    Object.assign(ligne, fiche.ligne);
     let posteChoisi = vide('poste_id');
     if (posteChoisi === '__nouveau' && !vide('nouveau_poste')) { toast('Indique le titre du nouveau poste'); return false; }
     // Nouvelle compagnie saisie ici : créée une seule fois, comme unité de l’organigramme, avec sa fiche de contact.
@@ -1652,7 +1658,7 @@ function ouvrirPersonne(p) {
     // La fonction affichée suit le poste choisi (l’ancienne fonction en texte reste si aucun poste n’est choisi).
     if (posteChoisi) ligne.fonction = parId(S.postes, posteChoisi)?.titre || null;
     const { data: enr, error } = nouveau ? await sb.from('personnes').insert(ligne).select('id').single() : await sb.from('personnes').update(ligne).eq('id', p.id).select('id').single();
-    if (error) { toast('Échec : ' + error.message); return false; }
+    if (error) { toast(L15.messageErreur(error)); return false; }
     // Titulaire : on remplace seulement le poste affiché ici; les autres postes de la personne ne bougent pas.
     const ancien = posteAffiche, idPers = enr?.id || p.id;
     if (posteChoisi !== ancien) {
@@ -1708,6 +1714,7 @@ function ouvrirPersonne(p) {
     majPostes();
   };
   selC.onchange = majDeps; selD.onchange = majPostes; majDeps();
+  L15.brancherFiche(d, p); // fiche personne : aperçu en direct, imprimer, .txt (lot 15)
 }
 // Postes d’une personne dans l’organigramme (le premier est celui affiché dans sa fiche).
 function postesDe(p) { return p?.id ? S.titulaires.filter(t => t.personne_id === p.id).map(t => parId(S.postes, t.poste_id)).filter(Boolean) : []; }
@@ -1719,10 +1726,11 @@ function ouvrirDomaine(dm) {
       <label class="champ large"><span>Nom</span><input name="nom" required value="${esc(dm.nom)}"></label>
       <label class="champ large"><span>Intention</span><input name="intention" value="${esc(dm.intention)}"></label>
       <label class="champ"><span>Ordre</span><input type="number" name="ordre" value="${dm.ordre ?? ''}"></label>
+      ${L15.champCouleurDomaine(dm)}
     </div>
     <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
   </form>`, async fd => {
-    const ligne = { nom: fd.get('nom').trim(), intention: (fd.get('intention') || '').trim() || null, ordre: fd.get('ordre') ? +fd.get('ordre') : null };
+    const ligne = { nom: fd.get('nom').trim(), intention: (fd.get('intention') || '').trim() || null, ordre: fd.get('ordre') ? +fd.get('ordre') : null, ...L15.ligneCouleurDomaine(fd) };
     const { error } = nouveau ? await sb.from('domaines').insert(ligne) : await sb.from('domaines').update(ligne).eq('id', dm.id);
     if (error) { toast('Échec : ' + error.message); return false; }
     toast('Enregistré'); rafraichir();
@@ -1786,6 +1794,7 @@ L7 = installerLot7({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, 
 
 L9 = installerLot9({ sb, S, esc, toast, parId, aujourdhui, jourDate, cleJour, fmtHeure, rafraichir, rendre: () => rendre(), liste, ouvert, ico, MODULES, dialogue, opts,
   ouvrirPersonne, ouvrirDomaine, ouvrirAction, ficheUnite: u => M.ficheUnite(u), vueOrganigramme: v => M.vues.organigramme(v),
+  vueFiches: v => L15.vueFiches(v), pastilleFiche: p => L15.pastille(p),
   creerActionsDepuisNote: (n, t) => L.creerActionsDepuisNote(n, t), rechargerActions: () => charger(), ouvrirTache: (id, o) => L14.ouvrir(id, o), titreTache: id => L14.titre(id) });
 
 L10 = installerLot10({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), noterSeance: (...x) => L11.noterSeance(...x) });
@@ -1797,6 +1806,7 @@ L13 = installerLot13({ sb, S, esc, toast, aujourdhui, cleJour, fmtHeure });
 L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: () => rendre(), ouvert, champsAction, lireLigneAction, brancherChampsAction,
   annoncerSuivante, onglets: () => L9, editeur: () => L9.editeur, notesLiees: () => M, compteRendu: a => L.compteRendu(a), libRencontre: a => L.libRencontre(a),
   ouvrirNote: n => L9.ouvrirNote(n), avertBac: d => { try { L11.brancherAvert(d); } catch { } } });
+L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

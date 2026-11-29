@@ -1229,3 +1229,54 @@ body.en-presentation { overflow: hidden; }
   .champs-tache { grid-template-columns: 1fr; }
   #pleinePage { padding-inline: 6px; }
 }
+
+/* ---------- Lot 15 · Fiches personnes ---------- */
+.fiche-perso[hidden] { display: none !important; }
+.fiche-perso .case-titulaire span { flex-direction: row; display: flex; gap: 8px; align-items: center; color: var(--craie); font-size: 14px; }
+.fiche-perso .boutons-fiche .rangee { display: flex; gap: 8px; flex-wrap: wrap; }
+.fiche-perso .boutons-fiche .aide { font-size: 12px; color: var(--brume); }
+.apercu-fiche { margin-top: 4px; }
+/* La pièce : papier clair, peu importe le thème (même rendu à l’écran et à l’impression). */
+.carte-fiche { background: #faf8f3; color: #26241f; border: 1px solid #2b2924; max-width: 560px; font: 14px/1.45 var(--sans);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.carte-fiche .cf-bandeau { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; font: 700 13px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.carte-fiche .cf-bandeau span { font-weight: 400; opacity: .8; }
+.carte-fiche .cf-corps { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 14px 14px 6px; align-items: start; }
+.carte-fiche h3 { margin: 0 0 2px; font: 700 20px/1.2 var(--sans); color: #26241f; }
+.carte-fiche .cf-numero { font: 13px var(--mono); color: #57534a; margin-bottom: 8px; }
+.carte-fiche .cf-ligne { font-size: 14px; }
+.carte-fiche b { font-weight: 700; margin-right: 4px; }
+.carte-fiche .cf-insigne { text-align: center; }
+.carte-fiche .cf-insigne svg { display: block; }
+.carte-fiche .cf-code { font: 700 13px var(--mono); margin-top: 2px; }
+.carte-fiche .cf-grade, .carte-fiche .cf-ns, .carte-fiche .cf-notes { padding: 8px 14px; border-top: 1px solid #e0dccf; }
+.carte-fiche .cf-aide { color: #57534a; font-size: 13px; }
+.carte-fiche .cf-ns { display: flex; gap: 12px; align-items: center; }
+.carte-fiche .cf-ns-code { font: 700 15px var(--mono); border: 2px solid #26241f; padding: 4px 8px; white-space: nowrap; }
+.carte-fiche .cf-notes p { margin: 4px 0 0; }
+/* Listes : pastille 24 px + code */
+.pastille-grade { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; vertical-align: middle; font: 700 11px var(--mono); color: var(--brume); }
+.pastille-grade svg { display: block; }
+/* Sous-onglet Fiches */
+.ns-resume { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+.ns-resume .aide { font-size: 13px; color: var(--brume); margin-left: 6px; }
+.grille-fiches { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.fiche-mini { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 12px; background: var(--coque); border: 1px solid var(--acier);
+  border-left: 6px solid var(--dom); cursor: pointer; border-radius: var(--r); }
+.fiche-mini:hover { border-color: var(--brume); border-left-color: var(--dom); }
+.fiche-mini svg { flex: none; }
+.fm-texte { display: flex; flex-direction: column; min-width: 0; }
+.fm-texte b { font-size: 15px; }
+.fm-texte small { font: 12px/1.4 var(--mono); color: var(--brume); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-texte .fm-rel { font-family: var(--sans); font-style: italic; }
+@media (max-width: 760px) { .carte-fiche .cf-corps { grid-template-columns: 1fr; } .carte-fiche .cf-insigne { text-align: left; } }
+/* Impression : la fiche seule */
+#impressionFiche { display: none; }
+@media print {
+  body.imprime-fiche { background: #fff !important; }
+  body.imprime-fiche > *:not(#impressionFiche) { display: none !important; }
+  body.imprime-fiche::after { display: none !important; }
+  body.imprime-fiche #impressionFiche { display: block; padding: 0; }
+  body.imprime-fiche .carte-fiche { max-width: none; border-color: #26241f; }
+  @page { margin: 15mm; }
+}

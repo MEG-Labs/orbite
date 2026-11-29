@@ -25,7 +25,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Bibliothèque | En lecture, prochain livre, avis, terminés |
 | | Routines | Habitudes, cible et réalisations sur 7 jours |
 | Repères | Carnet | Notes, idées, comptes rendus, décisions, bilans |
-| | Parties prenantes | Compagnies (unités « Organisation » + fiche de contact), personnes reliées à leur compagnie et département, organigramme |
+| | Parties prenantes | Compagnies (unités « Organisation » + fiche de contact), personnes reliées à leur compagnie et département, fiches personnes (grade, domaine, niveau de sécurité), organigramme |
 | | Bacs à sable | À qui appartient chaque processus de l'équipe, historique des propriétaires, avertissement dans les titres |
 | | Réglages | Domaines de vie, notifications, calendriers importés (Google, Outlook) et flux ORBITE, sauvegardes, Jira, hors ligne |
 
@@ -130,6 +130,16 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - **Enregistrement automatique** 0,8 s après la dernière modification, avant de changer d'onglet et en quittant; **Ctrl+S** ou Entrée dans un champ enregistre tout de suite. L'état est affiché en haut (« Modifications… », « Enregistrée à 14 h 32 », ou l'erreur). Rien n'est enregistré tant que le titre est vide. Les règles sont celles de l'aperçu (date de réalisation, répétition, Promis à, domaine hérité du projet). Seuls les champs modifiés sont envoyés : la durée réelle ajoutée par le chrono à la sortie de « En cours » n'est pas écrasée, et elle s'affiche après l'enregistrement. Terminer une tâche récurrente annonce la prochaine occurrence, comme ailleurs.
 - **Boutons** : ✕ Fermer (ferme l'onglet et revient à celui d'où la page a été ouverte), Note de rencontre (événements), Note d'origine, Sauter cette fois (tâches récurrentes), Supprimer (2 clics).
 - Code : les champs de la fiche sont partagés entre l'aperçu et la page (`champsAction`, `lireLigneAction`, `brancherChampsAction` dans `app.js`); l'éditeur visuel est partagé avec les notes (`L9.editeur` : `barreEtEditeur`, `brancherEditeur`). Les onglets ont un champ `actionId` (vue `tache`).
+
+**Fiches personnes** (lot 15, `lot15.js`, migration `supabase/migrations/20261129_fiches_personnes.sql`) : chaque personne du répertoire peut recevoir une fiche qui la situe d'un coup d'œil. Ce n'est pas un nouvel objet : la fiche enrichit la personne (table `personnes`), donc tâches, délégations, promesses et organigramme restent liés à la même ligne.
+- **Trois champs classent la personne** : le **domaine** (domaine de vie de la table `domaines`, sa couleur fait le bandeau), le **grade** (1 à 20, dessiné en plaquette) et le **niveau de sécurité** (NS-0 à NS-5), toujours déduit du grade, jamais saisi ni stocké. S'ajoutent la **sphère** (Personnelle, Professionnelle, Personnelle et professionnelle) et **Relation / rôle** (texte libre). Seules les personnes de nature « Personne » ont une fiche.
+- **Échelle** (fixe, dans `lot15.js`) : 6 classes. I Cercle ouvert (1–4), II Appui (5–8), III Encadrement (9–12) : filière d'exécution, encre claire. IV Coordination (13–15), V Alignement (16–18), VI Direction (19–20) : filière de direction, encre or, cadre double dès 16. Noms des niveaux : Connaissance, Contact, Familier, Habitué, Ponctuel, Fiable, Régulier, Pilier, Relais, Responsable, Référent, Garant, Délégué, Coordonnateur, Mandataire, Conseiller, Allié, Bras droit, Codirection, Centre.
+- **Plaquette** : le losange dit la classe (vide, point, moitié, plein, double, médaillon), les barres disent l'étape dans la classe. 19 : médaillon à double anneau, 1 barre. 20 : disque plein or du même diamètre, losange évidé, 2 barres. **Code chiffré** à côté de chaque plaquette : classe.étape (`II.3`, `V.2`, `VI.1`), `VI` pour le 20.
+- **Niveaux de sécurité** : NS-0 Aucun accès (1–4), NS-1 Accès limité (5–8), NS-2 Accès courant (9–12), NS-3 Accès étendu (13–15), NS-4 Accès privilégié (16–18), NS-5 Accès total (19–20).
+- **Saisie** : fiche d'une personne › section **Fiche** (grade, domaine, sphère, relation / rôle), aperçu en direct de la pièce, **🖨 Imprimer / PDF** (la fiche seule) et **⬇ Fiche .txt**. Le **n° personnel** (`P-0001`…) est attribué par la base au premier enregistrement avec un grade et ne change plus.
+- **Ma fiche** : case « C'est ma fiche » (`est_titulaire`, une seule fiche). Le **niveau 20 — Centre** n'est offert que sur cette fiche; la base refuse aussi le 20 ailleurs (contrainte `personnes_grade_20_reserve`).
+- **Où les voir** : Parties prenantes › **Fiches** (cartes triées par grade décroissant, filtres domaine, sphère et niveau de sécurité, compte par NS; le filtre Personnelle ou Professionnelle inclut « Personnelle et professionnelle »). Dans Parties prenantes › Personnes, pastille + code devant le nom.
+- **Couleur des domaines** : Réglages › Domaines de vie › un domaine › **Couleur de fiche** (nuancier). Sans couleur : gris.
 
 ## Automatisations (Supabase)
 

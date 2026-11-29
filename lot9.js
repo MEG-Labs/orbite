@@ -599,11 +599,12 @@ export function installerLot9(c) {
     const f = S.filtres; const sous = f.sous || 'compagnies';
     if (f.compagnieId && !parId(S.unites, f.compagnieId)) f.compagnieId = null;
     const tete = `<div class="entete-vue"><div><h1>Parties prenantes</h1><p class="sous-titre">Compagnies, personnes et organigramme : une compagnie n’existe qu’une fois, partout.</p></div></div>
-      <div class="outils"><div class="onglets" role="tablist">${[['compagnies', 'Compagnies'], ['personnes', 'Personnes'], ['organigramme', 'Organigramme']].map(([k, l]) => `<button aria-pressed="${sous === k}" data-sous="${k}">${l}</button>`).join('')}</div></div>`;
+      <div class="outils"><div class="onglets" role="tablist">${[['compagnies', 'Compagnies'], ['personnes', 'Personnes'], ['fiches', 'Fiches'], ['organigramme', 'Organigramme']].map(([k, l]) => `<button aria-pressed="${sous === k}" data-sous="${k}">${l}</button>`).join('')}</div></div>`;
     if (sous === 'organigramme') {
       v.innerHTML = tete + '<div class="sous-vue-org"></div>';
       c.vueOrganigramme(v.querySelector('.sous-vue-org'));
     } else if (sous === 'personnes') { v.innerHTML = tete + vuePersonnes(); brancherPersonnes(v); }
+    else if (sous === 'fiches') { v.innerHTML = tete + '<div class="sous-vue-fiches"></div>'; c.vueFiches(v.querySelector('.sous-vue-fiches')); } // lot 15
     else if (f.compagnieId) { v.innerHTML = tete + pageCompagnie(parId(S.unites, f.compagnieId)); brancherCompagnie(v); }
     else { v.innerHTML = tete + vueCompagnies(); brancherCompagnies(v); }
     v.querySelectorAll('[data-sous]').forEach(b => b.onclick = () => { S.filtres = { sous: b.dataset.sous }; rendre(); window.scrollTo(0, 0); });
@@ -730,7 +731,7 @@ export function installerLot9(c) {
         <button class="btn primaire" data-aj-pers>Ajouter une personne</button></div>
       ${bloc(pluriel(gens.length, 'personne'), null, gens.length ? `<table class="tableau"><thead><tr><th>Nom</th><th>Compagnie</th><th class="opt">Poste et département</th><th class="opt">Courriel</th><th>Me doit</th></tr></thead><tbody>
         ${gens.map(p => { const n = S.actions.filter(a => ouvert(a) && (a.delegue_a_id === p.id || a.en_attente_de_id === p.id)).length;
-          return `<tr data-pers="${p.id}" tabindex="0"><td>${esc(p.nom)}${p.nature === 'Équipe' ? ' <span class="pastille">Équipe</span>' : ''}</td><td>${esc(compagniePersonne(p)?.nom || '—')}</td><td class="opt">${esc([posteDe(p), parId(S.unites, p.departement_id)?.nom].filter(Boolean).join(' · '))}</td><td class="opt">${esc(p.courriel || '')}</td><td>${n || ''}</td></tr>`; }).join('')}
+          return `<tr data-pers="${p.id}" tabindex="0"><td>${c.pastilleFiche(p)}${esc(p.nom)}${p.nature === 'Équipe' ? ' <span class="pastille">Équipe</span>' : ''}</td><td>${esc(compagniePersonne(p)?.nom || '—')}</td><td class="opt">${esc([posteDe(p), parId(S.unites, p.departement_id)?.nom].filter(Boolean).join(' · '))}</td><td class="opt">${esc(p.courriel || '')}</td><td>${n || ''}</td></tr>`; }).join('')}
         </tbody></table>` : vide('Aucune personne pour ces filtres.'))}`;
   }
   function brancherPersonnes(v) {
