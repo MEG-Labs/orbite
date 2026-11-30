@@ -238,7 +238,7 @@ function rendre() {
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
   ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues,
-    reglages: async v => { await X.vues.reglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); } }[S.vue] || vueAccueil)(v);
+    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); } }[S.vue] || vueAccueil)(v);
   brancherLignes(v);
   L11.brancherPlancher(app);
   L12.brancherBouton(app);

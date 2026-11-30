@@ -12,11 +12,17 @@
 <link rel="apple-touch-icon" href="icon-maskable-192.png">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="theme-cyberpunk.css" id="themeCss" media="not all">
+<link rel="stylesheet" href="theme-ardoise.css">
+<link rel="stylesheet" href="theme-operations.css">
 <script>
 // Thème choisi sur cet appareil, appliqué avant l’affichage pour éviter un flash.
-(function () { var t = 'classique'; try { t = localStorage.getItem('orbite-theme') || t; } catch (e) {}
-  if (t === 'cyberpunk') { document.getElementById('themeCss').media = 'all'; document.documentElement.dataset.theme = t;
-    document.querySelector('meta[name=theme-color]').content = '#07060D'; } })();
+// Sans choix enregistré : Ardoise & laiton sombre.
+(function () { var t = 'ardoise'; try { t = localStorage.getItem('orbite-theme') || t; } catch (e) {}
+  document.documentElement.dataset.theme = t;
+  if (t === 'cyberpunk') { document.getElementById('themeCss').media = 'all';
+    document.querySelector('meta[name=theme-color]').content = '#07060D'; }
+  var barre = { ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90' }[t];
+  if (barre) document.querySelector('meta[name=theme-color]').content = barre; })();
 </script>
 </head>
 <body>

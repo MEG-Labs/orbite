@@ -1,0 +1,265 @@
+/* ORBITE — thème « Opérations » (sombre et clair), choisi dans Plus → Thème ou Réglages → Thème.
+   Toujours chargé, mais chaque règle est limitée à html[data-theme="operations"] ou html[data-theme="operations-clair"] :
+   les autres thèmes ne sont pas touchés.
+   Palette : échelles bleu, orange, gris, vert, ambre et rouge (pas 50 à 900), rôles :
+   - bleu 500 #213f90 : barre d'en-tête, liens, sélection ;  orange 500 #ff8600 : action principale, focus ;
+   - l'orange ne porte jamais de texte blanc : texte encre #191f29 dessus ; en texte sur fond clair, orange 700 #995200 ;
+   - vert = confirmé, ambre = à surveiller, rouge = erreur / retard ;
+   - mode clair = rôles d'origine ; mode sombre = construit avec les pas sombres des mêmes échelles. */
+
+/* ================= Variables — sombre ================= */
+html[data-theme="operations"] {
+  --nuit: #070d1d;          /* fond de page (bleu 900) */
+  --coque: #0d193a;         /* cartes, surfaces (bleu 800) */
+  --coque-2: #142657;       /* survol, sélection (bleu 700) */
+  --acier: #1b3374;         /* bordures (bleu 600) */
+  --craie: #f6f7f9;         /* texte (gris 50) */
+  --brume: #adb9cc;         /* texte secondaire (gris 400) */
+  --orange: #ff8600;        /* accent (orange 500) */
+  --orange-pale: #ffb866;   /* texte orange sur fond sombre (orange 300) */
+  --vert: #32d583;          /* vert 400 */
+  --rouge: #f97066;         /* rouge 400 */
+  --jaune: #fdb022;         /* ambre 400 */
+  --trait: #1b3374;
+  --trait-fort: #2e57c7;
+  color-scheme: dark;
+}
+
+/* ================= Variables — clair (rôles d'origine) ================= */
+html[data-theme="operations-clair"] {
+  --nuit: #f6f7f9;          /* fond de page (gris 50) */
+  --coque: #ffffff;         /* cartes, tableaux, champs */
+  --coque-2: #e2e8f8;       /* ligne pressée ou sélectionnée (bleu 50) */
+  --acier: #d6dce6;         /* bordures (gris 200) */
+  --craie: #191f29;         /* texte (gris 900) */
+  --brume: #4e617e;         /* texte secondaire (gris 700) */
+  --orange: #ff8600;        /* remplissage de l'action principale, focus */
+  --orange-pale: #213f90;   /* liens et accents en texte : bleu 500 */
+  --vert: #027a48;          /* vert 700 (texte lisible) */
+  --rouge: #d92d20;         /* rouge 600 */
+  --jaune: #b95600;         /* ambre 700 (texte lisible) */
+  --trait: #d6dce6;
+  --trait-fort: #97a6be;
+  color-scheme: light;
+}
+/* En-tête : barre bleue de marque, texte blanc, dans les deux modes. */
+html[data-theme^="operations"] .bandeau {
+  --nuit: #1b3374; --coque: #142657; --coque-2: #142657; --acier: #2e57c7;
+  --craie: #ffffff; --brume: #c9d4f3; --orange: #ff8600; --orange-pale: #ffb866;
+  --trait: #2e57c7; --trait-fort: #5d7eda; color: #ffffff;
+  border-bottom-color: #ff8600;
+}
+html[data-theme="operations"] .nav { background: #070d1d; }
+html[data-theme="operations-clair"] .nav { background: #ffffff; }
+html[data-theme="operations"] .nav button[aria-current="page"] { color: #ffffff; background: #142657; border-left-color: #ff8600; }
+html[data-theme="operations-clair"] .nav button[aria-current="page"] { color: #213f90; background: #e2e8f8; border-left-color: #ff8600; }
+html[data-theme="operations-clair"] .nav button:hover { color: #213f90; background: #e2e8f8; }
+html[data-theme^="operations"] :focus-visible { outline-color: #ff8600; }
+html[data-theme="operations-clair"] a { color: #213f90; }
+html[data-theme="operations-clair"] .kanban-col { background: #e9ecf1; }
+
+/* Boutons : l'orange porte de l'encre, jamais du blanc */
+html[data-theme^="operations"] .btn.primaire { background: #ff8600; border-color: #ff8600; color: #191f29; }
+html[data-theme^="operations"] .btn.primaire:hover { background: #ffa033; border-color: #ffa033; }
+
+/* Pastilles : priorités et statuts */
+html[data-theme^="operations"] .pastille { border-radius: 999px; padding: 0 8px; }
+html[data-theme="operations"] .pastille.prio-1 { background: #7a271a; color: #fecdca; border-color: #f97066; }
+html[data-theme="operations"] .pastille.prio-2 { background: #663600; color: #ffcf99; border-color: #ff8600; }
+html[data-theme="operations"] .pastille.prio-3 { background: #142657; color: #c9d4f3; border-color: #2e57c7; }
+html[data-theme="operations"] .pastille.prio-4 { color: #adb9cc; border-color: #354155; }
+html[data-theme="operations"] :is(.pastille.st-À\ faire, .pastille[data-st="À faire"]) { background: #354155; color: #f6f7f9; border-color: #354155; }
+html[data-theme="operations"] :is(.pastille.st-En\ cours, .pastille[data-st="En cours"]) { background: #94bbf6; color: #191f29; border-color: #94bbf6; }
+html[data-theme="operations"] :is(.pastille.st-Terminé, .pastille[data-st="Terminé"]) { background: #b7e179; color: #191f29; border-color: #b7e179; }
+html[data-theme="operations"] :is(.pastille.st-En\ pause, .pastille[data-st="En pause"]) { color: #adb9cc; border: 1px dashed #adb9cc; }
+html[data-theme="operations"] :is(.pastille.st-À\ traiter, .pastille[data-st="À traiter"]) { background: #331b00; color: #ffb866; border-color: #995200; }
+html[data-theme="operations"] :is(.pastille.st-En\ attente, .pastille[data-st="En attente"]) { background: #331b00; color: #fec84b; border-color: #93370d; }
+html[data-theme="operations"] :is(.pastille.st-Bloqué, .pastille[data-st="Bloqué"]) { background: #7a271a; color: #fecdca; border-color: #f97066; }
+
+html[data-theme="operations-clair"] .pastille.prio-1 { background: #fee4e2; color: #b42318; border-color: #fda29b; }
+html[data-theme="operations-clair"] .pastille.prio-2 { background: #ffe7cc; color: #995200; border-color: #ffb866; }
+html[data-theme="operations-clair"] .pastille.prio-3 { background: #e2e8f8; color: #213f90; border-color: #c9d4f3; }
+html[data-theme="operations-clair"] .pastille.prio-4 { background: #e9ecf1; color: #4e617e; border-color: #d6dce6; }
+html[data-theme="operations-clair"] :is(.pastille.st-À\ faire, .pastille[data-st="À faire"]) { background: #e9ecf1; color: #191f29; border-color: #d6dce6; }
+html[data-theme="operations-clair"] :is(.pastille.st-En\ cours, .pastille[data-st="En cours"]) { background: #94bbf6; color: #191f29; border-color: #94bbf6; }
+html[data-theme="operations-clair"] :is(.pastille.st-Terminé, .pastille[data-st="Terminé"]) { background: #b7e179; color: #191f29; border-color: #b7e179; }
+html[data-theme="operations-clair"] :is(.pastille.st-En\ pause, .pastille[data-st="En pause"]) { color: #4e617e; border: 1px dashed #97a6be; }
+html[data-theme="operations-clair"] :is(.pastille.st-À\ traiter, .pastille[data-st="À traiter"]) { background: #fff3e5; color: #995200; border-color: #ffb866; }
+html[data-theme="operations-clair"] :is(.pastille.st-En\ attente, .pastille[data-st="En attente"]) { background: #fff0c7; color: #93370d; border-color: #fec84b; }
+html[data-theme="operations-clair"] :is(.pastille.st-Bloqué, .pastille[data-st="Bloqué"]) { background: #fef3f2; color: #b42318; border-color: #fda29b; }
+
+/* ================= Couleurs codées en dur dans styles.css, converties (généré) ================= */
+/* — sombre — */
+:where(html[data-theme="operations"]) .bandeau { background: #1b3374; }
+:where(html[data-theme="operations"]) .ligne { border-bottom: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .pastille.st-En\ cours { color: #94bbf6; }
+:where(html[data-theme="operations"]) .pastille.st-En\ cours { border-color: #2e57c7; }
+:where(html[data-theme="operations"]) .pastille.st-Bloqué { border-color: #912018; }
+:where(html[data-theme="operations"]) .pastille.st-En\ attente { border-color: #93370d; }
+:where(html[data-theme="operations"]) .pastille.st-À\ traiter { border-color: #995200; }
+:where(html[data-theme="operations"]) .pastille.st-Terminé { border-color: #05603a; }
+:where(html[data-theme="operations"]) .pastille.prio-1 { border-color: #912018; }
+:where(html[data-theme="operations"]) .pastille.prio-2 { border-color: #995200; }
+:where(html[data-theme="operations"]) .projet { border-bottom: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .jauge { background: #1b3374; }
+:where(html[data-theme="operations"]) input { background: #070d1d; }
+:where(html[data-theme="operations"]) select { background: #070d1d; }
+:where(html[data-theme="operations"]) textarea { background: #070d1d; }
+:where(html[data-theme="operations"]) .btn.primaire { color: #191f29; }
+:where(html[data-theme="operations"]) .btn.danger { border-color: #912018; }
+:where(html[data-theme="operations"]) .fab { color: #191f29; }
+:where(html[data-theme="operations"]) .fab { box-shadow: 0 6px 20px rgba(255, 134, 0, .25); }
+:where(html[data-theme="operations"]) .tableau td { border-bottom: 1px solid #1b3374; }
+@media (max-width: 760px) { :where(html[data-theme="operations"]) .nav { background: #070d1d; } }
+:where(html[data-theme="operations"]) .fiche-faits > div { border-right: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .pied-bloc { border-top: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .bandeau-horsligne { background: #331b00; }
+:where(html[data-theme="operations"]) .choix { border-bottom: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .reglage code { background: #070d1d; }
+:where(html[data-theme="operations"]) a.lien-jira { color: #93a9e6; }
+:where(html[data-theme="operations"]) a.lien-jira { border: 1px solid #2e57c7; }
+:where(html[data-theme="operations"]) .lt-jalon.fait { background: var(--vert, #32d583); }
+:where(html[data-theme="operations"]) .lt-jalon.fait { border-color: var(--vert, #32d583); }
+:where(html[data-theme="operations"]) .lt-ligne.fait .lt-num { background: var(--vert, #32d583); }
+:where(html[data-theme="operations"]) .lt-ligne.fait .lt-num { border-color: var(--vert, #32d583); }
+:where(html[data-theme="operations"]) .charge-barre { background: rgba(7, 13, 29, .8); }
+:where(html[data-theme="operations"]) .kanban-col { border: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .kanban-col > h3 { border-bottom: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .btn-micro.ecoute { color: #191f29; }
+:where(html[data-theme="operations"]) .editeur-note li[data-case="x"]::before { color: #191f29; }
+:where(html[data-theme="operations"]) .editeur-note strong { color: #ffffff; }
+:where(html[data-theme="operations"]) .editeur-note b { color: #ffffff; }
+:where(html[data-theme="operations"]) .sous-groupe-notes { border-top: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .lect-pause { border-color: #2e57c7; }
+:where(html[data-theme="operations"]) .lect-pause { color: #94bbf6; }
+:where(html[data-theme="operations"]) .lect-pause:hover { border-color: #94bbf6; }
+:where(html[data-theme="operations"]) .ligne .meta .chrono.tourne { color: #94bbf6; }
+:where(html[data-theme="operations"]) .sous-titre-pause { border-top: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .note-chrono { color: #94bbf6; }
+:where(html[data-theme="operations"]) .pastille[data-st="En cours"] { color: #94bbf6; }
+:where(html[data-theme="operations"]) .pastille[data-st="En cours"] { border-color: #2e57c7; }
+:where(html[data-theme="operations"]) .pastille[data-st="En attente"] { border-color: #93370d; }
+:where(html[data-theme="operations"]) .pastille[data-st="À traiter"] { border-color: #995200; }
+:where(html[data-theme="operations"]) .btn-plancher.actif { background: #331b00; }
+:where(html[data-theme="operations"]) .bandeau-plancher { background: #331b00; }
+:where(html[data-theme="operations"]) .avert-bac { border: 1px solid #93370d; }
+:where(html[data-theme="operations"]) .avert-bac { background: #331b00; }
+:where(html[data-theme="operations"]) .ft-rail { border-bottom: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .ft-tache { background: #5d7eda; }
+:where(html[data-theme="operations"]) .pastille.ft-tache { color: #94bbf6; }
+:where(html[data-theme="operations"]) .pastille.ft-tache { border-color: #2e57c7; }
+:where(html[data-theme="operations"]) .pastille.ft-inter { border-color: #912018; }
+:where(html[data-theme="operations"]) .pastille.ft-fly { border-color: #995200; }
+:where(html[data-theme="operations"]) .ft-evt { background: #5d7eda; }
+:where(html[data-theme="operations"]) .pastille.ft-evt { color: #c9d4f3; }
+:where(html[data-theme="operations"]) .pastille.ft-evt { border-color: #2e57c7; }
+:where(html[data-theme="operations"]) .pastille.ft-plancher { border-color: #93370d; }
+:where(html[data-theme="operations"]) .ft-heure { background: #1b3374; }
+:where(html[data-theme="operations"]) .pr-tuile > header { border-bottom: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .pr-vedette { border-top: 3px solid #5d7eda; }
+:where(html[data-theme="operations"]) .pr-chrono.tourne { color: #94bbf6; }
+:where(html[data-theme="operations"]) .pr-jauge { background: #1b3374; }
+:where(html[data-theme="operations"]) .pr-jauge i { background: #5d7eda; }
+:where(html[data-theme="operations"]) .pr-ligne-vedette { border-top: 1px solid #1b3374; }
+:where(html[data-theme="operations"]) .pr-evt { border-left: 3px solid #5d7eda; }
+:where(html[data-theme="operations"]) .pr-evt.actuel { background: rgba(255, 134, 0, .08); }
+:where(html[data-theme="operations"]) .pr-plancher { background: #331b00; }
+:where(html[data-theme="operations"]) .pr-barre { background: #1b3374; }
+:where(html[data-theme="operations"]) .pr-barre i { background: #5d7eda; }
+@media (prefers-reduced-motion: reduce) { :where(html[data-theme="operations"]) .pr-minuterie.etat-fini { background: rgba(240, 68, 56, .2); } }
+:where(html[data-theme="operations"]) .pr-min-jauge { background: #1b3374; }
+:where(html[data-theme="operations"]) .og-classe.direction { border-color: #995200; }
+:where(html[data-theme="operations"]) .og-classe.direction > header b { color: #ffb866; }
+:where(html[data-theme="operations"]) .og-rang { border-top: 1px solid rgba(173,185,204,.12); }
+:where(html[data-theme="operations"]) .og-ligne { color: #ffb866; }
+:where(html[data-theme="operations"]) .og-ligne::before { border-top: 2px dashed #995200; }
+:where(html[data-theme="operations"]) .og-ligne::after { border-top: 2px dashed #995200; }
+/* — clair — */
+:where(html[data-theme="operations-clair"]) .bandeau { background: #213f90; }
+:where(html[data-theme="operations-clair"]) .horloge .meteo { color: #995200; }
+:where(html[data-theme="operations-clair"]) .ligne { border-bottom: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pastille.st-En\ cours { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .pastille.st-En\ cours { border-color: #93a9e6; }
+:where(html[data-theme="operations-clair"]) .pastille.st-Bloqué { border-color: #fda29b; }
+:where(html[data-theme="operations-clair"]) .pastille.st-En\ attente { border-color: #fec84b; }
+:where(html[data-theme="operations-clair"]) .pastille.st-À\ traiter { border-color: #ffb866; }
+:where(html[data-theme="operations-clair"]) .pastille.st-Terminé { border-color: #6ce9a6; }
+:where(html[data-theme="operations-clair"]) .pastille.prio-1 { border-color: #fda29b; }
+:where(html[data-theme="operations-clair"]) .pastille.prio-2 { border-color: #ffb866; }
+:where(html[data-theme="operations-clair"]) .projet { border-bottom: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .jauge { background: #e9ecf1; }
+:where(html[data-theme="operations-clair"]) input { background: #ffffff; }
+:where(html[data-theme="operations-clair"]) select { background: #ffffff; }
+:where(html[data-theme="operations-clair"]) textarea { background: #ffffff; }
+:where(html[data-theme="operations-clair"]) .btn.primaire { color: #191f29; }
+:where(html[data-theme="operations-clair"]) .btn.danger { border-color: #fda29b; }
+:where(html[data-theme="operations-clair"]) .fab { color: #191f29; }
+:where(html[data-theme="operations-clair"]) .fab { box-shadow: 0 6px 20px rgba(255, 134, 0, .25); }
+:where(html[data-theme="operations-clair"]) .tableau td { border-bottom: 1px solid #e9ecf1; }
+@media (max-width: 760px) { :where(html[data-theme="operations-clair"]) .nav { background: #ffffff; } }
+:where(html[data-theme="operations-clair"]) .fiche-faits > div { border-right: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pied-bloc { border-top: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .bandeau-horsligne { background: #fff0c7; }
+:where(html[data-theme="operations-clair"]) .choix { border-bottom: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .reglage code { background: #ffffff; }
+:where(html[data-theme="operations-clair"]) a.lien-jira { color: #213f90; }
+:where(html[data-theme="operations-clair"]) a.lien-jira { border: 1px solid #93a9e6; }
+:where(html[data-theme="operations-clair"]) .tuile-budget strong { color: #995200; }
+:where(html[data-theme="operations-clair"]) .plus-tard > summary::before { color: #995200; }
+:where(html[data-theme="operations-clair"]) .lt-jalon.fait { background: var(--vert, #027a48); }
+:where(html[data-theme="operations-clair"]) .lt-jalon.fait { border-color: var(--vert, #027a48); }
+:where(html[data-theme="operations-clair"]) .lt-ligne.fait .lt-num { background: var(--vert, #027a48); }
+:where(html[data-theme="operations-clair"]) .lt-ligne.fait .lt-num { border-color: var(--vert, #027a48); }
+:where(html[data-theme="operations-clair"]) .charge-barre { background: rgba(233, 236, 241, .8); }
+:where(html[data-theme="operations-clair"]) .points { color: #995200; }
+:where(html[data-theme="operations-clair"]) .kanban-col { border: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .kanban-col > h3 { border-bottom: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .btn-micro.ecoute { color: #191f29; }
+:where(html[data-theme="operations-clair"]) .editeur-note li[data-case="x"]::before { color: #191f29; }
+:where(html[data-theme="operations-clair"]) .editeur-note strong { color: #191f29; }
+:where(html[data-theme="operations-clair"]) .editeur-note b { color: #191f29; }
+:where(html[data-theme="operations-clair"]) .sous-groupe-notes { border-top: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .lect-pause { border-color: #93a9e6; }
+:where(html[data-theme="operations-clair"]) .lect-pause { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .lect-pause:hover { border-color: #213f90; }
+:where(html[data-theme="operations-clair"]) .ligne .meta .chrono.tourne { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .sous-titre-pause { border-top: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .note-chrono { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .pastille[data-st="En cours"] { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .pastille[data-st="En cours"] { border-color: #93a9e6; }
+:where(html[data-theme="operations-clair"]) .pastille[data-st="En attente"] { border-color: #fec84b; }
+:where(html[data-theme="operations-clair"]) .pastille[data-st="À traiter"] { border-color: #ffb866; }
+:where(html[data-theme="operations-clair"]) .btn-plancher.actif { background: #fff0c7; }
+:where(html[data-theme="operations-clair"]) .bandeau-plancher { background: #fff0c7; }
+:where(html[data-theme="operations-clair"]) .avert-bac { border: 1px solid #fec84b; }
+:where(html[data-theme="operations-clair"]) .avert-bac { background: #fff0c7; }
+:where(html[data-theme="operations-clair"]) .ft-rail { border-bottom: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .ft-tache { background: #5d7eda; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-tache { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-tache { border-color: #93a9e6; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-inter { border-color: #fda29b; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-fly { border-color: #ffb866; }
+:where(html[data-theme="operations-clair"]) .ft-evt { background: #5d7eda; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-evt { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-evt { border-color: #93a9e6; }
+:where(html[data-theme="operations-clair"]) .pastille.ft-plancher { border-color: #fec84b; }
+:where(html[data-theme="operations-clair"]) .ft-heure { background: #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pr-tuile > header { border-bottom: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pr-vedette { border-top: 3px solid #5d7eda; }
+:where(html[data-theme="operations-clair"]) .pr-chrono.tourne { color: #213f90; }
+:where(html[data-theme="operations-clair"]) .pr-jauge { background: #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pr-jauge i { background: #5d7eda; }
+:where(html[data-theme="operations-clair"]) .pr-ligne-vedette { border-top: 1px solid #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pr-evt { border-left: 3px solid #5d7eda; }
+:where(html[data-theme="operations-clair"]) .pr-evt.actuel { background: rgba(255, 134, 0, .08); }
+:where(html[data-theme="operations-clair"]) .pr-plancher { background: #fff0c7; }
+:where(html[data-theme="operations-clair"]) .pr-barre { background: #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .pr-barre i { background: #5d7eda; }
+@media (prefers-reduced-motion: reduce) { :where(html[data-theme="operations-clair"]) .pr-minuterie.etat-fini { background: rgba(240, 68, 56, .2); } }
+:where(html[data-theme="operations-clair"]) .pr-min-jauge { background: #e9ecf1; }
+:where(html[data-theme="operations-clair"]) .og-classe.direction { border-color: #ffb866; }
+:where(html[data-theme="operations-clair"]) .og-classe.direction > header b { color: #995200; }
+:where(html[data-theme="operations-clair"]) .og-rang { border-top: 1px solid rgba(78,97,126,.12); }
+:where(html[data-theme="operations-clair"]) .og-ligne { color: #995200; }
+:where(html[data-theme="operations-clair"]) .og-ligne::before { border-top: 2px dashed #ffb866; }
+:where(html[data-theme="operations-clair"]) .og-ligne::after { border-top: 2px dashed #ffb866; }

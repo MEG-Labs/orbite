@@ -1,0 +1,245 @@
+/* ORBITE — thème « Ardoise & laiton » (sombre et clair), choisi dans Plus → Thème.
+   Toujours chargé, mais chaque règle est limitée à html[data-theme="ardoise"] ou html[data-theme="ardoise-clair"] :
+   les thèmes ORBITE (classique) et Cyberpunk ne sont pas touchés.
+   Palette : seules les couleurs « Ardoise & laiton » sont utilisées, sauf exceptions assumées :
+   - --rouge et --jaune (retard, bloqué, attente, Plancher) gardés comme couleurs d'alerte ;
+   - mode sombre : le rouge passe à #FF8A8E et le mode clair à #a63a2e (deux rouges déjà présents dans le code) pour rester lisibles (4,5:1) ;
+   - noir translucide des ombres et du voile des fenêtres, inchangé ;
+   - couleurs choisies par l'utilisateur (calendriers, cahiers) et plaquettes de grade, inchangées. */
+
+/* ================= Variables — sombre (par défaut) ================= */
+html[data-theme="ardoise"] {
+  --nuit: #14161a;          /* fond de page (encre) */
+  --coque: #1e293b;         /* cartes, surfaces (ardoise) */
+  --coque-2: #2a2416;       /* surbrillance, élément actif (brun-or foncé) */
+  --acier: #334155;         /* bordures */
+  --craie: #ece7d9;         /* texte (encre claire) */
+  --brume: #d8d2c0;         /* texte secondaire (cadre clair) */
+  --orange: #b9975b;        /* accent : laiton */
+  --orange-pale: #d6b87a;   /* texte doré sur fond sombre : or clair */
+  --vert: #b9975b;          /* « fait » : laiton */
+  --rouge: #FF8A8E;         /* alerte : rouge clair déjà présent dans le code, lisible sur ardoise */
+  --trait: #334155;
+  --trait-fort: #475569;
+  color-scheme: dark;
+}
+
+/* ================= Variables — clair ================= */
+html[data-theme="ardoise-clair"] {
+  --nuit: #fdfcf9;          /* fond crème */
+  --coque: #fdfcf9;         /* cartes crème, bordées */
+  --coque-2: #e8e6df;       /* zones en retrait, survol (gris chaud) */
+  --acier: #d8d2c0;         /* bordures (cadre clair) */
+  --craie: #1e293b;         /* texte fort (ardoise) */
+  --brume: #475569;         /* texte secondaire */
+  --orange: #8a6d2f;        /* accent porteur de texte : or foncé */
+  --orange-pale: #8a6d2f;
+  --vert: #8a6d2f;
+  --rouge: #a63a2e;         /* alerte lisible sur crème */
+  --jaune: #8a6d2f;         /* « en attente » : or foncé (le jaune serait illisible sur crème) */
+  --trait: #d8d2c0;
+  --trait-fort: #64748b;
+  color-scheme: light;
+}
+html[data-theme="ardoise-clair"] body { color: #334155; }
+/* En-tête et navigation restent charbon en mode clair : on y remet les valeurs sombres. */
+html[data-theme="ardoise-clair"] .bandeau,
+html[data-theme="ardoise-clair"] .nav {
+  --nuit: #1d1f24; --coque: #1e293b; --coque-2: #2a2416; --acier: #334155;
+  --craie: #ece7d9; --brume: #d8d2c0; --orange: #b9975b; --orange-pale: #d6b87a;
+  --trait: #334155; --trait-fort: #475569; color: #ece7d9;
+}
+html[data-theme="ardoise-clair"] .nav { background: #1d1f24; }
+
+/* ================= Communs aux deux variantes ================= */
+html[data-theme^="ardoise"] .bandeau { border-bottom-color: #b9975b; }
+html[data-theme="ardoise"] .nav { background: #1d1f24; }
+html[data-theme^="ardoise"] .nav button:hover { color: #d6b87a; }
+html[data-theme^="ardoise"] .nav button[aria-current="page"] { color: #d6b87a; border-left-color: #b9975b; background: #2a2416; }
+html[data-theme^="ardoise"] :focus-visible { outline-color: #b9975b; }
+html[data-theme^="ardoise"] .kanban-col { border-top-color: #b9975b; }
+html[data-theme="ardoise-clair"] .kanban-col { background: #e8e6df; }
+
+/* Boutons */
+html[data-theme="ardoise-clair"] .btn.primaire { background: #1e293b; border-color: #b9975b; color: #ece7d9; }
+html[data-theme="ardoise-clair"] .btn.primaire:hover { background: #14161a; border-color: #c9a86a; }
+
+/* Pastilles : priorités et statuts (fond + libellé, dans la palette) */
+html[data-theme^="ardoise"] .pastille { border-radius: 999px; padding: 0 8px; }
+html[data-theme="ardoise"] .pastille.prio-1 { background: #14161a; color: #fde68a; border-color: #b9975b; }
+html[data-theme="ardoise"] .pastille.prio-2 { background: #b9975b; color: #1d1f24; border-color: #b9975b; }
+html[data-theme="ardoise"] .pastille.prio-3 { background: #334155; color: #ece7d9; border-color: #334155; }
+html[data-theme="ardoise"] .pastille.prio-4 { color: #d8d2c0; border-color: #334155; }
+html[data-theme="ardoise"] :is(.pastille.st-À\ faire, .pastille[data-st="À faire"]) { background: #334155; color: #ece7d9; border-color: #334155; }
+html[data-theme="ardoise"] :is(.pastille.st-En\ cours, .pastille[data-st="En cours"]) { background: #2a2416; color: #d6b87a; border-color: #b9975b; }
+html[data-theme="ardoise"] :is(.pastille.st-Terminé, .pastille[data-st="Terminé"]) { background: #b9975b; color: #1d1f24; border-color: #b9975b; }
+html[data-theme="ardoise"] :is(.pastille.st-En\ pause, .pastille[data-st="En pause"]) { color: #d8d2c0; border: 1px dashed #d8d2c0; }
+html[data-theme="ardoise"] :is(.pastille.st-À\ traiter, .pastille[data-st="À traiter"]) { color: #d6b87a; border-color: #b9975b; }
+
+html[data-theme="ardoise-clair"] .pastille.prio-1 { background: #1e293b; color: #fde68a; border-color: #1e293b; }
+html[data-theme="ardoise-clair"] .pastille.prio-2 { background: #b9975b; color: #1d1f24; border-color: #b9975b; }
+html[data-theme="ardoise-clair"] .pastille.prio-3 { background: #e8e6df; color: #334155; border-color: #d8d2c0; }
+html[data-theme="ardoise-clair"] .pastille.prio-4 { color: #475569; border-color: #d8d2c0; }
+html[data-theme="ardoise-clair"] :is(.pastille.st-À\ faire, .pastille[data-st="À faire"]) { background: #e8e6df; color: #334155; border-color: #d8d2c0; }
+html[data-theme="ardoise-clair"] :is(.pastille.st-En\ cours, .pastille[data-st="En cours"]) { background: #fdfcf9; color: #8a6d2f; border-color: #b9975b; }
+html[data-theme="ardoise-clair"] :is(.pastille.st-Terminé, .pastille[data-st="Terminé"]) { background: #1e293b; color: #ece7d9; border-color: #1e293b; }
+html[data-theme="ardoise-clair"] :is(.pastille.st-En\ pause, .pastille[data-st="En pause"]) { color: #475569; border: 1px dashed #64748b; }
+html[data-theme="ardoise-clair"] :is(.pastille.st-À\ traiter, .pastille[data-st="À traiter"]) { color: #8a6d2f; border-color: #b9975b; }
+
+/* ================= Couleurs codées en dur dans styles.css, converties (généré) ================= */
+/* — sombre — */
+:where(html[data-theme="ardoise"]) .bandeau { background: #1d1f24; }
+:where(html[data-theme="ardoise"]) .ligne { border-bottom: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .pastille.st-En\ cours { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .pastille.st-En\ cours { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .pastille.st-À\ traiter { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .pastille.st-Terminé { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .pastille.prio-2 { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .projet { border-bottom: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .jauge { background: #334155; }
+:where(html[data-theme="ardoise"]) input { background: #1d1f24; }
+:where(html[data-theme="ardoise"]) select { background: #1d1f24; }
+:where(html[data-theme="ardoise"]) textarea { background: #1d1f24; }
+:where(html[data-theme="ardoise"]) .btn.primaire { color: #14161a; }
+:where(html[data-theme="ardoise"]) .fab { color: #14161a; }
+:where(html[data-theme="ardoise"]) .fab { box-shadow: 0 6px 20px rgba(185, 151, 91, .25); }
+:where(html[data-theme="ardoise"]) .tableau td { border-bottom: 1px solid #334155; }
+@media (max-width: 760px) { :where(html[data-theme="ardoise"]) .nav { background: #1d1f24; } }
+:where(html[data-theme="ardoise"]) .fiche-faits > div { border-right: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .pied-bloc { border-top: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .bandeau-horsligne { background: #2a2416; }
+:where(html[data-theme="ardoise"]) .choix { border-bottom: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .reglage code { background: #1d1f24; }
+:where(html[data-theme="ardoise"]) a.lien-jira { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) a.lien-jira { border: 1px solid #b9975b; }
+:where(html[data-theme="ardoise"]) .lt-jalon.fait { background: var(--vert, #b9975b); }
+:where(html[data-theme="ardoise"]) .lt-jalon.fait { border-color: var(--vert, #b9975b); }
+:where(html[data-theme="ardoise"]) .lt-ligne.fait .lt-num { background: var(--vert, #b9975b); }
+:where(html[data-theme="ardoise"]) .lt-ligne.fait .lt-num { border-color: var(--vert, #b9975b); }
+:where(html[data-theme="ardoise"]) .charge-barre { background: rgba(29, 31, 36, .8); }
+:where(html[data-theme="ardoise"]) .kanban-col { border: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .kanban-col > h3 { border-bottom: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .btn-micro.ecoute { color: #14161a; }
+:where(html[data-theme="ardoise"]) .editeur-note li[data-case="x"]::before { color: #14161a; }
+:where(html[data-theme="ardoise"]) .editeur-note strong { color: #ece7d9; }
+:where(html[data-theme="ardoise"]) .editeur-note b { color: #ece7d9; }
+:where(html[data-theme="ardoise"]) .sous-groupe-notes { border-top: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .lect-pause { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .lect-pause { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .lect-pause:hover { border-color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .ligne .meta .chrono.tourne { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .sous-titre-pause { border-top: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .note-chrono { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .pastille[data-st="En cours"] { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .pastille[data-st="En cours"] { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .pastille[data-st="À traiter"] { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .btn-plancher.actif { background: #2a2416; }
+:where(html[data-theme="ardoise"]) .bandeau-plancher { background: #2a2416; }
+:where(html[data-theme="ardoise"]) .avert-bac { background: #2a2416; }
+:where(html[data-theme="ardoise"]) .ft-rail { border-bottom: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .ft-tache { background: #b9975b; }
+:where(html[data-theme="ardoise"]) .pastille.ft-tache { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .pastille.ft-tache { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .pastille.ft-fly { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .ft-evt { background: #64748b; }
+:where(html[data-theme="ardoise"]) .pastille.ft-evt { color: #d8d2c0; }
+:where(html[data-theme="ardoise"]) .pastille.ft-evt { border-color: #64748b; }
+:where(html[data-theme="ardoise"]) .ft-heure { background: #334155; }
+:where(html[data-theme="ardoise"]) .pr-tuile > header { border-bottom: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .pr-vedette { border-top: 3px solid #b9975b; }
+:where(html[data-theme="ardoise"]) .pr-chrono.tourne { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .pr-jauge { background: #334155; }
+:where(html[data-theme="ardoise"]) .pr-jauge i { background: #b9975b; }
+:where(html[data-theme="ardoise"]) .pr-ligne-vedette { border-top: 1px solid #334155; }
+:where(html[data-theme="ardoise"]) .pr-evt { border-left: 3px solid #64748b; }
+:where(html[data-theme="ardoise"]) .pr-evt.actuel { background: rgba(185, 151, 91, .08); }
+:where(html[data-theme="ardoise"]) .pr-plancher { background: #2a2416; }
+:where(html[data-theme="ardoise"]) .pr-barre { background: #334155; }
+:where(html[data-theme="ardoise"]) .pr-barre i { background: #b9975b; }
+:where(html[data-theme="ardoise"]) .pr-min-jauge { background: #334155; }
+:where(html[data-theme="ardoise"]) .og-classe.direction { border-color: #b9975b; }
+:where(html[data-theme="ardoise"]) .og-classe.direction > header b { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .og-rang { border-top: 1px solid rgba(216,210,192,.12); }
+:where(html[data-theme="ardoise"]) .og-ligne { color: #d6b87a; }
+:where(html[data-theme="ardoise"]) .og-ligne::before { border-top: 2px dashed #b9975b; }
+:where(html[data-theme="ardoise"]) .og-ligne::after { border-top: 2px dashed #b9975b; }
+/* — clair — */
+:where(html[data-theme="ardoise-clair"]) .bandeau { background: #1d1f24; }
+:where(html[data-theme="ardoise-clair"]) .ligne { border-bottom: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pastille.st-En\ cours { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .pastille.st-En\ cours { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.st-En\ attente { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.st-À\ traiter { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.st-Terminé { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.prio-2 { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .projet { border-bottom: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .jauge { background: #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) input { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) select { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) textarea { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) .btn.primaire { color: #fdfcf9; }
+:where(html[data-theme="ardoise-clair"]) .fab { color: #fdfcf9; }
+:where(html[data-theme="ardoise-clair"]) .fab { box-shadow: 0 6px 20px rgba(185, 151, 91, .25); }
+:where(html[data-theme="ardoise-clair"]) .tableau td { border-bottom: 1px solid #d8d2c0; }
+@media (max-width: 760px) { :where(html[data-theme="ardoise-clair"]) .nav { background: #1d1f24; } }
+:where(html[data-theme="ardoise-clair"]) .fiche-faits > div { border-right: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pied-bloc { border-top: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .bandeau-horsligne { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) .choix { border-bottom: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .reglage code { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) a.lien-jira { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) a.lien-jira { border: 1px solid #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .lt-jalon.fait { background: var(--vert, #8a6d2f); }
+:where(html[data-theme="ardoise-clair"]) .lt-jalon.fait { border-color: var(--vert, #8a6d2f); }
+:where(html[data-theme="ardoise-clair"]) .lt-ligne.fait .lt-num { background: var(--vert, #8a6d2f); }
+:where(html[data-theme="ardoise-clair"]) .lt-ligne.fait .lt-num { border-color: var(--vert, #8a6d2f); }
+:where(html[data-theme="ardoise-clair"]) .charge-barre { background: rgba(232, 230, 223, .8); }
+:where(html[data-theme="ardoise-clair"]) .kanban-col { border: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .kanban-col > h3 { border-bottom: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .btn-micro.ecoute { color: #fdfcf9; }
+:where(html[data-theme="ardoise-clair"]) .editeur-note li[data-case="x"]::before { color: #fdfcf9; }
+:where(html[data-theme="ardoise-clair"]) .editeur-note strong { color: #14161a; }
+:where(html[data-theme="ardoise-clair"]) .editeur-note b { color: #14161a; }
+:where(html[data-theme="ardoise-clair"]) .sous-groupe-notes { border-top: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .lect-pause { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .lect-pause { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .lect-pause:hover { border-color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .ligne .meta .chrono.tourne { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .sous-titre-pause { border-top: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .note-chrono { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .pastille[data-st="En cours"] { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .pastille[data-st="En cours"] { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille[data-st="En attente"] { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille[data-st="À traiter"] { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .btn-plancher.actif { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) .bandeau-plancher { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) .avert-bac { border: 1px solid #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .avert-bac { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) .ft-rail { border-bottom: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .ft-tache { background: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.ft-tache { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .pastille.ft-tache { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.ft-fly { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .ft-evt { background: #64748b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.ft-evt { color: #475569; }
+:where(html[data-theme="ardoise-clair"]) .pastille.ft-evt { border-color: #64748b; }
+:where(html[data-theme="ardoise-clair"]) .pastille.ft-plancher { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .ft-heure { background: #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pr-tuile > header { border-bottom: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pr-vedette { border-top: 3px solid #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pr-chrono.tourne { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .pr-jauge { background: #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pr-jauge i { background: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pr-ligne-vedette { border-top: 1px solid #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pr-evt { border-left: 3px solid #64748b; }
+:where(html[data-theme="ardoise-clair"]) .pr-evt.actuel { background: rgba(185, 151, 91, .08); }
+:where(html[data-theme="ardoise-clair"]) .pr-plancher { background: #e8e6df; }
+:where(html[data-theme="ardoise-clair"]) .pr-barre { background: #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .pr-barre i { background: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .pr-min-jauge { background: #d8d2c0; }
+:where(html[data-theme="ardoise-clair"]) .og-classe.direction { border-color: #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .og-classe.direction > header b { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .og-rang { border-top: 1px solid rgba(30,41,59,.12); }
+:where(html[data-theme="ardoise-clair"]) .og-ligne { color: #8a6d2f; }
+:where(html[data-theme="ardoise-clair"]) .og-ligne::before { border-top: 2px dashed #b9975b; }
+:where(html[data-theme="ardoise-clair"]) .og-ligne::after { border-top: 2px dashed #b9975b; }

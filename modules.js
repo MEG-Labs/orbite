@@ -1081,24 +1081,46 @@ export function installerModules(c) {
   const THEMES = [
     { k: 'classique', l: 'ORBITE', d: 'Anthracite et orange', c: ['#0B1F2A', '#F26B21', '#E6EDF2'] },
     { k: 'cyberpunk', l: 'Cyberpunk', d: 'Néon magenta et cyan', c: ['#07060D', '#FF2E88', '#00E5FF'] },
+    { k: 'ardoise', l: 'Ardoise & laiton', d: 'Sombre — encre, ardoise et laiton', c: ['#14161a', '#b9975b', '#ece7d9'] },
+    { k: 'ardoise-clair', l: 'Ardoise & laiton clair', d: 'Crème, ardoise et laiton', c: ['#fdfcf9', '#1e293b', '#b9975b'] },
+    { k: 'operations', l: 'Opérations', d: 'Sombre — bleu nuit et orange', c: ['#070d1d', '#213f90', '#ff8600'] },
+    { k: 'operations-clair', l: 'Opérations clair', d: 'Béton clair, bleu et orange', c: ['#f6f7f9', '#213f90', '#ff8600'] },
   ];
+  // Thème de l’appareil quand aucun choix n’a encore été fait.
+  const THEME_DEFAUT = 'ardoise';
+  const COULEUR_BARRE = { cyberpunk: '#07060D', ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90' };
   function appliquerTheme(k) {
     const lien = document.getElementById('themeCss');
     if (lien) lien.media = k === 'cyberpunk' ? 'all' : 'not all';
     document.documentElement.dataset.theme = k;
-    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = k === 'cyberpunk' ? '#07060D' : '#0B1F2A';
+    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = COULEUR_BARRE[k] || '#0B1F2A';
     try { localStorage.setItem('orbite-theme', k); } catch { }
   }
-  const themeActuel = () => { try { return localStorage.getItem('orbite-theme') || 'classique'; } catch { return 'classique'; } };
-  function vuePlus(v) {
+  const themeActuel = () => { try { return localStorage.getItem('orbite-theme') || THEME_DEFAUT; } catch { return THEME_DEFAUT; } };
+  // Bloc « Thème » : dans Plus (mobile) et en haut de Réglages (ordinateur).
+  function blocTheme() {
     const actuel = themeActuel();
-    v.innerHTML = entete('Tous les espaces', 'Choisis un module.') + `<section class="bloc choix-theme"><header><h2>Thème</h2></header><div class="themes" role="radiogroup" aria-label="Thème">${THEMES.map(t => `<button class="theme ${t.k === actuel ? 'choisi' : ''}" role="radio" aria-checked="${t.k === actuel}" data-theme="${t.k}"><span class="nuances">${t.c.map(x => `<i style="background:${x}"></i>`).join('')}</span><b>${t.l}</b><small>${t.d}</small></button>`).join('')}</div></section><div class="grille-modules">${c.MODULES.filter(m => !m.principal).map(m => `<button class="tuile" data-vue="${m.k}">${c.ico(m.k)}<span>${m.l}</span></button>`).join('')}</div>`;
-    v.querySelectorAll('.tuile').forEach(b => b.onclick = () => { S.vue = b.dataset.vue; S.filtres = {}; c.rendre(); });
-    v.querySelectorAll('[data-theme]').forEach(b => b.onclick = async () => {
-      const k = b.dataset.theme; appliquerTheme(k); vuePlus(v);
+    return `<section class="bloc choix-theme"><header><h2>Thème</h2></header><div class="themes" role="radiogroup" aria-label="Thème">${THEMES.map(t => `<button class="theme ${t.k === actuel ? 'choisi' : ''}" role="radio" aria-checked="${t.k === actuel}" data-theme="${t.k}"><span class="nuances">${t.c.map(x => `<i style="background:${x}"></i>`).join('')}</span><b>${t.l}</b><small>${t.d}</small></button>`).join('')}</div></section>`;
+  }
+  function brancherTheme(el) {
+    const boutons = el.querySelectorAll('button.theme[data-theme]');
+    boutons.forEach(b => b.onclick = async () => {
+      const k = b.dataset.theme; appliquerTheme(k);
+      boutons.forEach(x => { const oui = x === b; x.classList.toggle('choisi', oui); x.setAttribute('aria-checked', oui); });
       const { error } = await sb.from('reglages').upsert({ cle: 'theme', valeur: k });
       if (!error) { const r = S.reglages.find(x => x.cle === 'theme'); if (r) r.valeur = k; else S.reglages.push({ cle: 'theme', valeur: k }); }
     });
+  }
+  function vuePlus(v) {
+    v.innerHTML = entete('Tous les espaces', 'Choisis un module.') + blocTheme() + `<div class="grille-modules">${c.MODULES.filter(m => !m.principal).map(m => `<button class="tuile" data-vue="${m.k}">${c.ico(m.k)}<span>${m.l}</span></button>`).join('')}</div>`;
+    v.querySelectorAll('.tuile').forEach(b => b.onclick = () => { S.vue = b.dataset.vue; S.filtres = {}; c.rendre(); });
+    brancherTheme(v);
+  }
+  // Réglages : le même bloc Thème, juste sous l’en-tête de la vue.
+  function complementReglages(v) {
+    const ent = v.querySelector('.entete-vue');
+    if (ent) ent.insertAdjacentHTML('afterend', blocTheme()); else v.insertAdjacentHTML('afterbegin', blocTheme());
+    brancherTheme(v.querySelector('.choix-theme'));
   }
   // Au chargement : le thème du compte l’emporte (choix fait sur un autre appareil).
   function synchroTheme() { const k = S.reglages.find(x => x.cle === 'theme')?.valeur; if (k && k !== themeActuel()) appliquerTheme(k); }
@@ -1204,7 +1226,7 @@ export function installerModules(c) {
   }
 
   return {
-    synchroTheme,
+    synchroTheme, complementReglages,
     vues: { vehicules: vueVehicules, achats: vueAchats, abonnements: vueAbonnements, transports: vueTransports, bibliotheque: vueBibliotheque, carnet: vueCarnet, routines: vueRoutines, revue: vueRevue, organigramme: vueOrganigramme, plus: vuePlus },
     revueDue, bandeauRevue, proposerRevue, semaineIso, ficheUnite,
     encartsAccueil, encartTransports, encartSurveiller, blocHabitudes, brancherHabitudes, complementsProjet, brancherProjet, ficheAchat, ficheNote, ficheCahier, blocNotesLiees, brancherNotesLiees,
