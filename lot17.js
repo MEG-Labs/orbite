@@ -70,6 +70,24 @@ export function installerLot17(c) {
   }
   const divisionsTriees = ({ archivees = true } = {}) => (S.regDivisions || []).filter(d => archivees || !d.archivee).slice().sort((a, b) => a.code.localeCompare(b.code));
 
+  /* ---------- Numéro prévu pendant la saisie ---------- */
+  // Se remplit à mesure : préfixe dès la famille choisie, code dès la division choisie, puis le NNN suivant
+  // (dernier numéro du compteur + 1, sinon 001). Indicatif : c’est la base qui attribue le vrai numéro à
+  // l’enregistrement (il peut différer si un autre objet du même couple est créé entre-temps, ailleurs).
+  const VIDE = '···';
+  function numeroPrevu(famId, divId) {
+    const fa = famille(famId), dv = division(divId);
+    if (!fa && !dv) return '';
+    let nnn = VIDE;
+    if (fa && dv) {
+      const cpt = (S.regCompteurs || []).find(x => x.famille_id === fa.id && x.division_id === dv.id);
+      const dejaVus = S.regObjets.filter(o => o.famille_id === fa.id && o.division_id === dv.id).length; // secours si les compteurs n’ont pas pu être lus
+      const n = Math.max(cpt?.dernier_numero || 0, dejaVus) + 1;
+      nnn = n < 1000 ? String(n).padStart(3, '0') : String(n);
+    }
+    return `${fa?.prefixe || VIDE}-${dv?.code || VIDE}-${nnn}`;
+  }
+
   /* ---------- Échéances (mécanique des fiches personnes) ---------- */
   // etatValidite(du, au) attend une période : l’échéance d’un objet est une date seule, on la passe aux deux bouts.
   const echeance = o => o?.date_echeance ? etatValidite(o.date_echeance, o.date_echeance) : null;
@@ -236,8 +254,8 @@ export function installerLot17(c) {
           <label class="champ"><span>Division *</span><select name="division_id" required><option value="">— Choisir la division</option>${divisionsTriees({ archivees: false }).map(x => `<option value="${x.id}" ${x.id === o.division_id ? 'selected' : ''}>${esc(libDivision(x))}</option>`).join('')}</select></label>`
         : `<div class="champ"><span>Famille</span><b>${esc(nomFamille(fa))}</b></div>
            <div class="champ"><span>Division</span><b>${esc(libDivision(division(o.division_id)))}</b></div>`}
-        <label class="champ large"><span>N° d’enregistrement ORBITE</span><input class="reg-num" readonly value="${esc(o.numero_enregistrement || '')}" placeholder="Attribué à l’enregistrement : PRÉFIXE-DIVISION-NNN" aria-readonly="true">
-          <small class="aide">${nouveau ? 'Formé par la base à l’enregistrement, puis figé.' : 'Figé : ne change ni au renommage, ni au déplacement, ni à l’archivage. Famille et division ne changent plus.'}</small></label>
+        <label class="champ large"><span>N° d’enregistrement ORBITE${nouveau ? ' <i data-num-etat>(se remplit avec la famille et la division)</i>' : ''}</span><input class="reg-num reg-num-lecture" data-num-prevu readonly tabindex="-1" value="${esc(o.numero_enregistrement || numeroPrevu(o.famille_id, o.division_id))}" placeholder="PRÉFIXE-DIVISION-NNN" aria-readonly="true">
+          <small class="aide">${nouveau ? 'Lecture seule. Numéro prévu, confirmé par la base à l’enregistrement, puis figé.' : 'Figé : ne change ni au renommage, ni au déplacement, ni à l’archivage. Famille et division ne changent plus.'}</small></label>
         <label class="champ large"><span>Libellé *</span><input name="libelle" required value="${esc(o.libelle || '')}" class="titre-saisie" ${nouveau ? '' : 'autofocus'}></label>
         <label class="champ"><span data-lib="ref">${esc(libRef(fa))}</span><input name="reference_externe" value="${esc(o.reference_externe || '')}" class="reg-num" placeholder="Le numéro que l’objet porte déjà"></label>
         <label class="champ"><span>Localisation</span><input name="localisation" list="regLocs" value="${esc(o.localisation || '')}"><datalist id="regLocs">${locs.map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
@@ -297,7 +315,16 @@ export function installerLot17(c) {
       f.querySelector('[data-lib="verif"]').textContent = libVerif(fa);
       f.querySelector('[data-lib="ech"]').textContent = libEch(fa);
       f.querySelector('.reg-champs-famille').innerHTML = htmlChampsSpecifiques(fa, {});
+      majNumero();
     };
+    // Numéro prévu en direct (création seulement).
+    function majNumero() {
+      if (!nouveau) return;
+      const num = numeroPrevu(f.elements.famille_id.value, f.elements.division_id.value), complet = num && !num.includes(VIDE);
+      f.querySelector('[data-num-prevu]').value = num;
+      f.querySelector('[data-num-etat]').textContent = complet ? '(prévu)' : '(se remplit avec la famille et la division)';
+    }
+    if (nouveau) { f.elements.division_id.addEventListener('change', majNumero); majNumero(); }
     // Statut d’échéance en direct.
     f.elements.date_echeance.addEventListener('change', e => { f.querySelector('.reg-statut-ech').innerHTML = pastilleEch({ ...o, etat: f.elements.etat.value, date_echeance: e.target.value }); });
     const bp = d.querySelector('[data-ouvrir-pers]'); if (bp) bp.onclick = () => { const p = parId(S.personnes, o.personne_id); if (p) { d.close(); ouvrirPersonne(p); } };

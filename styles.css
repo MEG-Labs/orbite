@@ -1394,3 +1394,7 @@ body.en-presentation { overflow: hidden; }
   .impression-registre th { width: 38%; font-weight: 600; }
   .impression-registre .notes { white-space: pre-wrap; }
 }
+/* N° d’enregistrement : affichage seul (pas un champ à remplir). */
+.reg-num-lecture { background: transparent !important; border-style: dashed !important; cursor: default; font-weight: 700; letter-spacing: .06em; }
+.reg-num-lecture:focus { outline: none; }
+[data-num-etat] { font-style: normal; opacity: .75; margin-left: 4px; }

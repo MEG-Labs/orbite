@@ -163,6 +163,8 @@ async function charger() {
     regDivisions: sb.from('divisions').select('*').order('code').then(r => r.error ? { data: null } : r),
     regObjets: sb.from('registre_objets').select('*').order('numero_enregistrement').then(r => r.error ? { data: null } : r),
     regLiens: sb.from('liens_objets').select('*').order('cree_le').then(r => r.error ? { data: null } : r),
+    // Compteurs (lecture seule) : servent à afficher le numéro prévu pendant la saisie d’un nouvel objet.
+    regCompteurs: sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero').then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
