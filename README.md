@@ -160,6 +160,7 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - **Échéances** : même mécanique que les fiches personnes (`etatValidite` de `lot15.js`) : « Bientôt » à 30 jours ou moins, « Expirée » après la date. Sous-onglet **Échéances** : tous les objets non archivés bientôt ou expirés, triés par date.
 - **Recherche** dans le module (numéro, référence externe, libellé, champs spécifiques, notes, code de division) et dans la recherche globale (Ctrl K). Filtres famille, sous-famille, division, localisation, état; tri par numéro, libellé ou échéance.
 - **Liens** (`liens_objets`) orientés source → cible, type prédéfini (retiré par, requis pour, fait partie de, remplace, lié à) ou libre; affichés sur les deux fiches (lecture inverse sur la cible : retire, requiert, comprend, remplacé par), cliquables, créés et supprimés depuis la fiche.
+- **Propriétaire** (migration `20261202_registre_proprietaire.sql`) : à qui appartient l'objet, choisi parmi les fiches de Parties prenantes (personnes, équipes, compagnies), avec la date « depuis ». Facultatif, toutes familles. Changer de propriétaire ajoute l'ancien à `registre_proprietaires_historique` (nom copié, période), affiché sur la fiche, dans le .txt et à l'impression. Colonne, filtre et recherche par propriétaire.
 - **Archivage seulement** : une fiche ne se supprime pas (la base refuse); état « Retiré / archivé », numéro gardé, liens conservés (grisés). Export `.txt` et impression de la fiche (socle, champs, liens).
 
 ## Automatisations (Supabase)

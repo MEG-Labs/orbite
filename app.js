@@ -164,6 +164,8 @@ async function charger() {
     regObjets: sb.from('registre_objets').select('*').order('numero_enregistrement').then(r => r.error ? { data: null } : r),
     regLiens: sb.from('liens_objets').select('*').order('cree_le').then(r => r.error ? { data: null } : r),
     // Compteurs (lecture seule) : servent à afficher le numéro prévu pendant la saisie d’un nouvel objet.
+    // Historique des propriétaires (migration 20261202). Absente → null : le champ Propriétaire n’apparaît pas.
+    regProprios: sb.from('registre_proprietaires_historique').select('*').then(r => r.error ? { data: null } : r),
     regCompteurs: sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero').then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
@@ -213,6 +215,13 @@ async function majAction(id, champs) {
 function rendre() {
   const app = $('#app');
   if (!S.session) return rendreConnexion(app);
+  // Même page redessinée (ex. après un enregistrement) : on garde la position de défilement.
+  // Le contenu est remplacé d’un bloc; sans hauteur minimale, la page devient un instant trop courte et le
+  // navigateur remonte tout en haut. La hauteur est retenue le temps du rendu, puis relâchée.
+  const page = [S.vue, S.projetId, S.noteId, S.actionId, S.filtres?.sous, S.filtres?.compagnieId].join('|');
+  const memePage = page === rendre.page; rendre.page = page;
+  const defil = window.scrollY;
+  if (memePage && defil > 0) app.style.minHeight = document.documentElement.scrollHeight + 'px';
   // Onglets : on enregistre la note en cours, puis l’état affiché devient celui de l’onglet actif.
   L9.avantRendre(); L14.avantRendre(); L9.synchro();
   const courant = S.vue === 'projet' ? 'projets' : S.vue === 'note' ? 'carnet' : S.vue === 'tache' ? 'actions' : S.vue;
@@ -247,8 +256,11 @@ function rendre() {
   $('#deco').onclick = async () => { await sb.auth.signOut(); };
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues,
+  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues,
     reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); } }[S.vue] || vueAccueil)(v);
+  // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
+  const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
+  if (rendu && typeof rendu.then === 'function') rendu.then(relacher, relacher); else relacher();
   brancherLignes(v);
   L11.brancherPlancher(app);
   L12.brancherBouton(app);

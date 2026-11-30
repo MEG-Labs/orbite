@@ -12,11 +12,14 @@
 //                            registre_objets.donnees_specifiques.
 //   Échéance                 même mécanique que la validité des fiches personnes (etatValidite de lot15.js) :
 //                            « bientôt » à 30 jours ou moins, « expirée » après la date. Les objets archivés n’alertent plus.
+//   Propriétaire             à qui appartient l’objet : une fiche de Parties prenantes (personne, équipe ou compagnie),
+//                            avec la date « depuis ». Changer de propriétaire ajoute l’ancien à l’historique (déclencheur
+//                            prive.registre_objet_passation, table registre_proprietaires_historique; migration 20261202).
 //   Liens                    table liens_objets, orientés (source → cible) avec un type; affichés sur les deux fiches.
 //   Archivage                une fiche ne se supprime pas (la base le refuse) : état « Retiré / archivé ». Ses liens restent,
 //                            grisés. Famille et division ne changent plus après la création (la base le refuse aussi).
 // Où ça s’affiche : module « Registre » (Repères), Réglages › Registre, recherche globale (Ctrl K).
-import { etatValidite, dateLongue, RENOUVELER_AVANT_JOURS, telechargerTxt, imprimerHtml } from './lot15.js';
+import { etatValidite, dateLongue, RENOUVELER_AVANT_JOURS, telechargerTxt, imprimerHtml, aujourdhuiISO } from './lot15.js';
 
 // ⚠ Garder identique à la contrainte registre_objets_etat de la migration.
 export const ETATS = [
@@ -70,6 +73,25 @@ export function installerLot17(c) {
   }
   const divisionsTriees = ({ archivees = true } = {}) => (S.regDivisions || []).filter(d => archivees || !d.archivee).slice().sort((a, b) => a.code.localeCompare(b.code));
 
+  /* ---------- Propriétaire (migration 20261202_registre_proprietaire.sql) ---------- */
+  // Sans la migration, la table d’historique n’est pas lue (null) : le champ Propriétaire n’apparaît pas.
+  const proprioActif = () => Array.isArray(S.regProprios);
+  const NATURES_PROPRIO = [['Personne', 'Personnes'], ['Équipe', 'Équipes'], ['Organisation', 'Compagnies']];
+  const proprio = o => o?.proprietaire_id ? parId(S.personnes, o.proprietaire_id) : null;
+  const libProprio = p => !p ? '' : p.nature === 'Organisation' ? `${p.nom} (compagnie)` : p.nature === 'Équipe' ? `${p.nom} (équipe)` : p.nom;
+  function optsProprietaires(val) {
+    const gens = S.personnes.filter(p => p.actif !== false || p.id === val);
+    return '<option value="">— Aucun propriétaire</option>' + NATURES_PROPRIO.map(([n, titre]) => {
+      const l = gens.filter(p => (p.nature || 'Personne') === n).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+      return l.length ? `<optgroup label="${titre}">${l.map(p => `<option value="${p.id}" ${p.id === val ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+  }
+  // Propriétaires précédents d’un objet, du plus récent au plus ancien.
+  const historiqueProprio = o => (S.regProprios || []).filter(h => h.objet_id === o.id)
+    .sort((a, b) => String(b.fin).localeCompare(String(a.fin)) || String(b.cree_le).localeCompare(String(a.cree_le)));
+  const periode = h => `${h.debut ? dateLongue(h.debut) : '?'} → ${dateLongue(h.fin)}`;
+  const nomHisto = h => parId(S.personnes, h.proprietaire_id)?.nom || h.proprietaire_nom || 'Fiche supprimée';
+
   /* ---------- Numéro prévu pendant la saisie ---------- */
   // Se remplit à mesure : préfixe dès la famille choisie, code dès la division choisie, puis le NNN suivant
   // (dernier numéro du compteur + 1, sinon 001). Indicatif : c’est la base qui attribue le vrai numéro à
@@ -111,7 +133,7 @@ export function installerLot17(c) {
   function texteRecherche(o) {
     const f = famille(o.famille_id), d = division(o.division_id);
     return norm([o.numero_enregistrement, o.reference_externe, o.libelle, o.localisation, o.notes,
-      ...Object.values(o.donnees_specifiques || {}), f?.nom, parent(f)?.nom, d?.code, d?.nom].filter(x => x != null).join(' '));
+      ...Object.values(o.donnees_specifiques || {}), f?.nom, parent(f)?.nom, d?.code, d?.nom, proprio(o)?.nom].filter(x => x != null).join(' '));
   }
 
   /* =====================================================================
@@ -137,13 +159,14 @@ export function installerLot17(c) {
     const r = v.querySelector('#regVersReglages'); if (r) r.onclick = () => { S.vue = 'reglages'; S.filtres = {}; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocRegistre')?.scrollIntoView({ block: 'start' }), 50); };
   }
 
-  const entetesTableau = `<thead><tr><th>Numéro</th><th>Libellé</th><th class="opt">Famille</th><th class="opt">Division</th><th class="opt">Réf. externe</th><th class="opt">Localisation</th><th class="opt">État</th><th>Échéance</th></tr></thead>`;
+  const entetesTableau = () => `<thead><tr><th>Numéro</th><th>Libellé</th><th class="opt">Famille</th><th class="opt">Division</th><th class="opt">Réf. externe</th><th class="opt">Localisation</th>${proprioActif() ? '<th class="opt">Propriétaire</th>' : ''}<th class="opt">État</th><th>Échéance</th></tr></thead>`;
   function ligneObjet(o) {
     const fa = famille(o.famille_id), d = division(o.division_id);
     return `<tr data-objet="${o.id}" class="${o.etat === 'archive' ? 'reg-archive' : ''}">
       <td class="reg-num">${esc(o.numero_enregistrement)}</td><td>${esc(o.libelle)}</td>
       <td class="opt">${esc(nomFamille(fa))}</td><td class="opt" title="${esc(d?.nom || '')}">${esc(d?.code || '')}</td>
       <td class="opt reg-num">${esc(o.reference_externe || '')}</td><td class="opt">${esc(o.localisation || '')}</td>
+      ${proprioActif() ? `<td class="opt">${esc(proprio(o)?.nom || '')}</td>` : ''}
       <td class="opt">${esc(libEtat(o.etat))}</td><td>${dateEch(o)}</td></tr>`;
   }
   const brancherLignes = z => z.querySelectorAll('[data-objet]').forEach(r => r.onclick = () => ouvrirObjet(objet(r.dataset.objet)));
@@ -156,6 +179,7 @@ export function installerLot17(c) {
       if (f.sfam === '__sans' ? o.famille_id !== f.fam : f.sfam && o.famille_id !== f.sfam) return false;
       if (f.div && o.division_id !== f.div) return false;
       if (f.loc && (o.localisation || '') !== f.loc) return false;
+      if (f.prop === '__aucun' ? o.proprietaire_id : f.prop && o.proprietaire_id !== f.prop) return false;
       if (!f.etat ? o.etat === 'archive' : f.etat !== 'tous' && o.etat !== f.etat) return false;
       if (mots.length) { const t = texteRecherche(o); if (!mots.every(m => t.includes(m))) return false; }
       return true;
@@ -174,6 +198,7 @@ export function installerLot17(c) {
     const racines = (S.regFamilles || []).filter(x => !x.parent_id).sort(parNom);
     const sousFam = f.fam ? enfants(famille(f.fam)) : [];
     const locs = [...new Set(S.regObjets.map(o => o.localisation).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const props = [...new Set(S.regObjets.map(o => o.proprietaire_id).filter(Boolean))].map(id => parId(S.personnes, id)).filter(Boolean).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     const opt = (val, lib, cur) => `<option value="${esc(val)}" ${val === (cur || '') ? 'selected' : ''}>${esc(lib)}</option>`;
     z.innerHTML = `<div class="outils">
         <input type="search" id="regQ" placeholder="Numéro, n° de série, libellé, marque, code de division…" value="${esc(f.q || '')}" aria-label="Chercher dans le registre">
@@ -181,21 +206,22 @@ export function installerLot17(c) {
         ${sousFam.length ? `<select id="regSfam" aria-label="Sous-famille">${opt('', 'Toutes les sous-familles', f.sfam)}${opt('__sans', 'Sans sous-famille', f.sfam)}${sousFam.map(x => opt(x.id, x.nom, f.sfam)).join('')}</select>` : ''}
         <select id="regDiv" aria-label="Division">${opt('', 'Toutes les divisions', f.div)}${divisionsTriees().map(d => opt(d.id, libDivision(d), f.div)).join('')}</select>
         <select id="regLoc" aria-label="Localisation">${opt('', 'Toutes les localisations', f.loc)}${locs.map(l => opt(l, l, f.loc)).join('')}</select>
+        ${proprioActif() ? `<select id="regProp" aria-label="Propriétaire">${opt('', 'Tous les propriétaires', f.prop)}${opt('__aucun', 'Sans propriétaire', f.prop)}${props.map(p => opt(p.id, libProprio(p), f.prop)).join('')}</select>` : ''}
         <select id="regEtat" aria-label="État">${opt('', 'Actifs (sans les archivés)', f.etat)}${opt('tous', 'Tous les états', f.etat)}${ETATS.map(([k, l]) => opt(k, l, f.etat)).join('')}</select>
         <select id="regTri" aria-label="Trier par">${[['numero', 'Tri : numéro'], ['libelle', 'Tri : libellé'], ['echeance', 'Tri : échéance']].map(([k, l]) => opt(k, l, f.tri || 'numero')).join('')}</select>
       </div>
       <section class="bloc"><header><h2>Objets <span class="nb" id="regNb"></span></h2></header>
-        <table class="tableau tableau-registre">${entetesTableau}<tbody id="regCorps"></tbody></table></section>`;
+        <table class="tableau tableau-registre">${entetesTableau()}<tbody id="regCorps"></tbody></table></section>`;
     const dessiner = () => {
       const l = trier(filtrer(S.filtres), S.filtres.tri);
       z.querySelector('#regNb').textContent = l.length;
       z.querySelector('#regCorps').innerHTML = l.map(ligneObjet).join('') ||
-        `<tr><td colspan="8" class="aide">${S.regObjets.length ? 'Aucun objet ne correspond à la recherche ou aux filtres.' : 'Aucun objet au registre pour l’instant.'}</td></tr>`;
+        `<tr><td colspan="${proprioActif() ? 9 : 8}" class="aide">${S.regObjets.length ? 'Aucun objet ne correspond à la recherche ou aux filtres.' : 'Aucun objet au registre pour l’instant.'}</td></tr>`;
       brancherLignes(z);
     };
     // La recherche redessine seulement le tableau (le champ garde le focus).
     z.querySelector('#regQ').oninput = e => { S.filtres.q = e.target.value; dessiner(); };
-    [['regFam', 'fam'], ['regSfam', 'sfam'], ['regDiv', 'div'], ['regLoc', 'loc'], ['regEtat', 'etat'], ['regTri', 'tri']].forEach(([id, k]) => {
+    [['regFam', 'fam'], ['regSfam', 'sfam'], ['regDiv', 'div'], ['regLoc', 'loc'], ['regProp', 'prop'], ['regEtat', 'etat'], ['regTri', 'tri']].forEach(([id, k]) => {
       const el = z.querySelector('#' + id); if (!el) return;
       el.onchange = () => { S.filtres[k] = el.value; if (k === 'fam') S.filtres.sfam = ''; rendre(); };
     });
@@ -206,7 +232,7 @@ export function installerLot17(c) {
     const l = alertes.slice().sort((a, b) => a.date_echeance.localeCompare(b.date_echeance));
     z.innerHTML = `<p class="aide">Toutes familles confondues : échéances dépassées (« Expirée ») et échéances dans ${RENOUVELER_AVANT_JOURS} jours ou moins (« Bientôt »), triées par date. Les objets archivés n’y figurent pas.</p>
       <section class="bloc"><header><h2>Échéances <span class="nb">${l.length}</span></h2></header>
-      ${l.length ? `<table class="tableau tableau-registre">${entetesTableau}<tbody>${l.map(ligneObjet).join('')}</tbody></table>` : '<div class="vide">Aucune échéance dépassée ni proche.</div>'}</section>`;
+      ${l.length ? `<table class="tableau tableau-registre">${entetesTableau()}<tbody>${l.map(ligneObjet).join('')}</tbody></table>` : '<div class="vide">Aucune échéance dépassée ni proche.</div>'}</section>`;
     brancherLignes(z);
   }
 
@@ -259,6 +285,11 @@ export function installerLot17(c) {
         <label class="champ large"><span>Libellé *</span><input name="libelle" required value="${esc(o.libelle || '')}" class="titre-saisie" ${nouveau ? '' : 'autofocus'}></label>
         <label class="champ"><span data-lib="ref">${esc(libRef(fa))}</span><input name="reference_externe" value="${esc(o.reference_externe || '')}" class="reg-num" placeholder="Le numéro que l’objet porte déjà"></label>
         <label class="champ"><span>Localisation</span><input name="localisation" list="regLocs" value="${esc(o.localisation || '')}"><datalist id="regLocs">${locs.map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+        ${proprioActif() ? `
+        <label class="champ"><span>Propriétaire</span><span class="reg-lien-champ"><select name="proprietaire_id">${optsProprietaires(o.proprietaire_id)}</select>${o.proprietaire_id ? '<button type="button" class="btn discret" data-ouvrir-proprio>Fiche ↗</button>' : ''}</span></label>
+        <label class="champ"><span>Propriétaire depuis</span><input type="date" name="proprietaire_depuis" value="${esc(o.proprietaire_depuis || '')}" ${o.proprietaire_id ? '' : 'disabled'}>
+          <small class="aide">Changer de propriétaire met la date d’aujourd’hui (modifiable) et garde l’ancien dans l’historique.</small></label>
+        ${historiqueProprio(o).length ? `<div class="champ large"><span>Propriétaires précédents</span><ul class="reg-histo">${historiqueProprio(o).map(h => `<li>${esc(nomHisto(h))} <span class="aide">${esc(periode(h))}</span></li>`).join('')}</ul></div>` : ''}` : ''}
         <label class="champ"><span>État</span><select name="etat">${ETATS.map(([k, l]) => `<option value="${k}" ${k === (o.etat || 'en_service') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="champ"><span>Date d’enregistrement</span><input type="date" name="date_enregistrement" value="${esc(o.date_enregistrement || '')}" ${nouveau ? 'placeholder="Aujourd’hui"' : ''}></label>
         <label class="champ"><span data-lib="verif">${esc(libVerif(fa))}</span><input type="date" name="date_derniere_verification" value="${esc(o.date_derniere_verification || '')}"></label>
@@ -286,6 +317,7 @@ export function installerLot17(c) {
         date_derniere_verification: val('date_derniere_verification'), date_echeance: val('date_echeance'), personne_id: val('personne_id'),
         notes: val('notes'), donnees_specifiques: donnees,
       };
+      if (proprioActif()) { ligne.proprietaire_id = val('proprietaire_id'); ligne.proprietaire_depuis = ligne.proprietaire_id ? val('proprietaire_depuis') : null; }
       if (val('date_enregistrement')) ligne.date_enregistrement = val('date_enregistrement');
       else if (!nouveau) ligne.date_enregistrement = o.date_enregistrement;
       let r;
@@ -326,6 +358,14 @@ export function installerLot17(c) {
     if (nouveau) { f.elements.division_id.addEventListener('change', majNumero); majNumero(); }
     // Statut d’échéance en direct.
     f.elements.date_echeance.addEventListener('change', e => { f.querySelector('.reg-statut-ech').innerHTML = pastilleEch({ ...o, etat: f.elements.etat.value, date_echeance: e.target.value }); });
+    // Propriétaire : un nouveau propriétaire part d’aujourd’hui (modifiable); revenir à l’ancien remet sa date.
+    const selProp = f.elements.proprietaire_id;
+    if (selProp) selProp.onchange = () => {
+      const dep = f.elements.proprietaire_depuis;
+      dep.disabled = !selProp.value;
+      dep.value = !selProp.value ? '' : selProp.value === (o.proprietaire_id || '') ? (o.proprietaire_depuis || '') : aujourdhuiISO();
+    };
+    const bpr = d.querySelector('[data-ouvrir-proprio]'); if (bpr) bpr.onclick = () => { const p = parId(S.personnes, o.proprietaire_id); if (p) { d.close(); ouvrirPersonne(p); } };
     const bp = d.querySelector('[data-ouvrir-pers]'); if (bp) bp.onclick = () => { const p = parId(S.personnes, o.personne_id); if (p) { d.close(); ouvrirPersonne(p); } };
     if (!nouveau) {
       d.querySelector('[data-reg-txt]').onclick = () => telechargerTxt(`registre-${o.numero_enregistrement}.txt`, texteObjet(o));
@@ -427,20 +467,24 @@ export function installerLot17(c) {
     const pers = o.personne_id ? parId(S.personnes, o.personne_id)?.nom : null;
     const socle = [
       ['N° d’enregistrement', o.numero_enregistrement], ['Famille', nomFamille(fa)], ['Division', libDivision(division(o.division_id))],
-      ['Libellé', o.libelle], [libRef(fa), o.reference_externe], ['Localisation', o.localisation], ['État', libEtat(o.etat)],
+      ['Libellé', o.libelle], [libRef(fa), o.reference_externe], ['Localisation', o.localisation],
+      ...(proprioActif() ? [['Propriétaire', proprio(o) ? `${libProprio(proprio(o))}${o.proprietaire_depuis ? `, depuis le ${dateLongue(o.proprietaire_depuis)}` : ''}` : '']] : []),
+      ['État', libEtat(o.etat)],
       ['Date d’enregistrement', o.date_enregistrement && dateLongue(o.date_enregistrement)],
       [libVerif(fa), o.date_derniere_verification && dateLongue(o.date_derniere_verification)],
       [libEch(fa), o.date_echeance && `${dateLongue(o.date_echeance)}${o.etat === 'archive' ? '' : e.statut === 'expiree' ? ' — EXPIRÉE' : e.statut === 'bientot' ? ` — bientôt (dans ${e.jours} j)` : ''}`],
       ['Personne liée', pers],
     ];
     const specifiques = champsDe(fa).map(ch => [ch.libelle, valeurTexte(ch, o.donnees_specifiques?.[ch.cle])]);
-    return { socle, specifiques, liens: liensDe(o) };
+    const historique = proprioActif() ? historiqueProprio(o).map(h => `${nomHisto(h)} : ${periode(h)}`) : [];
+    return { socle, specifiques, liens: liensDe(o), historique };
   }
   function texteObjet(o) {
     const x = contenuObjet(o), ligne = ([k, v]) => `${k} : ${v || '—'}`;
     const L = ['REGISTRE — FICHE D’OBJET', '========================', '', ...x.socle.map(ligne), '', 'CHAMPS DE LA FAMILLE', '--------------------',
       ...(x.specifiques.length ? x.specifiques.map(ligne) : ['(aucun)']), '', 'LIENS', '-----',
       ...(x.liens.length ? x.liens.map(l => `- ${phraseLien(l)}${l.l.notes ? ` (${l.l.notes})` : ''}`) : ['(aucun)'])];
+    if (x.historique.length) L.push('', 'PROPRIÉTAIRES PRÉCÉDENTS', '------------------------', ...x.historique.map(h => `- ${h}`));
     if (o.notes) L.push('', 'NOTES', '-----', o.notes);
     L.push('', `Exporté d’ORBITE le ${dateLongue(new Date().toISOString().slice(0, 10))}`);
     return L.join('\n') + '\n';
@@ -452,6 +496,7 @@ export function installerLot17(c) {
       <table>${x.socle.map(rang).join('')}</table>
       <h2>Champs de la famille</h2>${x.specifiques.length ? `<table>${x.specifiques.map(rang).join('')}</table>` : '<p>(aucun)</p>'}
       <h2>Liens</h2>${x.liens.length ? `<ul>${x.liens.map(l => `<li>${esc(phraseLien(l))}${l.l.notes ? ` <i>(${esc(l.l.notes)})</i>` : ''}</li>`).join('')}</ul>` : '<p>(aucun)</p>'}
+      ${x.historique.length ? `<h2>Propriétaires précédents</h2><ul>${x.historique.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
       ${o.notes ? `<h2>Notes</h2><p class="notes">${esc(o.notes)}</p>` : ''}</div>`;
   }
 
@@ -619,7 +664,7 @@ export function installerLot17(c) {
   function sources() {
     if (!actif()) return [];
     return [['Registre', S.regObjets, o => [texteRecherche(o)], o => `${o.numero_enregistrement} · ${o.libelle}`,
-      o => [nomFamille(famille(o.famille_id)), o.reference_externe, o.localisation, o.etat === 'archive' ? 'archivé' : ''].filter(Boolean).join(' · '),
+      o => [nomFamille(famille(o.famille_id)), o.reference_externe, o.localisation, proprio(o)?.nom, o.etat === 'archive' ? 'archivé' : ''].filter(Boolean).join(' · '),
       o => ouvrirObjet(o), o => o.etat === 'archive' ? 1 : 0]];
   }
 
