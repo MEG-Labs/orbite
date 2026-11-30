@@ -79,12 +79,33 @@ export function installerLot17(c) {
   const NATURES_PROPRIO = [['Personne', 'Personnes'], ['Équipe', 'Équipes'], ['Organisation', 'Compagnies']];
   const proprio = o => o?.proprietaire_id ? parId(S.personnes, o.proprietaire_id) : null;
   const libProprio = p => !p ? '' : p.nature === 'Organisation' ? `${p.nom} (compagnie)` : p.nature === 'Équipe' ? `${p.nom} (équipe)` : p.nom;
+  // Compagnies : toutes celles de Parties prenantes (unités « Organisation »), même sans fiche de contact.
+  // Une compagnie sans fiche de contact a la valeur « unite:<id> » : sa fiche est créée à l’enregistrement (resoudreProprio).
+  const contactDe = u => S.personnes.find(p => p.nature === 'Organisation' && p.compagnie_id === u.id);
   function optsProprietaires(val) {
     const gens = S.personnes.filter(p => p.actif !== false || p.id === val);
+    const opt = (v, nom) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(nom)}</option>`;
     return '<option value="">— Aucun propriétaire</option>' + NATURES_PROPRIO.map(([n, titre]) => {
-      const l = gens.filter(p => (p.nature || 'Personne') === n).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-      return l.length ? `<optgroup label="${titre}">${l.map(p => `<option value="${p.id}" ${p.id === val ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</optgroup>` : '';
+      let items;
+      if (n === 'Organisation') {
+        const cies = (c.compagnies ? c.compagnies() : []).map(u => { const ct = contactDe(u); return { v: ct?.id || `unite:${u.id}`, nom: u.nom }; });
+        // Fiches « Organisation » sans compagnie reliée (anciennes saisies) : proposées aussi.
+        const orphelines = gens.filter(p => p.nature === 'Organisation' && !cies.some(x => x.v === p.id)).map(p => ({ v: p.id, nom: p.nom }));
+        items = [...cies, ...orphelines];
+      } else items = gens.filter(p => (p.nature || 'Personne') === n).map(p => ({ v: p.id, nom: p.nom }));
+      items.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+      return items.length ? `<optgroup label="${titre}">${items.map(x => opt(x.v, x.nom)).join('')}</optgroup>` : '';
     }).join('');
+  }
+  // « unite:<id> » → crée la fiche de contact de la compagnie (comme Parties prenantes) et renvoie son id.
+  async function resoudreProprio(v) {
+    if (!v || !v.startsWith('unite:')) return { id: v || null };
+    const u = parId(S.unites, v.slice(6)); if (!u) return { erreur: 'Compagnie introuvable.' };
+    const ct = contactDe(u); if (ct) return { id: ct.id };
+    const r = await sb.from('personnes').insert({ nom: u.nom, nature: 'Organisation', compagnie_id: u.id }).select('*').single();
+    if (r.error) return { erreur: 'Fiche de contact de la compagnie non créée : ' + r.error.message };
+    S.personnes.push(r.data);
+    return { id: r.data.id };
   }
   // Propriétaires précédents d’un objet, du plus récent au plus ancien.
   const historiqueProprio = o => (S.regProprios || []).filter(h => h.objet_id === o.id)
@@ -317,7 +338,11 @@ export function installerLot17(c) {
         date_derniere_verification: val('date_derniere_verification'), date_echeance: val('date_echeance'), personne_id: val('personne_id'),
         notes: val('notes'), donnees_specifiques: donnees,
       };
-      if (proprioActif()) { ligne.proprietaire_id = val('proprietaire_id'); ligne.proprietaire_depuis = ligne.proprietaire_id ? val('proprietaire_depuis') : null; }
+      if (proprioActif()) {
+        const rp = await resoudreProprio(val('proprietaire_id'));
+        if (rp.erreur) { toast(rp.erreur); return false; }
+        ligne.proprietaire_id = rp.id; ligne.proprietaire_depuis = ligne.proprietaire_id ? val('proprietaire_depuis') : null;
+      }
       if (val('date_enregistrement')) ligne.date_enregistrement = val('date_enregistrement');
       else if (!nouveau) ligne.date_enregistrement = o.date_enregistrement;
       let r;
