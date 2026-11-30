@@ -267,7 +267,7 @@ export function installerLot17(c) {
         <p class="section-fiche">Champs de la famille</p>
         <div class="reg-champs-famille">${htmlChampsSpecifiques(fa, o.donnees_specifiques)}</div>
         <label class="champ large"><span>Notes</span><textarea name="notes" rows="4">${esc(o.notes || '')}</textarea></label>
-        ${nouveau ? '<p class="aide champ large">Les liens vers d’autres objets s’ajoutent une fois la fiche enregistrée.</p>' : `<p class="section-fiche">Lié à</p><div class="champ large reg-liens"></div>`}
+        ${nouveau ? '<p class="aide champ large">Les liens vers d’autres objets s’ajoutent ensuite, en rouvrant la fiche depuis la liste.</p>' : `<p class="section-fiche">Lié à</p><div class="champ large reg-liens"></div>`}
       </div>
       <div class="pied">${nouveau ? '' : '<button type="button" class="btn gauche" data-reg-txt>⬇ Fiche .txt</button><button type="button" class="btn" data-reg-imprimer>🖨 Imprimer</button>'}
         <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
@@ -296,9 +296,8 @@ export function installerLot17(c) {
       } else r = await sb.from('registre_objets').update(ligne).eq('id', o.id).select('id, numero_enregistrement').single();
       if (r.error) { toast('Échec : ' + r.error.message); return false; }
       toast(nouveau ? `Enregistré : ${r.data.numero_enregistrement}` : 'Enregistré');
-      const id = r.data.id;
-      // À la création, la fiche se rouvre avec son numéro (et la section des liens).
-      rafraichir().then(() => { if (nouveau) ouvrirObjet(objet(id)); });
+      // La fenêtre se ferme; le numéro attribué s’affiche dans le message et dans la liste.
+      rafraichir();
     });
     d.classList.add('dialogue-registre');
     const f = d.querySelector('form');
