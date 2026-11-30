@@ -26,6 +26,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Routines | Habitudes, cible et réalisations sur 7 jours |
 | Repères | Carnet | Notes, idées, comptes rendus, décisions, bilans |
 | | Parties prenantes | Compagnies (unités « Organisation » + fiche de contact), personnes reliées à une ou plusieurs compagnies (département dans chacune), fiches personnes (grade, domaines, niveau de sécurité, carte passeport), organigramme par grade, organigramme |
+| | Registre | Tout ce qui porte un numéro : familles et sous-familles configurables, numéro PRÉFIXE-DIVISION-NNN, référence externe, échéances, liens entre objets |
 | | Bacs à sable | À qui appartient chaque processus de l'équipe, historique des propriétaires, avertissement dans les titres |
 | | Réglages | Domaines de vie, notifications, calendriers importés (Google, Outlook) et flux ORBITE, sauvegardes, Jira, hors ligne |
 
@@ -150,6 +151,16 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - Fiche d'une personne : « Compagnie principale », « Département » et « Poste » comme avant, puis **Autres compagnies** : « ＋ Autre compagnie » ajoute une ligne compagnie + département (départements de cette compagnie seulement), ✕ la retire. Une nouvelle compagnie se crée par « ＋ Nouvelle compagnie… » de la compagnie principale. Sans compagnie principale, la première autre compagnie devient la principale.
 - Partout où une compagnie compte ses personnes (page d'une compagnie, nombre de personnes par département, filtre « Toutes les compagnies » de Personnes, organigramme filtré, choix des titulaires d'un poste), une personne compte dans chacune de ses compagnies. La colonne Compagnie de Personnes les liste toutes.
 - Les fiches de contact des compagnies (nature Organisation) ne sont pas concernées.
+
+**Registre des objets numérotés** (lot 17, `lot17.js`, migration `supabase/migrations/20261201_registre_objets.sql`) :
+
+- **Un seul registre** pour tout ce qui porte un numéro. Le code ne connaît que le mécanisme : les **familles**, **sous-familles** (un niveau) et **divisions** sont des données saisies dans Réglages › Registre (aucune n'est créée par le code ou la migration).
+- **Numéro d'enregistrement** `PRÉFIXE-DIVISION-NNN` formé par la base à la création (déclencheur `prive.registre_numeroter`, table `registre_compteurs`) : préfixe de la sous-famille, sinon de la famille; code de division (3 chiffres); compteur propre à chaque couple ((sous-)famille + division), 3 chiffres (puis 1000 au-delà de 999). Figé, jamais réutilisé. Famille et division ne changent plus après la création. Préfixe et code de division deviennent non modifiables dès le premier objet.
+- **Socle commun** : libellé, référence externe (le numéro que l'objet porte), localisation, état (`ETATS` dans `lot17.js` = contrainte `registre_objets_etat`), date d'enregistrement, dernière vérification, échéance, personne liée, notes. Les libellés de la référence externe, de la dernière vérification et de l'échéance se règlent par famille. **Champs spécifiques** définis par famille (texte, date, nombre, liste, lien), hérités par les sous-familles, valeurs dans `donnees_specifiques`.
+- **Échéances** : même mécanique que les fiches personnes (`etatValidite` de `lot15.js`) : « Bientôt » à 30 jours ou moins, « Expirée » après la date. Sous-onglet **Échéances** : tous les objets non archivés bientôt ou expirés, triés par date.
+- **Recherche** dans le module (numéro, référence externe, libellé, champs spécifiques, notes, code de division) et dans la recherche globale (Ctrl K). Filtres famille, sous-famille, division, localisation, état; tri par numéro, libellé ou échéance.
+- **Liens** (`liens_objets`) orientés source → cible, type prédéfini (retiré par, requis pour, fait partie de, remplace, lié à) ou libre; affichés sur les deux fiches (lecture inverse sur la cible : retire, requiert, comprend, remplacé par), cliquables, créés et supprimés depuis la fiche.
+- **Archivage seulement** : une fiche ne se supprime pas (la base refuse); état « Retiré / archivé », numéro gardé, liens conservés (grisés). Export `.txt` et impression de la fiche (socle, champs, liens).
 
 ## Automatisations (Supabase)
 

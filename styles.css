@@ -1359,3 +1359,38 @@ body.en-presentation { overflow: hidden; }
 .og-titulaire.expiree { border: 1px dashed var(--rouge); }
 .og-titulaire.bientot { border-color: var(--jaune); }
 .pastille-grade.expiree b { color: var(--rouge); }
+
+/* ================= Lot 17 : Registre des objets numérotés ================= */
+.reg-num { font-family: var(--mono); letter-spacing: .02em; white-space: nowrap; }
+.tableau-registre td { vertical-align: middle; }
+.tableau-registre .pastille { margin-left: 4px; }
+.reg-archive, .reg-archive td { opacity: .55; }
+.reg-sous-famille { padding-left: 28px; }
+.reg-champs-famille { display: contents; }
+.reg-lien-champ { display: flex; gap: 8px; align-items: center; }
+.reg-lien-champ > input, .reg-lien-champ > select { flex: 1 1 auto; min-width: 0; }
+.reg-statut-ech:empty { display: none; }
+.reg-liste-liens { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.reg-liste-liens li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.reg-aller { flex: 1 1 auto; text-align: left; background: none; border: 1px solid var(--trait, var(--acier)); border-radius: var(--r); padding: 6px 8px; color: inherit; font: inherit; cursor: pointer; }
+.reg-aller:hover, .reg-aller:focus-visible { border-color: var(--orange); }
+.reg-ajout-lien { margin-top: 10px; display: grid; gap: 6px; }
+.reg-resultats { display: grid; gap: 2px; }
+.reg-resultats button { text-align: left; background: none; border: 1px solid transparent; border-radius: var(--r); padding: 5px 8px; color: inherit; font: inherit; cursor: pointer; }
+.reg-resultats button:hover, .reg-resultats button:focus-visible { border-color: var(--orange); }
+.reg-lien-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.reg-lien-options input[data-lien-notes] { flex: 1 1 160px; }
+.reg-champs ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.reg-champ { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reg-champ [data-ch-lib] { flex: 1 1 180px; }
+.reg-champ [data-ch-opts] { flex: 1 1 100%; }
+.case-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--brume); }
+@media print {
+  body.imprime-fiche #impressionFiche .impression-registre { color: #000; font: 11pt/1.4 system-ui, sans-serif; }
+  .impression-registre h1 { font-size: 16pt; margin: 0 0 8pt; }
+  .impression-registre h2 { font-size: 12pt; margin: 12pt 0 4pt; border-bottom: 1px solid #999; }
+  .impression-registre table { border-collapse: collapse; width: 100%; }
+  .impression-registre th, .impression-registre td { text-align: left; vertical-align: top; padding: 2pt 6pt 2pt 0; border-bottom: 1px solid #ddd; }
+  .impression-registre th { width: 38%; font-weight: 600; }
+  .impression-registre .notes { white-space: pre-wrap; }
+}

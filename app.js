@@ -14,6 +14,7 @@ import { installerLot13 } from './lot13.js';
 import { installerLot14 } from './lot14.js';
 import { installerLot15 } from './lot15.js';
 import { installerLot16 } from './lot16.js';
+import { installerLot17 } from './lot17.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -29,7 +30,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -48,6 +49,7 @@ const MODULES = [
   { k: 'routines', l: 'Routines', g: 'Vie' },
   { k: 'carnet', l: 'Carnet', g: 'Repères' },
   { k: 'parties', l: 'Parties prenantes', g: 'Repères' },
+  { k: 'registre', l: 'Registre', g: 'Repères' },
   { k: 'bacs', l: 'Bacs à sable', g: 'Repères' },
   { k: 'reglages', l: 'Réglages', g: 'Repères' },
 ];
@@ -121,6 +123,7 @@ const ICONES = {
   reglages: '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2"/>',
   feuille: '<rect x="4" y="3" width="16" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h5M8 16h3" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="16.5" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 15v1.6l1 .8" stroke="currentColor" stroke-width="1.4"/>',
   bacs: '<path d="M3 14h18l-2 6H5zM6 14l1.5-6h9L18 14" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="2"/>',
+  registre: '<path d="M3 12V3h9l9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.6" fill="currentColor"/><path d="M10 14l4-4M12.5 16.5l4-4" stroke="currentColor" stroke-width="1.6"/>',
   moins: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
@@ -155,6 +158,11 @@ async function charger() {
     reglages: sb.from('reglages').select('*'),
     journal: sb.from('journal_jours').select('*').order('date', { ascending: false }).limit(120),
     push: sb.from('push_abonnements').select('id,appareil,cree_le'),
+    // Lot 17 : registre des objets. Tables absentes (migration pas encore faite) → null, et le module affiche la marche à suivre.
+    regFamilles: sb.from('registre_familles').select('*').order('nom').then(r => r.error ? { data: null } : r),
+    regDivisions: sb.from('divisions').select('*').order('code').then(r => r.error ? { data: null } : r),
+    regObjets: sb.from('registre_objets').select('*').order('numero_enregistrement').then(r => r.error ? { data: null } : r),
+    regLiens: sb.from('liens_objets').select('*').order('cree_le').then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
@@ -237,8 +245,8 @@ function rendre() {
   $('#deco').onclick = async () => { await sb.auth.signOut(); };
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues,
-    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); } }[S.vue] || vueAccueil)(v);
+  ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues,
+    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); } }[S.vue] || vueAccueil)(v);
   brancherLignes(v);
   L11.brancherPlancher(app);
   L12.brancherBouton(app);
@@ -1789,7 +1797,7 @@ M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens
 
 L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, dialogue, rafraichir, ouvert,
   rendre: () => rendre(), ouvrirAction, ouvrirPersonne, ficheNote: n => L9.ouvrirNote(n), ficheAchat: a => M.ficheAchat(a), meteo: () => METEO.donnees,
-  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis() });
+  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => L17.sources() });
 
 X = installerExtras({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
   visible: a => L6.visible(a), boutonPlacer: () => L6.boutonPlacer() });
@@ -1818,6 +1826,7 @@ L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: (
 L16 = installerLot16({ sb, S, esc, parId, compagnies: () => L9.compagnies(), compagnieDe: id => L9.compagnieDe(id) });
 L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne,
   compagniesDe: p => L16.liens(p), lireCompagnies: d => L16.lire(d), libCompagnies: p => L16.libelle(p), compagnies: () => L9.compagnies() });
+L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

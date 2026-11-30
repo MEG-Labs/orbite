@@ -357,6 +357,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
       ['Livres', S.livres, l => [l.titre, l.auteur], l => l.titre, l => [l.auteur, l.statut].filter(Boolean).join(' · '), () => aller('bibliotheque')],
       ['Abonnements', S.abonnements, a => [a.nom, a.notes], a => a.nom, a => a.statut, () => aller('abonnements')],
       ['Véhicules', S.vehicules, v => [v.nom, v.marque, v.modele, v.immatriculation], v => v.nom, v => [v.marque, v.modele].filter(Boolean).join(' '), () => aller('vehicules')],
+      ...(c.sourcesRegistre ? c.sourcesRegistre() : []), // lot 17 : objets du registre (numéro, référence externe, libellé, champs)
     ];
   }
   function aller(vue) { S.vue = vue; S.filtres = {}; c.rendre(); }
@@ -381,7 +382,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   function ouvrirRecherche() {
     if (document.querySelector('dialog.recherche')) return;
     const d = dialogue(`<form class="form-recherche" role="search">
-      <div class="tete-d"><input type="search" name="q" id="rq" placeholder="Chercher partout : tâche, personne, note, poste…" autocomplete="off" aria-label="Chercher partout" autofocus>
+      <div class="tete-d"><input type="search" name="q" id="rq" placeholder="Chercher partout : tâche, personne, note, poste, n° d’objet…" autocomplete="off" aria-label="Chercher partout" autofocus>
         <button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps resultats" id="rres" role="listbox"><p class="aide">Tape au moins deux lettres. Entrée ouvre le premier résultat · Échap ferme.</p></div>
     </form>`, () => { const p = d.querySelector('[data-r]'); if (p) p.click(); return false; });

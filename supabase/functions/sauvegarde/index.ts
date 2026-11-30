@@ -2,7 +2,10 @@
 import { admin, autorise, cors, json, cleJour } from './commun.ts';
 
 const TABLES = ['actions', 'projets', 'domaines', 'personnes', 'participations', 'vehicules', 'entretiens', 'interventions', 'interventions_entretiens',
-  'livres', 'achats', 'abonnements', 'trajets', 'routines', 'notes', 'budget_lignes', 'regles_classement', 'unites', 'postes', 'postes_titulaires', 'reglages', 'journal_jours', 'cahiers'];
+  'livres', 'achats', 'abonnements', 'trajets', 'routines', 'notes', 'budget_lignes', 'regles_classement', 'unites', 'postes', 'postes_titulaires', 'reglages', 'journal_jours', 'cahiers',
+  // Lot 17 : registre des objets (ignorées tant que la migration 20261201_registre_objets.sql n'est pas faite).
+  'divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets'];
+const FACULTATIVES = new Set(['divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets']);
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -11,6 +14,7 @@ Deno.serve(async req => {
   const donnees: Record<string, unknown[]> = {};
   for (const t of TABLES) {
     const { data, error } = await sb.from(t).select('*');
+    if (error && FACULTATIVES.has(t)) continue;
     if (error) return json({ erreur: `${t} : ${error.message}` }, 500);
     donnees[t] = data;
   }

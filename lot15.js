@@ -209,6 +209,22 @@ export function codeBarresSVG(texte) {
 /* =====================================================================
    3. INSTALLATION
    ===================================================================== */
+// Export .txt et impression d’un bloc HTML seul : partagés avec le registre des objets (lot17.js).
+export function telechargerTxt(nomFichier, texte) {
+  const url = URL.createObjectURL(new Blob([texte], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = nomFichier;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+export function imprimerHtml(html) {
+  document.getElementById('impressionFiche')?.remove();
+  const z = document.createElement('div'); z.id = 'impressionFiche'; z.innerHTML = html;
+  document.body.appendChild(z); document.body.classList.add('imprime-fiche');
+  const fin = () => { document.body.classList.remove('imprime-fiche'); z.remove(); window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+  setTimeout(() => window.print(), 50);
+}
+
 export function installerLot15(c) {
   const { S, esc, toast, parId } = c;
   const rendre = () => c.rendre();
@@ -322,20 +338,9 @@ export function installerLot15(c) {
     return L.join('\n') + '\n';
   }
   function telecharger(x) {
-    const nomFichier = ['fiche', x.personnel, norm(x.nom).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')].filter(Boolean).join('-') + '.txt';
-    const url = URL.createObjectURL(new Blob([texte(x)], { type: 'text/plain;charset=utf-8' }));
-    const a = document.createElement('a'); a.href = url; a.download = nomFichier;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    telechargerTxt(['fiche', x.personnel, norm(x.nom).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')].filter(Boolean).join('-') + '.txt', texte(x));
   }
-  function imprimer(x) {
-    document.getElementById('impressionFiche')?.remove();
-    const z = document.createElement('div'); z.id = 'impressionFiche'; z.innerHTML = carte(x);
-    document.body.appendChild(z); document.body.classList.add('imprime-fiche');
-    const fin = () => { document.body.classList.remove('imprime-fiche'); z.remove(); window.removeEventListener('afterprint', fin); };
-    window.addEventListener('afterprint', fin);
-    setTimeout(() => window.print(), 50);
-  }
+  function imprimer(x) { imprimerHtml(carte(x)); }
 
   /* =====================================================================
      4. SECTION « FICHE » DANS LA FICHE D’UNE PERSONNE
