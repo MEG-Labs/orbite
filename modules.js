@@ -57,12 +57,27 @@ export function installerModules(c) {
       default: return (brut ?? '').trim() === '' ? null : brut.trim();
     }
   }
-  function fiche({ titre, table, champs, ligne = {}, apres, avant, pied = '' }) {
+  // Table de liaison (ex. intervention ↔ entretiens) remplacée par différence : on ajoute d’abord ce qui manque, puis on
+  // retire ce qui est en trop. Jamais « tout effacer puis tout réinsérer » : une coupure entre les deux ne perd plus rien.
+  // Retourne un message d’erreur, ou null.
+  async function synchroLiens(table, cle, id, autre, voulus) {
+    const lu = await sb.from(table).select(autre).eq(cle, id);
+    if (lu.error) return lu.error.message;
+    const ont = new Set((lu.data || []).map(x => x[autre]));
+    const ajouts = voulus.filter(v => !ont.has(v));
+    if (ajouts.length) { const r = await sb.from(table).insert(ajouts.map(v => ({ [cle]: id, [autre]: v }))); if (r.error) return r.error.message; }
+    const retraits = [...ont].filter(v => !voulus.includes(v));
+    if (retraits.length) { const r = await sb.from(table).delete().eq(cle, id).in(autre, retraits); if (r.error) return r.error.message; }
+    return null;
+  }
+  // supprimable : false quand la fiche ne modifie qu’un champ d’une ligne plus large (ex. la réserve d’un projet) :
+  // « Supprimer » effacerait alors toute la ligne (le projet entier), pas seulement ce champ.
+  function fiche({ titre, table, champs, ligne = {}, apres, avant, pied = '', supprimable = true }) {
     const nouveau = !ligne.id;
     const d = dialogue(`<form>
       <div class="tete-d"><h2>${esc(titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">${champs.map(f => f.section ? `<p class="section-fiche">${esc(f.section)}</p>` : champHTML(f, ligne[f.k])).join('')}${pied}</div>
-      <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-suppr>Supprimer</button>'}
+      <div class="pied">${nouveau || !supprimable ? '' : '<button type="button" class="btn danger gauche" data-suppr>Supprimer</button>'}
         <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async (fd, dlg) => {
       const val = {};
@@ -70,8 +85,9 @@ export function installerModules(c) {
       if (avant) { const r = avant(val, fd, dlg); if (r === false) return false; }
       const r = nouveau ? await sb.from(table).insert(val).select('id').single() : await sb.from(table).update(val).eq('id', ligne.id).select('id').single();
       if (r.error) { toast('Échec : ' + r.error.message); return false; }
-      if (apres) await apres(r.data.id, val, fd);
-      toast(nouveau ? 'Ajouté' : 'Enregistré'); rafraichir();
+      // apres() peut renvoyer un message d’erreur : la fiche est enregistrée, mais pas tout ce qui en dépend.
+      const probleme = apres ? await apres(r.data.id, val, fd) : null;
+      toast(typeof probleme === 'string' ? `${nouveau ? 'Ajouté' : 'Enregistré'}, mais : ${probleme}` : nouveau ? 'Ajouté' : 'Enregistré'); rafraichir();
     });
     const s = d.querySelector('[data-suppr]');
     if (s) s.onclick = async () => {
@@ -203,11 +219,13 @@ export function installerModules(c) {
       ],
       pied: `<div class="champ large"><span>Entretiens réalisés</span><div class="types-rapides" id="casesEnt">${cases(i.vehicule_id)}</div></div>`,
       apres: async (id, val, fd) => {
-        await sb.from('interventions_entretiens').delete().eq('intervention_id', id);
-        const ids = fd.getAll('entretiens');
-        if (ids.length) await sb.from('interventions_entretiens').insert(ids.map(e => ({ intervention_id: id, entretien_id: e })));
+        const err = await synchroLiens('interventions_entretiens', 'intervention_id', id, 'entretien_id', fd.getAll('entretiens'));
+        if (err) return 'entretiens liés non enregistrés (' + err + ')';
         const vh = parId(S.vehicules, val.vehicule_id);
-        if (val.kilometrage && vh && (!vh.km_actuel || val.kilometrage > vh.km_actuel)) await sb.from('vehicules').update({ km_actuel: val.kilometrage, km_releve_le: val.date || aujourdhui() }).eq('id', vh.id);
+        if (val.kilometrage && vh && (!vh.km_actuel || val.kilometrage > vh.km_actuel)) {
+          const r = await sb.from('vehicules').update({ km_actuel: val.kilometrage, km_releve_le: val.date || aujourdhui() }).eq('id', vh.id);
+          if (r.error) return 'kilométrage du véhicule non mis à jour (' + r.error.message + ')';
+        }
       } });
     const sel = d.querySelector('[name=vehicule_id]');
     sel.onchange = () => { d.querySelector('#casesEnt').innerHTML = cases(sel.value); };
@@ -262,13 +280,16 @@ export function installerModules(c) {
     const d = fiche({ titre: a.id ? a.item : 'Nouvel article', table: 'achats', ligne: a, pied, apres: async (id, val, fd) => {
       const f = fd.get('facture');
       if (!f || !f.size) return;
-      if (f.size > 10 * 1024 * 1024) return toast('Facture trop lourde (10 Mo max.)');
+      // Les problèmes de facture sont renvoyés à fiche(), qui les affiche (un toast ici serait aussitôt remplacé par « Enregistré »).
+      if (f.size > 10 * 1024 * 1024) return 'facture trop lourde (10 Mo max.), non envoyée';
       const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
       const chemin = `${id}/${Date.now()}.${ext}`;
       const up = await sb.storage.from('factures').upload(chemin, f, { contentType: f.type || undefined, upsert: false });
-      if (up.error) return toast('Facture non envoyée : ' + up.error.message);
+      if (up.error) return 'facture non envoyée (' + up.error.message + ')';
+      // L’achat pointe d’abord vers la nouvelle facture; l’ancienne n’est retirée qu’ensuite.
+      const maj = await sb.from('achats').update({ facture_chemin: chemin }).eq('id', id);
+      if (maj.error) { await sb.storage.from('factures').remove([chemin]); return 'facture non reliée à l’achat (' + maj.error.message + ')'; }
       if (a.facture_chemin) await sb.storage.from('factures').remove([a.facture_chemin]);
-      await sb.from('achats').update({ facture_chemin: chemin }).eq('id', id);
     }, champs: [
       { k: 'item', l: 'Article', req: true, large: true, titre: true },
       { k: 'statut', l: 'Statut', t: 'select', o: STATUTS_ACHAT, req: true },
@@ -351,7 +372,7 @@ export function installerModules(c) {
   const JOURS = ['LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI', 'DIMANCHE'];
   const STATUTS_TRAJET = ['À attribuer', 'À confirmer', 'Confirmé', 'Fait', 'Annulé'];
   // Les semaines commencent le dimanche.
-  function dimancheDe(cle) { const d = new Date(cle + 'T12:00:00'); d.setDate(d.getDate() - d.getDay()); return d.toISOString().slice(0, 10); }
+  function dimancheDe(cle) { const d = new Date(cle + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); }
   const responsables = () => [...new Set(['Maman', 'Papa', 'Mamie', ...S.trajets.map(t => t.responsable).filter(Boolean)])];
   function ligneTrajet(t) {
     return `<li class="ligne trajet ${t.statut === 'Annulé' ? 'ferme' : ''}" data-trajet="${t.id}">
@@ -362,7 +383,7 @@ export function installerModules(c) {
         return `<span class="a-agenda">À l’agenda : ${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>${!t.responsable && !['Fait', 'Annulé'].includes(t.statut) ? `<button class="btn discret btn-moi" data-moi="${t.id}">C’est moi</button>` : ''}`;
       })()}</div></div>
       <div class="selecteurs">
-        <select data-resp="${t.id}" aria-label="Responsable">${['', ...responsables()].map(r => `<option value="${esc(r)}" ${r === (t.responsable || '') ? 'selected' : ''}>${r || 'Qui?'}</option>`).join('')}</select>
+        <select data-resp="${t.id}" aria-label="Responsable">${['', ...responsables()].map(r => `<option value="${esc(r)}" ${r === (t.responsable || '') ? 'selected' : ''}>${r ? esc(r) : 'Qui?'}</option>`).join('')}</select>
         <select data-stt="${t.id}" aria-label="Statut" class="stt-${esc(t.statut)}">${STATUTS_TRAJET.map(s => `<option ${s === t.statut ? 'selected' : ''}>${s}</option>`).join('')}</select>
       </div></li>`;
   }
@@ -382,7 +403,11 @@ export function installerModules(c) {
         : bloc('Semaine', 0, vide('Aucun trajet cette semaine. « Créer la semaine type » ajoute les 20 trajets du lundi au vendredi, sans responsable.'))}`;
     v.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { const n = +b.dataset.sem; S.filtres.semaine = n === 0 ? dimancheDe(auj) : plusJours(base, n); c.rendre(); });
     $('#ajTraj').onclick = () => ficheTrajet({ statut: 'À attribuer' });
-    $('#genSem').onclick = async () => {
+    $('#genSem').onclick = async e => {
+      const b = e.currentTarget; if (b.disabled) return; b.disabled = true; // double clic : une seule création
+      try { await creerSemaineType(); } finally { b.disabled = false; }
+    };
+    const creerSemaineType = async () => {
       const existantes = new Set(S.trajets.map(t => t.cle_occurrence));
       const nouveaux = [];
       for (let i = 0; i < 5; i++) {
@@ -567,7 +592,7 @@ export function installerModules(c) {
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.cree_le.localeCompare(a.cree_le));
     const cahiers = cahiersActifs();
     const sansCahier = S.notes.filter(n => !n.archivee && !n.cahier_id).length;
-    v.innerHTML = entete(ch ? ch.titre : 'Carnet', ch ? (esc(ch.description || '') || 'Cahier') : 'Notes, idées, comptes rendus, décisions et bilans.',
+    v.innerHTML = entete(ch ? esc(ch.titre) : 'Carnet', ch ? (esc(ch.description || '') || 'Cahier') : 'Notes, idées, comptes rendus, décisions et bilans.',
       `${ch ? '<button class="btn" id="modCahier">Modifier le cahier</button>' : '<button class="btn" id="ajCahier">Nouveau cahier</button>'}<button class="btn primaire" id="ajNote">Nouvelle note</button>`) + `
       ${ch && (ch.projet_id || ch.action_id) ? `<div class="meta liens-cahier">${lienProjet(ch.projet_id)}${lienAction(ch.action_id)}</div>` : ''}
       <div class="cahiers-barre" role="tablist" aria-label="Cahiers">
@@ -718,9 +743,10 @@ export function installerModules(c) {
     $('#ajRout').onclick = () => ficheRoutine({ active: true, frequence: 'Hebdomadaire', type: 'Habitude' });
     v.querySelectorAll('[data-faitr]').forEach(b => b.onclick = async e => {
       e.stopPropagation(); const r = parId(S.routines, b.dataset.faitr);
+      if (b.disabled) return; b.disabled = true; // double clic : une seule réalisation (le rendu suivant recrée le bouton)
       const maintenant = new Date().toISOString();
       const { error } = await sb.from('actions').insert({ titre: r.nom, type: 'Routine', statut: 'Terminé', routine_id: r.id, realisee_le: maintenant, planifie_debut: depuisLocal(aujourdhui() + 'T00:00'), journee_entiere: true, domaine_id: r.domaine_id, hors_projet: true });
-      if (error) return toast('Échec : ' + error.message);
+      if (error) { b.disabled = false; return toast('Échec : ' + error.message); }
       toast('Bravo : ' + r.nom); rafraichir();
     });
     brancher(v, '[data-routine]', el => ficheRoutine(parId(S.routines, el.dataset.routine)));
@@ -737,7 +763,7 @@ export function installerModules(c) {
   }
 
   /* ================= Revue hebdomadaire ================= */
-  function semaineIso(cle) { const d = new Date(cle + 'T12:00:00'); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7); const a = new Date(d.getFullYear(), 0, 4); return `${d.getFullYear()}-S${pad(1 + Math.round(((d - a) / 864e5 - 3 + (a.getDay() + 6) % 7) / 7))}`; }
+  function semaineIso(cle) { const d = new Date(cle + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7); const a = new Date(Date.UTC(d.getUTCFullYear(), 0, 4, 12)); return `${d.getUTCFullYear()}-S${pad(1 + Math.round(((d - a) / 864e5 - 3 + (a.getUTCDay() + 6) % 7) / 7))}`; }
   const CHECKLIST = [
     'Vider les captures : classer, planifier, déléguer ou abandonner.',
     'Traiter les retards et les blocages; prévoir les relances.',
@@ -1058,9 +1084,8 @@ export function installerModules(c) {
       { k: 'mission', l: 'Mission', t: 'textarea', rows: 2 },
     ], pied: `<label class="champ large"><span>Titulaires (Ctrl ou Cmd pour en choisir plusieurs)</span><select name="_tit" multiple size="6">${S.personnes.map(x => `<option value="${x.id}" ${tit.includes(x.id) ? 'selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>`,
     apres: async (id, val, fd) => {
-      await sb.from('postes_titulaires').delete().eq('poste_id', id);
-      const ids = fd.getAll('_tit');
-      if (ids.length) await sb.from('postes_titulaires').insert(ids.map(pid => ({ poste_id: id, personne_id: pid })));
+      const err = await synchroLiens('postes_titulaires', 'poste_id', id, 'personne_id', fd.getAll('_tit'));
+      if (err) return 'titulaires non enregistrés (' + err + ')';
     } });
     brancherHierarchie(d, p);
   }
@@ -1206,7 +1231,7 @@ export function installerModules(c) {
     const achats = S.achats.filter(a => a.projet_id === p.id);
     return `
       ${blocBudget(p)}
-      ${bloc('Parties prenantes', parts.length, parts.length ? `<ul class="lignes">${parts.map(x => { const pe = parId(S.personnes, x.personne_id); return `<li class="ligne" style="grid-template-columns:minmax(0,1fr)"><div><div class="titre">${esc(pe?.nom)}</div><div class="meta">${x.roles.map(r => pastille(r)).join('')}${x.mandat ? `<span>${esc(x.mandat)}</span>` : ''}</div></div></li>`; }).join('')}</ul>` : vide('Aucune partie prenante.'), `<button class="btn discret" data-ajpart="${p.id}">Ajouter</button>`)}
+      ${bloc('Parties prenantes', parts.length, parts.length ? `<ul class="lignes">${parts.map(x => { const pe = parId(S.personnes, x.personne_id); return `<li class="ligne" style="grid-template-columns:minmax(0,1fr)"><div><div class="titre">${esc(pe?.nom)}</div><div class="meta">${(x.roles || []).map(r => pastille(r)).join('')}${x.mandat ? `<span>${esc(x.mandat)}</span>` : ''}</div></div></li>`; }).join('')}</ul>` : vide('Aucune partie prenante.'), `<button class="btn discret" data-ajpart="${p.id}">Ajouter</button>`)}
       ${achats.length ? bloc('Achats', achats.length, `<ul class="lignes">${achats.map(ligneAchat).join('')}</ul>`) : ''}
       ${blocNotesLiees({ projet_id: p.id })}`;
   }
@@ -1214,7 +1239,7 @@ export function installerModules(c) {
     brancher(v, '[data-budget]', el => ficheBudget(parId(S.budget, el.dataset.budget)));
     v.querySelectorAll('[data-ajbudget]').forEach(b => b.onclick = () => { const ouv = v.querySelector('details.lot-budget[open]'); ficheBudget({ projet_id: p.id, statut: 'À chiffrer', lot: ouv?.dataset.lot || null }); });
     v.querySelectorAll('details.lot-budget').forEach(d => d.ontoggle = () => { const o = S.filtres.lotsOuverts || (S.filtres.lotsOuverts = new Set()); d.open ? o.add(d.dataset.lot) : o.delete(d.dataset.lot); });
-    v.querySelectorAll('[data-reserve]').forEach(b => b.onclick = () => fiche({ titre: 'Réserve pour imprévus', table: 'projets', ligne: { id: p.id, reserve_pct: p.reserve_pct }, champs: [{ k: 'reserve_pct', l: 'Réserve (% du TTC)', t: 'number', req: true }] }));
+    v.querySelectorAll('[data-reserve]').forEach(b => b.onclick = () => fiche({ titre: 'Réserve pour imprévus', table: 'projets', supprimable: false, ligne: { id: p.id, reserve_pct: p.reserve_pct }, champs: [{ k: 'reserve_pct', l: 'Réserve (% du TTC)', t: 'number', req: true }] }));
     brancherNotesLiees(v, { projet_id: p.id, titre: p.titre, domaine_id: p.domaine_id });
     brancher(v, '[data-achat]', el => ficheAchat(parId(S.achats, el.dataset.achat)));
     v.querySelectorAll('[data-ajpart]').forEach(b => b.onclick = () => fiche({ titre: 'Partie prenante', table: 'participations', ligne: { projet_id: p.id, statut: 'Actif', roles: [] }, champs: [

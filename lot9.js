@@ -326,7 +326,10 @@ export function installerLot9(c) {
   const TYPES_NOTE = ['Note', 'Idée', 'Compte rendu', 'Décision', 'Référence', 'Bilan'];
   const MOTS = ['À explorer', 'Important', 'Réutilisable'];
   const brouillons = {}; // id (ou « nouvelle-… ») → dernière version saisie, en attente d’enregistrement
-  let page = null;       // { id, ver, enregistre, timer, enCours, encore }
+  let page = null;       // { id, ver, enregistre, timer, enCours, encore } de la note affichée
+  // Un état d’enregistrement par note, gardé entre deux rendus : changer d’onglet ou redessiner la même note ne doit
+  // jamais faire oublier un enregistrement en attente, ni effacer un brouillon plus récent que celui enregistré.
+  const pages = {};
   function ouvrirNote(n, { arrierePlan = false } = {}) {
     if (n?.id) {
       const ex = O.liste.find(t => t.vue === 'note' && t.noteId === n.id);
@@ -358,7 +361,8 @@ export function installerLot9(c) {
       return;
     }
     const n = { titre: '', contenu: '', type: 'Note', date: aujourdhui(), mots_cles: [], ...base, ...(brouillons[id] || {}) };
-    page = { id, ver: 0, enregistre: 0, timer: null, enCours: null, encore: false };
+    page = pages[id] || (pages[id] = { id, ver: 0, enregistre: 0, timer: null, enCours: null, encore: false });
+    const enAttente = !estNouvelle(id) && !!brouillons[id];
     const evt = n.action_id && parId(S.actions, n.action_id);
     const issues = !estNouvelle(id) ? S.actions.filter(a => a.note_id === id).length : 0;
     const p = parId(S.projets, n.projet_id);
@@ -366,7 +370,7 @@ export function installerLot9(c) {
     v.innerHTML = `<article class="page-note">
       <div class="barre-note">
         <button type="button" class="btn discret" data-retour-carnet>← Carnet</button>
-        <span class="etat-note" aria-live="polite">${estNouvelle(id) ? 'Nouvelle note · s’enregistre dès que tu écris' : 'Enregistrée'}</span>
+        <span class="etat-note" aria-live="polite">${estNouvelle(id) ? 'Nouvelle note · s’enregistre dès que tu écris' : enAttente ? 'Modifications…' : 'Enregistrée'}</span>
         <div class="boutons-entete">
           ${evt && evt.type === 'Événement' ? `<button type="button" class="btn discret" data-ouvrir-evt>Événement</button>` : ''}
           <button type="button" class="btn" data-creer-taches title="Chaque case « - [ ] » devient une tâche">Créer les tâches${issues ? ` · ${issues} déjà` : ''}</button>
@@ -402,19 +406,20 @@ export function installerLot9(c) {
     if (!page) return;
     brouillons[page.id] = lireNote(v); page.ver++;
     etat('Modifications…');
-    clearTimeout(page.timer); page.timer = setTimeout(lancer, 800);
+    const pg = page;
+    clearTimeout(pg.timer); pg.timer = setTimeout(() => lancer(pg), 800);
     if (O.liste.some(t => t.noteId === page.id)) majTitreOnglet();
   }
   function majTitreOnglet() {
     const t = O.liste.find(x => x.noteId === page?.id); const el = t && document.querySelector(`[data-onglet="${t.id}"] span`);
     if (el) el.textContent = titreOnglet(t);
   }
-  function lancer() {
-    if (!page) return;
-    clearTimeout(page.timer); page.timer = null;
-    const pg = page;
+  // Enregistre la note pg (par défaut celle affichée). Toujours CETTE note, même si une autre est affichée entre-temps.
+  function lancer(pg = page) {
+    if (!pg) return;
+    clearTimeout(pg.timer); pg.timer = null;
     if (pg.enCours) { pg.encore = true; return; }
-    pg.enCours = enregistrer(pg).finally(() => { pg.enCours = null; if (pg.encore) { pg.encore = false; lancer.call(null, pg); } });
+    pg.enCours = enregistrer(pg).finally(() => { pg.enCours = null; if (pg.encore) { pg.encore = false; lancer(pg); } });
   }
   async function enregistrer(pg) {
     const val = brouillons[pg.id]; if (!val) return;
@@ -427,6 +432,7 @@ export function installerLot9(c) {
       if (error) { etat('Non enregistrée : ' + error.message, true); return; }
       S.notes.push(data);
       const tmp = pg.id; pg.id = data.id; brouillons[data.id] = brouillons[tmp]; delete brouillons[tmp];
+      pages[data.id] = pg; delete pages[tmp];
       O.liste.forEach(t => { if (t.noteId === tmp) t.noteId = data.id; });
       if (S.noteId === tmp) S.noteId = data.id;
       sauver(); majBarre();
@@ -494,9 +500,15 @@ export function installerLot9(c) {
     const s = document.querySelector('[data-suppr-note]'); if (!s) return;
     s.onclick = async () => {
       if (s.dataset.ok !== '1') { s.dataset.ok = '1'; s.textContent = 'Confirmer la suppression'; return; }
-      const id = page.id; clearTimeout(page.timer); page = null; delete brouillons[id];
+      if (!page || s.disabled) return;
+      const pg = page, id = pg.id; s.disabled = true;
+      clearTimeout(pg.timer); pg.timer = null;
+      if (pg.enCours) await pg.enCours;
       const { error } = await sb.from('notes').delete().eq('id', id);
-      if (error) return toast('Échec : ' + error.message);
+      // Échec : la note et ses modifications en attente restent telles quelles (rien n’est oublié).
+      if (error) { s.disabled = false; return toast('Échec : ' + error.message); }
+      if (page === pg) page = null;
+      delete brouillons[id]; delete pages[id];
       S.notes = S.notes.filter(n => n.id !== id); toast('Note supprimée');
       const t = O.liste.find(x => x.noteId === id); if (t) { t.vue = 'carnet'; t.noteId = null; }
       S.vue = 'carnet'; S.noteId = null; rendre();
@@ -551,7 +563,8 @@ export function installerLot9(c) {
       const html = e.clipboardData.getData('text/html'), txt = e.clipboardData.getData('text/plain');
       e.preventDefault();
       let md = txt;
-      if (html) { const tmp = document.createElement('div'); tmp.innerHTML = html.replace(/<!--[\s\S]*?-->/g, ''); tmp.querySelectorAll('style, script, meta, title').forEach(x => x.remove()); md = htmlVersMd(tmp); }
+      // DOMParser : le HTML collé est lu dans un document inerte (aucune image chargée, aucun onerror exécuté).
+      if (html) { const tmp = new DOMParser().parseFromString(html.replace(/<!--[\s\S]*?-->/g, ''), 'text/html').body; tmp.querySelectorAll('style, script, meta, title').forEach(x => x.remove()); md = htmlVersMd(tmp); }
       const frag = mdVersHtml(md);
       if (!md.includes('\n') && !/^\s*([-*•]|\d+[.)]|#|>)\s/.test(md)) document.execCommand('insertText', false, txt || md);
       else document.execCommand('insertHTML', false, frag);
@@ -566,6 +579,9 @@ export function installerLot9(c) {
     v.querySelector('[data-creer-taches]').onclick = async e => {
       const b = e.currentTarget; b.disabled = true;
       try {
+        // L’enregistrement automatique attend : pas de 2e création de la note, ni d’ancien contenu réécrit par-dessus.
+        clearTimeout(page.timer); page.timer = null;
+        if (page.enCours) await page.enCours;
         brouillons[page.id] = lireNote(v); page.ver++;
         if (estNouvelle(page.id)) { if (!brouillons[page.id].titre.trim()) { lireChamp(v, 'titre').value = 'Sans titre'; brouillons[page.id].titre = 'Sans titre'; } await enregistrer(page); }
         if (estNouvelle(page.id)) return;
@@ -576,6 +592,8 @@ export function installerLot9(c) {
     };
     const ev = v.querySelector('[data-ouvrir-evt]'); if (ev) ev.onclick = () => c.ouvrirAction(parId(S.actions, lireChamp(v, 'action_id').value));
     brancherSuppression();
+    // Des modifications attendaient encore (ex. note rouverte avant la fin d’un enregistrement) : on les enregistre.
+    if (enAttente && !page.timer && !page.enCours) lancer(page);
     // Note neuve et vide : le curseur va au titre; sinon à la fin du texte.
     if (estNouvelle(page.id) && !lireChamp(v, 'titre').value) lireChamp(v, 'titre').focus();
   }
@@ -740,7 +758,7 @@ export function installerLot9(c) {
   }
   function brancherPersonnes(v) {
     const qp = v.querySelector('#qp');
-    qp.oninput = () => { clearTimeout(brancherPersonnes.t); brancherPersonnes.t = setTimeout(() => { S.filtres.qp = qp.value; const p = qp.selectionStart; rendre(); const n = document.querySelector('#qp'); n.focus(); n.setSelectionRange(p, p); }, 200); };
+    qp.oninput = () => { clearTimeout(brancherPersonnes.t); brancherPersonnes.t = setTimeout(() => { if (!qp.isConnected) return; S.filtres.qp = qp.value; const p = qp.selectionStart; rendre(); const n = document.querySelector('#qp'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 200); };
     v.querySelector('#ciePers').onchange = e => { S.filtres.ciePers = e.target.value; rendre(); };
     v.querySelector('[data-aj-pers]').onclick = () => c.ouvrirPersonne({ nature: 'Personne', actif: true, compagnie_id: S.filtres.ciePers && S.filtres.ciePers !== 'aucune' ? S.filtres.ciePers : null });
     v.querySelectorAll('[data-pers]').forEach(r => { const go = () => c.ouvrirPersonne(parId(S.personnes, r.dataset.pers)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });

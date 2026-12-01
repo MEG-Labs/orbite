@@ -182,7 +182,13 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
     return patronRencontre().replace(/\{(titre|date|heure|lieu|projet|contexte)\}/g, (_, k) => vals[k])
       .replace(/\n{3,}/g, '\n\n'); // contexte vide : pas de grand trou
   }
-  async function compteRendu(a) {
+  // Double clic sur « Compte rendu » : une seule note créée pour la rencontre (le 2e clic attend le 1er).
+  const crEnCours = {};
+  function compteRendu(a) {
+    if (!crEnCours[a.id]) crEnCours[a.id] = creerCompteRendu(a).finally(() => { delete crEnCours[a.id]; });
+    return crEnCours[a.id];
+  }
+  async function creerCompteRendu(a) {
     let n = noteDe(a);
     if (!n) {
       const ligne = { titre: `Rencontre — ${a.titre}`, type: 'Compte rendu', date: a.planifie_debut ? cleJour(a.planifie_debut) : aujourdhui(),
@@ -220,10 +226,14 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
     if (error) { toast('Échec : ' + error.message); return null; }
     aCreer.forEach(([i]) => { lignes[i] = lignes[i].replace('[ ]', '[→]'); });
     const nouveau = lignes.join('\n');
-    await sb.from('notes').update({ contenu: nouveau }).eq('id', n.id);
+    // Les cases traitées passent à « [→] » dans la note. Si cette écriture échoue (deux essais), on le dit : sinon un
+    // nouveau clic sur « Créer les tâches » recréerait les mêmes tâches.
+    let maj = await sb.from('notes').update({ contenu: nouveau }).eq('id', n.id);
+    if (maj.error) maj = await sb.from('notes').update({ contenu: nouveau }).eq('id', n.id);
     const details = [promises && `${promises} promise${promises > 1 ? 's' : ''}`, deleguees && `${deleguees} déléguée${deleguees > 1 ? 's' : ''}`,
       inconnus && `${inconnus} nom${inconnus > 1 ? 's' : ''} absent${inconnus > 1 ? 's' : ''} du répertoire, gardé${inconnus > 1 ? 's' : ''} dans le titre`].filter(Boolean).join(', ');
-    toast(`${aCreer.length} tâche${aCreer.length > 1 ? 's' : ''} créée${aCreer.length > 1 ? 's' : ''}${details ? ' · ' + details : ''}`);
+    toast(`${aCreer.length} tâche${aCreer.length > 1 ? 's' : ''} créée${aCreer.length > 1 ? 's' : ''}${details ? ' · ' + details : ''}`
+      + (maj.error ? ` · ⚠ cases non marquées dans la note (${maj.error.message}) : ne reclique pas sur « Créer les tâches »` : ''));
     return nouveau;
   }
 

@@ -175,11 +175,16 @@ export function installerLot11(c) {
       <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Confirmer : je pars</button></div>
     </form>`, async fd => {
       const ids = fd.getAll('pause');
+      // Tout ou rien : si une mise en pause (ou l’enregistrement du départ) échoue, les tâches déjà mises en pause sont
+      // relancées, pour ne pas laisser une tâche en pause que « De retour » ne proposerait pas de relancer.
+      const faites = [];
+      const defaire = async () => { for (const id of faites) await sb.from('actions').update({ statut: 'En cours' }).eq('id', id); };
       for (const id of ids) {
         const { error } = await sb.from('actions').update({ statut: 'En pause' }).eq('id', id);
-        if (error) { toast('Échec : ' + error.message); return false; }
+        if (error) { await defaire(); toast('Échec : ' + error.message); return false; }
+        faites.push(id);
       }
-      if (!await ecrireReglage('plancher', { depuis: new Date().toISOString(), pauses: ids, note: (fd.get('note') || '').trim() || null })) return false;
+      if (!await ecrireReglage('plancher', { depuis: new Date().toISOString(), pauses: ids, note: (fd.get('note') || '').trim() || null })) { await defaire(); return false; }
       const continuent = taches.length - ids.length;
       toast(`🚶 Bon plancher${ids.length ? ` · ${ids.length} en pause` : ''}${continuent ? ` · ${continuent} chrono${continuent > 1 ? 's' : ''} continue${continuent > 1 ? 'nt' : ''}` : ''}`);
       rafraichir();
@@ -198,20 +203,25 @@ export function installerLot11(c) {
       </div>
       <div class="pied"><button type="button" class="btn danger gauche" id="oublierPlancher" title="Ne rien noter dans la feuille de temps">Oublier cette sortie</button><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Je suis de retour</button></div>
     </form>`, async fd => {
+      // La sortie est d’abord close (réglage « plancher » remis à zéro), puis la séance est notée : un 2e « De retour »
+      // ne trouve plus de sortie en cours et ne peut plus noter la même séance deux fois dans la feuille de temps.
+      if (!await clore()) return false;
       if (min > 0) {
         const { error } = await sb.from('seances').insert({ type: 'plancher', debut: p.depuis, fin, note: p.note || null });
-        if (error) { toast('Échec : ' + error.message); return false; }
+        if (error) { await ecrireReglage('plancher', p); toast('Échec : ' + error.message); return false; } // sortie rouverte telle quelle
       }
-      await fin_(fd.getAll('relancer'));
-      toast(`De retour · ${dureeTxt(min)} sur le plancher`);
+      const nonRelancees = await relancer(fd.getAll('relancer'));
+      toast(`De retour · ${dureeTxt(min)} sur le plancher${nonRelancees ? ` · ${nonRelancees} tâche(s) non relancée(s)` : ''}`);
+      rafraichir();
     });
     d.classList.add('petit');
-    const fin_ = async ids => {
-      for (const id of ids) await sb.from('actions').update({ statut: 'En cours' }).eq('id', id);
-      await ecrireReglage('plancher', { depuis: null, dernier: { depuis: p.depuis, fin: new Date().toISOString() } });
-      rafraichir();
+    const clore = () => ecrireReglage('plancher', { depuis: null, dernier: { depuis: p.depuis, fin: new Date().toISOString() } });
+    const relancer = async ids => {
+      let echecs = 0;
+      for (const id of ids) { const { error } = await sb.from('actions').update({ statut: 'En cours' }).eq('id', id); if (error) echecs++; }
+      return echecs;
     };
-    d.querySelector('#oublierPlancher').onclick = async () => { d.close(); await fin_([]); toast('Sortie oubliée (rien dans la feuille de temps)'); };
+    d.querySelector('#oublierPlancher').onclick = async () => { if (!await clore()) return; d.close(); toast('Sortie oubliée (rien dans la feuille de temps)'); rafraichir(); };
   }
 
   /* ================= 3. Feuille de temps ================= */
@@ -354,8 +364,9 @@ export function installerLot11(c) {
       const avant = s.minutes ?? minutesEntre(s.debut, s.fin), apres = minutesEntre(debut, fin);
       const { error } = await sb.from('seances').update({ debut, fin, ...(s.type === 'plancher' ? { note: (fd.get('note') || '').trim() || null } : {}) }).eq('id', s.id);
       if (error) { toast('Échec : ' + error.message); return false; }
-      if (a && apres !== avant) await sb.from('actions').update({ duree_reelle_min: Math.max(0, (a.duree_reelle_min || 0) + apres - avant) }).eq('id', a.id);
-      toast(`Séance corrigée${a && apres !== avant ? ` · durée réelle ${apres > avant ? '+' : '−'}${Math.abs(apres - avant)} min` : ''}`); rafraichir();
+      const maj = a && apres !== avant ? await sb.from('actions').update({ duree_reelle_min: Math.max(0, (a.duree_reelle_min || 0) + apres - avant) }).eq('id', a.id) : null;
+      toast(maj?.error ? `Séance corrigée, mais pas la durée réelle de la tâche : ${maj.error.message}`
+        : `Séance corrigée${a && apres !== avant ? ` · durée réelle ${apres > avant ? '+' : '−'}${Math.abs(apres - avant)} min` : ''}`); rafraichir();
     });
     d.classList.add('petit');
     d.querySelector('[data-fiche]')?.addEventListener('click', () => { d.close(); ouvrirAction(a); });
@@ -364,8 +375,8 @@ export function installerLot11(c) {
       if (sup.dataset.ok !== '1') { sup.dataset.ok = '1'; sup.textContent = a ? `Confirmer (−${s.minutes ?? 0} min sur la tâche)` : 'Confirmer la suppression'; return; }
       const { error } = await sb.from('seances').delete().eq('id', s.id);
       if (error) return toast('Échec : ' + error.message);
-      if (a && s.minutes) await sb.from('actions').update({ duree_reelle_min: Math.max(0, (a.duree_reelle_min || 0) - s.minutes) }).eq('id', a.id);
-      d.close(); toast('Séance supprimée'); rafraichir();
+      const maj = a && s.minutes ? await sb.from('actions').update({ duree_reelle_min: Math.max(0, (a.duree_reelle_min || 0) - s.minutes) }).eq('id', a.id) : null;
+      d.close(); toast(maj?.error ? `Séance supprimée, mais pas retirée de la durée réelle de la tâche : ${maj.error.message}` : 'Séance supprimée'); rafraichir();
     };
   }
 
