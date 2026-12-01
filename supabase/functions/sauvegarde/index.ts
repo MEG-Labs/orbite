@@ -14,14 +14,16 @@ const TABLES = ['actions', 'projets', 'domaines', 'personnes', 'participations',
   // Lot 18 : point projets du lundi.
   'projets_points', 'projets_points_semaines',
   // Lot 19 : décorations attribuables (ignorées tant que la migration 20261203_decorations.sql n'est pas faite).
-  'decorations_attributions', 'decorations_compteurs'];
+  'decorations_attributions', 'decorations_compteurs',
+  // Lot 19 v3 : insignes de fonction (ignorées tant que la migration 20261205_decorations_v3.sql n'est pas faite).
+  'insignes_fonction', 'insignes_compteurs'];
 const FACULTATIVES = new Set(['seances', 'bacs_sable', 'bacs_sable_historique', 'cafes', 'personnes_compagnies',
   'divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets', 'registre_proprietaires_historique', 'projets_points', 'projets_points_semaines',
-  'decorations_attributions', 'decorations_compteurs']);
+  'decorations_attributions', 'decorations_compteurs', 'insignes_fonction', 'insignes_compteurs']);
 // Clé primaire des tables qui n'ont pas de colonne id : sert à lire chaque table page par page dans un ordre stable.
 const CLES: Record<string, string[]> = {
   interventions_entretiens: ['intervention_id', 'entretien_id'], postes_titulaires: ['poste_id', 'personne_id'], reglages: ['cle'],
-  journal_jours: ['date'], registre_compteurs: ['famille_id', 'division_id'], projets_points_semaines: ['semaine'], decorations_compteurs: ['annee'],
+  journal_jours: ['date'], registre_compteurs: ['famille_id', 'division_id'], projets_points_semaines: ['semaine'], decorations_compteurs: ['annee'], insignes_compteurs: ['annee'],
 };
 // L'API renvoie au plus 1000 lignes par requête (réglage « Max rows ») sans signaler d'erreur : on lit donc par pages.
 const PAGE = 1000;

@@ -1496,7 +1496,40 @@ dialog.point-projets .corps { grid-template-columns: 1fr; gap: 16px; }
 .deco-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
 .deco-liste .reg-aller { width: 100%; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .deco-fait-court { flex: 1 1 100%; font-size: 13px; color: var(--brume); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* v3 : formes associées, multi-membres (DEC-12), insignes de fonction, vue Formel de la fiche */
+.deco-ecrin.formel { flex-direction: row; flex-wrap: wrap; }
+.deco-note-ecrin { color: #b9b5aa; font-size: 12px; text-align: center; max-width: 180px; }
+.deco-note { margin: 0 0 10px; }
+.deco-associees > div, .deco-insignes > .deco-tableau-defile, .deco-insignes > .deco-note { padding: 0 14px 14px; }
+.deco-insignes > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.deco-formes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; padding-top: 12px; }
+.deco-forme { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: center; border: 1px solid var(--acier); border-radius: var(--r); padding: 10px; background: var(--coque); }
+.deco-forme .deco-ecrin { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 10px 6px; }
+.deco-forme h3 { margin: 0 0 4px; font-size: 15px; }
+.deco-forme h3 .reg-num { font-size: 11.5px; color: var(--orange-pale); margin-left: 4px; }
+.deco-forme p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--brume); }
+.deco-membres { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 12px; max-height: 190px; overflow-y: auto; padding: 6px 2px; margin-top: 6px; border: 1px solid var(--acier); border-radius: var(--r); }
+.deco-membres label[hidden] { display: none; }
+.deco-membres input { width: 16px; height: 16px; accent-color: var(--orange); }
+.deco-rangs, .deco-numeros { margin: 0; padding-left: 18px; font-size: 13.5px; }
+div.deco-blocage ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+div.deco-blocage p { margin: 0; }
+.deco-actions { white-space: nowrap; }
+.deco-bascule-fiche { margin-bottom: 8px; }
+.deco-fiche-pieces { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.deco-fiche-pieces > .plastron-ecrin { flex: 1 1 260px; }
+.deco-formel-fiche { flex: 1 1 260px; flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.deco-piece-fiche { display: inline-flex; align-items: flex-end; gap: 4px; }
+.deco-fourragere-fiche { display: flex; gap: 10px; align-items: flex-start; flex: 1 1 240px; }
+.deco-fourragere-fiche ul { margin: 4px 0 0; padding-left: 18px; font-size: 13.5px; }
+.deco-fourragere-fiche p { margin: 2px 0 0; }
+.deco-insignes-fiche { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--acier); }
+.deco-insignes-fiche h4 { margin: 0 0 8px; font: 700 12.5px var(--mono); color: var(--brume); text-transform: uppercase; letter-spacing: .04em; }
+.deco-insigne-actif { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.deco-insigne-actif .deco-ecrin { padding: 6px; }
+.deco-insigne-actif p { margin: 2px 0 6px; }
 @media (max-width: 760px) {
+  .deco-forme { grid-template-columns: 1fr; }
   .deco-carte, .deco-reference-corps, .deco-previsu { grid-template-columns: 1fr; }
   .deco-carte dl { grid-template-columns: 1fr; gap: 2px; }
   .deco-carte dt { padding-top: 6px; }

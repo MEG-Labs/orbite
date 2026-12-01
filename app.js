@@ -177,6 +177,8 @@ async function charger() {
     regCompteurs: sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero').then(r => r.error ? { data: null } : r),
     // Lot 19 : registre d’attribution des décorations. Table absente (migration pas encore faite) → null : message dans la vue.
     decoAttributions: sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false }).then(r => r.error ? { data: null } : r),
+    // Lot 19 v3 : insignes de fonction (aiguillettes). Table absente (migration 20261205 pas encore faite) → null.
+    insignes: sb.from('insignes_fonction').select('*').order('date_debut', { ascending: false }).then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
