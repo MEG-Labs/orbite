@@ -491,7 +491,7 @@ export function installerLot15(c) {
   }
   function brancherFiltres(v, ici) {
     const qf = v.querySelector('#qf');
-    qf.oninput = () => { clearTimeout(ici.t); ici.t = setTimeout(() => { S.filtres.qf = qf.value; const pos = qf.selectionStart; rendre(); const n = document.querySelector('#qf'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 200); };
+    qf.oninput = () => { clearTimeout(ici.t); ici.t = setTimeout(() => { if (!qf.isConnected) return; S.filtres.qf = qf.value; const pos = qf.selectionStart; rendre(); const n = document.querySelector('#qf'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 200); };
     ['fDom', 'fCie', 'fSphere', 'fNs', 'fValid'].forEach(k => { const el = v.querySelector('#' + k); if (el) el.onchange = e => { S.filtres[k] = e.target.value; rendre(); }; });
     const fv = v.querySelector('#fVides'); if (fv) fv.onchange = e => { S.filtres.fVides = e.target.checked; rendre(); };
     v.querySelectorAll('[data-fiche-pers]').forEach(b => b.onclick = () => c.ouvrirPersonne(parId(S.personnes, b.dataset.fichePers)));

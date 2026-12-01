@@ -105,9 +105,12 @@ export function installerLot14(c) {
     const s = v.querySelector('[data-suppr]');
     s.onclick = async () => {
       if (s.dataset.confirme !== '1') { s.dataset.confirme = '1'; s.textContent = 'Confirmer la suppression'; return; }
-      clearTimeout(pg.timer); delete brouillons[pg.id];
+      if (s.disabled) return; // double clic : une seule suppression, un seul onglet fermé
+      s.disabled = true;
+      clearTimeout(pg.timer);
       const { error } = await sb.from('actions').delete().eq('id', pg.id);
-      if (error) return toast('Échec : ' + error.message);
+      if (error) { s.disabled = false; return toast('Échec : ' + error.message); } // échec : le brouillon est gardé
+      delete brouillons[pg.id];
       S.actions = S.actions.filter(x => x.id !== pg.id); page = null;
       toast('Supprimé'); fermerPage({ sansEnregistrer: true }); rafraichir();
     };
@@ -167,6 +170,7 @@ export function installerLot14(c) {
     const { data, error } = await sb.from('actions').update(diff).eq('id', pg.id).select('*').single();
     if (error) { etat('Non enregistrée : ' + error.message, true); return; }
     const avant = base.statut;
+    if (diff.statut) await c.retirerSuivante?.({ ...base }, diff.statut); // tâche récurrente rouverte (app.js)
     Object.assign(parId(S.actions, pg.id) || base, data);
     if (pg.ver === ver) {
       delete brouillons[pg.id];

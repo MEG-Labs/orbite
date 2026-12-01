@@ -28,7 +28,7 @@ export function installerLot18(c) {
   const actif = () => Array.isArray(S.points) && Array.isArray(S.pointsSemaines);
   const emoji = m => METEOS.find(x => x[0] === m)?.[1] || '·';
   // Lundi de la semaine d’une date AAAA-MM-JJ (les semaines commencent le lundi).
-  const lundiDe = cle => { const d = new Date(cle + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const lundiDe = cle => { const d = new Date(cle + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }; // midi UTC : indépendant du fuseau de l’appareil
   const semaine = () => lundiDe(aujourdhui());
   const fmtCourt = new Intl.DateTimeFormat('fr-CA', { timeZone: 'UTC', day: 'numeric', month: 'short' });
   const court = cle => cle ? fmtCourt.format(new Date(cle + 'T00:00:00Z')) : '';

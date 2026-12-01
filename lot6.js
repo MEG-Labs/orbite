@@ -161,26 +161,34 @@ export function installerLot6(c) {
     const occupe = [...ch.evts, ...ch.blocs.filter(([, , a]) => !plan.includes(a))].map(([d, fi]) => [d, fi]);
     const libre = (d, dur, pris) => d + dur <= ch.JOUR_A && ![...occupe, ...pris].some(([a, b]) => d < b && d + dur > a);
     const suggere = a => a.duree_min ? Math.max(15, Math.round(a.duree_min * (f || 1) / 5) * 5) : 30;
+    // Action déjà placée aujourd’hui : son heure et sa durée actuelles restent proposées telles quelles, même si l’heure est
+    // déjà passée ou hors de la grille de 15 min (sinon le formulaire la remettait à « Pas d’heure » et l’effaçait).
+    const actuel = a => a.planifie_debut && cleJour(a.planifie_debut) === auj ? c.minutesLocales(a.planifie_debut) : null;
+    const dureeActuelle = a => actuel(a) != null && a.planifie_fin ? Math.max(5, Math.round((new Date(a.planifie_fin) - new Date(a.planifie_debut)) / 60000)) : null;
+    const dureeDe = a => dureeActuelle(a) ?? suggere(a);
     // Proposition gloutonne : chaque action à la première plage libre qui la contient.
     const pris = [], propose = {};
     plan.forEach(a => {
-      if (a.planifie_debut && cleJour(a.planifie_debut) === auj) { const dm = c.minutesLocales(a.planifie_debut); propose[a.id] = dm; pris.push([dm, dm + suggere(a)]); return; }
+      if (actuel(a) != null) { const dm = actuel(a); propose[a.id] = dm; pris.push([dm, dm + dureeDe(a)]); return; }
       const dur = suggere(a);
       for (let t = debut; t + dur <= ch.JOUR_A; t += pas) if (libre(t, dur, pris)) { propose[a.id] = t; pris.push([t, t + dur]); break; }
     });
     const heures = []; for (let t = debut; t < ch.JOUR_A; t += pas) heures.push(t);
+    const heuresDe = a => { const x = actuel(a); return x != null && !heures.includes(x) ? [...heures, x].sort((p, q) => p - q) : heures; };
+    const aPlacer = heures.length || plan.some(a => actuel(a) != null);
     const d = dialogue(`<form><div class="tete-d"><h2>Placer mes actions</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps" style="grid-template-columns:1fr">
         <p class="aide" style="margin:0">Décider <b>quand</b> tu fais quelque chose rend le passage à l’action nettement plus probable. ${f ? `D’après tes ${facteurEstimation().n} dernières tâches, ${libFacteur(f)} : les durées proposées en tiennent compte.` : 'Note des durées prévues et réelles pour que les propositions s’ajustent à ton rythme.'}</p>
-        ${heures.length ? plan.map(a => `<div class="placer"><b>${esc(a.titre)}</b>
-          <label class="champ"><span>À</span><select name="h_${a.id}"><option value="">Pas d’heure</option>${heures.map(t => `<option value="${t}" ${propose[a.id] === t ? 'selected' : ''}>${hhmm(t)}${occupe.some(([x, y]) => t >= x && t < y) ? ' · occupé' : ''}</option>`).join('')}</select></label>
-          <label class="champ"><span>Durée (min)</span><input type="number" name="d_${a.id}" min="5" step="1" value="${suggere(a)}"></label></div>`).join('')
+        ${aPlacer ? plan.map(a => `<div class="placer"><b>${esc(a.titre)}</b>
+          <label class="champ"><span>À</span><select name="h_${a.id}"><option value="">Pas d’heure</option>${heuresDe(a).map(t => `<option value="${t}" ${propose[a.id] === t ? 'selected' : ''}>${hhmm(t)}${occupe.some(([x, y]) => t >= x && t < y) ? ' · occupé' : ''}</option>`).join('')}</select></label>
+          <label class="champ"><span>Durée (min)</span><input type="number" name="d_${a.id}" min="5" step="1" value="${dureeDe(a)}"></label></div>`).join('')
           : '<p class="vide" style="padding:0">La plage de travail est terminée pour aujourd’hui. Garde ces actions pour demain matin.</p>'}
       </div>
-      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button>${heures.length ? '<button type="submit" class="btn primaire">Placer</button>' : ''}</div></form>`, async fd => {
+      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button>${aPlacer ? '<button type="submit" class="btn primaire">Placer</button>' : ''}</div></form>`, async fd => {
       const maj = plan.map(a => {
         const h = fd.get('h_' + a.id), dur = +fd.get('d_' + a.id) || 30;
-        if (!h) return a.planifie_debut && cleJour(a.planifie_debut) === auj ? sb.from('actions').update({ planifie_debut: null, planifie_fin: null }).eq('id', a.id) : null;
+        if (!h) return actuel(a) != null ? sb.from('actions').update({ planifie_debut: null, planifie_fin: null }).eq('id', a.id) : null;
+        if (+h === actuel(a) && dur === dureeActuelle(a)) return null; // inchangée : on n’y touche pas
         const deb = depuisLocal(`${auj}T${hhmmIso(+h)}`), fin = depuisLocal(`${auj}T${hhmmIso(Math.min(+h + dur, 23 * 60 + 59))}`);
         return sb.from('actions').update({ planifie_debut: deb, planifie_fin: fin, journee_entiere: false, ...(a.duree_min ? {} : { duree_min: dur }) }).eq('id', a.id);
       }).filter(Boolean);

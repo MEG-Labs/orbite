@@ -33,7 +33,7 @@ export function installerLot8(c) {
   /* ================= 2. Kanban des projets ================= */
   // Chaque regroupement : les colonnes (clé, libellé), la clé d’un projet, et le champ modifié par un glisser (null = calculé).
   const nomDomaine = id => parId(S.domaines, id)?.nom;
-  const finMois = j => { const d = new Date(j + 'T12:00:00'); return new Date(d.getFullYear(), d.getMonth() + 1, 0, 12).toISOString().slice(0, 10); };
+  const finMois = j => { const d = new Date(j + 'T12:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).toISOString().slice(0, 10); };
   const GROUPES = {
     statut: { l: 'Statut', champ: 'statut',
       colonnes: () => STATUTS_PROJET.filter(s => !['Terminé', 'Annulé'].includes(s) || S.filtres.kanbanTermines).map(s => [s, s]),

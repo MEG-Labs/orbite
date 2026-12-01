@@ -276,7 +276,7 @@ export function installerLot17(c) {
       case 'nombre': return `<label class="champ">${l}<input type="number" step="any" name="${nom}" value="${esc(v ?? '')}" ${req}></label>`;
       case 'liste': return `<label class="champ">${l}<select name="${nom}" ${req}><option value="">—</option>${(ch.options || []).concat(v && !(ch.options || []).includes(v) ? [v] : [])
         .map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-      case 'lien': return `<label class="champ large">${l}<span class="reg-lien-champ"><input type="url" name="${nom}" value="${esc(v || '')}" placeholder="https://…" ${req}>${v ? `<a href="${esc(v)}" target="_blank" rel="noopener" class="btn discret">Ouvrir ↗</a>` : ''}</span></label>`;
+      case 'lien': return `<label class="champ large">${l}<span class="reg-lien-champ"><input type="url" name="${nom}" value="${esc(v || '')}" placeholder="https://…" ${req}>${v && /^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener" class="btn discret">Ouvrir ↗</a>` : ''}</span></label>`; // http(s) seulement : jamais de lien javascript:
       default: return `<label class="champ">${l}<input name="${nom}" value="${esc(v ?? '')}" ${req}></label>`;
     }
   }
@@ -511,7 +511,7 @@ export function installerLot17(c) {
       ...(x.liens.length ? x.liens.map(l => `- ${phraseLien(l)}${l.l.notes ? ` (${l.l.notes})` : ''}`) : ['(aucun)'])];
     if (x.historique.length) L.push('', 'PROPRIÉTAIRES PRÉCÉDENTS', '------------------------', ...x.historique.map(h => `- ${h}`));
     if (o.notes) L.push('', 'NOTES', '-----', o.notes);
-    L.push('', `Exporté d’ORBITE le ${dateLongue(new Date().toISOString().slice(0, 10))}`);
+    L.push('', `Exporté d’ORBITE le ${dateLongue(aujourdhuiISO())}`);
     return L.join('\n') + '\n';
   }
   function htmlImpression(o) {
