@@ -18,6 +18,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Engagements | Ce que j'ai promis aux autres, par personne, avec courriel de suivi; registre des décisions tirées du Carnet |
 | | Feuille de temps | La journée minute par minute : séances de chrono, interruptions, fly, réunions, plancher; copie pour Excel |
 | | Revue hebdo | Captures, retards, projets sans suite, charge, abonnements, énergie et charge sur 7 jours, facteur d'estimation, checklist |
+| | Point projets (lundi) | Pop-up hebdomadaire : météo, avancement, prochaine action, bloquant, cible, décision et statut de chaque projet actif; 3 priorités de la semaine; historique dans chaque projet |
 | Vie | Transports | Trajets de la semaine, responsable et statut, génération de la semaine type |
 | | Véhicules | Programme d'entretien saisonnier, interventions, pneus montés, dépenses |
 | | Achats | Liste par magasin, commandes à recevoir, historique |
@@ -25,7 +26,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Bibliothèque | En lecture, prochain livre, avis, terminés |
 | | Routines | Habitudes, cible et réalisations sur 7 jours |
 | Repères | Carnet | Notes, idées, comptes rendus, décisions, bilans |
-| | Parties prenantes | Compagnies (unités « Organisation » + fiche de contact), personnes reliées à une ou plusieurs compagnies (département dans chacune), fiches personnes (grade, domaines, niveau de sécurité, carte passeport), organigramme par grade, organigramme |
+| | Parties prenantes | Compagnies (unités « Organisation » + fiche de contact), personnes reliées à une ou plusieurs compagnies (département dans chacune), fiches personnes (grade, domaines, niveau de sécurité, carte passeport), organigramme par grade, décorations (catalogue fixe de 8 distinctions, registre d’attribution numéroté, plastron sur la fiche), organigramme |
 | | Registre | Tout ce qui porte un numéro : familles et sous-familles configurables, numéro PRÉFIXE-DIVISION-NNN, référence externe, échéances, liens entre objets |
 | | Bacs à sable | À qui appartient chaque processus de l'équipe, historique des propriétaires, avertissement dans les titres |
 | | Réglages | Domaines de vie, notifications, calendriers importés (Google, Outlook) et flux ORBITE, sauvegardes, Jira, hors ligne |
@@ -152,6 +153,13 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - Partout où une compagnie compte ses personnes (page d'une compagnie, nombre de personnes par département, filtre « Toutes les compagnies » de Personnes, organigramme filtré, choix des titulaires d'un poste), une personne compte dans chacune de ses compagnies. La colonne Compagnie de Personnes les liste toutes.
 - Les fiches de contact des compagnies (nature Organisation) ne sont pas concernées.
 
+**Point projets du lundi** (lot 18, `lot18.js`, migration `supabase/migrations/20261203_point_projets.sql`) :
+
+- **Quand** : pop-up à la première ouverture d'ORBITE à partir du lundi. « Plus tard » (ou ✕, Échap) le repropose 2 h après; il revient chaque jour jusqu'à « Terminer le point projets ». Rappel en tête de l'Accueil tant qu'il n'est pas fait. Aussi ouvrable en tout temps : Projets › 📋 Point projets. Indépendant de la Revue hebdo du vendredi.
+- **Un projet actif par écran** (priorité puis titre; environ 1 minute chacun) : 1. météo 🟢🟡🔴 (pré-remplie avec la santé calculée), 2. ce qui a avancé (tâches terminées depuis le lundi précédent + une ligne), 3. prochaine action (« En faire une tâche » crée une tâche « À faire » du projet), 4. bloquant (« Oui » crée une tâche « En attente » de la personne ou compagnie, visible dans Délégations), 5. date cible (oui / nouvelle date / pas de cible : le projet est mis à jour), 6. décision à prendre, 7. statut (le projet est mis à jour). Précédent, Passer ce projet, Suivant. La progression est gardée : on reprend au premier projet sans réponse.
+- **Dernière étape** : résumé (🟢🟡🔴, bloquants, cibles déplacées, mises en pause, passés), 8. trois priorités de la semaine (encadré « 🎯 Priorités de la semaine » en tête de l'Accueil, déplaçable), 9. charge (« Trop chargée » propose de mettre en pause les projets non prioritaires sans échéance dans les 30 jours).
+- **Historique** : `projets_points` (une ligne par projet et par semaine, semaine = date du lundi) et `projets_points_semaines` (bilan). Page d'un projet › **Suivi hebdo** : météos des 8 dernières semaines et réponses semaine par semaine.
+
 **Registre des objets numérotés** (lot 17, `lot17.js`, migration `supabase/migrations/20261201_registre_objets.sql`) :
 
 - **Un seul registre** pour tout ce qui porte un numéro. Le code ne connaît que le mécanisme : les **familles**, **sous-familles** (un niveau) et **divisions** sont des données saisies dans Réglages › Registre (aucune n'est créée par le code ou la migration).
@@ -162,6 +170,15 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - **Liens** (`liens_objets`) orientés source → cible, type prédéfini (retiré par, requis pour, fait partie de, remplace, lié à) ou libre; affichés sur les deux fiches (lecture inverse sur la cible : retire, requiert, comprend, remplacé par), cliquables, créés et supprimés depuis la fiche.
 - **Propriétaire** (migration `20261202_registre_proprietaire.sql`) : à qui appartient l'objet, choisi parmi les fiches de Parties prenantes (personnes, équipes, compagnies), avec la date « depuis ». Facultatif, toutes familles. Changer de propriétaire ajoute l'ancien à `registre_proprietaires_historique` (nom copié, période), affiché sur la fiche, dans le .txt et à l'impression. Colonne, filtre et recherche par propriétaire.
 - **Archivage seulement** : une fiche ne se supprime pas (la base refuse); état « Retiré / archivé », numéro gardé, liens conservés (grisés). Export `.txt` et impression de la fiche (socle, champs, liens).
+
+**Décorations attribuables** (lot 19, `lot19.js`, migration `supabase/migrations/20261203_decorations.sql`) :
+
+- **Catalogue fixe** de 8 distinctions en 3 séries (A · Durée, B · Mérite, C · Confiance), constante `DECORATIONS` de `lot19.js` (comme l'échelle des grades) : ne se crée pas et ne se modifie pas dans l'interface. Chaque décoration en deux formats SVG, mêmes bandes de ruban dans le même ordre : médaille (`medailleSVG`) et barrette (`barretteSVG`). Langage visuel des grades : losange, anneau, barre oblique, disque; aucun chevron.
+- **Où** : Parties prenantes › **Décorations** (5 règles d'attribution, catalogue avec basculeur Les deux / Médailles / Barrettes et filtre par série, plastron de référence, **registre d'attribution**), et section **Décorations** de la fiche d'une personne (plastron, attributions, « Attribuer une décoration »). Le .txt et l'impression de la fiche listent les décorations obtenues, en préséance.
+- **Registre** `decorations_attributions` : une ligne par attribution, numéro `DEC-0X-AAAA-NNN` composé par la base (0X = décoration, AAAA = année de la date d'attribution, NNN = séquence globale de l'année, `decorations_compteurs`), figé, jamais réutilisé. Titulaire = une personne du répertoire avec un N° P- (fiche avec grade). Sphère personnel ou professionnel, fait justificatif obligatoire.
+- **Pas de suppression** : une attribution s'**annule** (motif obligatoire, irréversible); la ligne et son numéro restent, grisés, et sortent du plastron et de tous les contrôles. Titulaire, décoration, date, sphère, échelon, début de période et objet sont figés (correction = annuler + recréer); seuls le fait justificatif et les notes se corrigent.
+- **Règles** vérifiées deux fois, dans le formulaire (phrase claire, validation désactivée) et par la base (déclencheur `prive.decoration_valider`, index uniques partiels) : seuils de la Présence 3 / 7 / 15 ans (progression strictement croissante), Fiabilité et Confiance après 12 mois (périodes de Fiabilité sans chevauchement), plafonds (Fiabilité 5, Service rendu 11, Engagement 4, Entraide 4), même dossier ou même événement refusé, Transmission : 5 ans d'écart **et** autre domaine, Confiance et Distinction du Centre une par personne, Distinction du Centre une par année civile. ⚠ Les valeurs numériques sont à la fois dans `DECORATIONS` et dans le déclencheur : modifier les deux ensemble.
+- **Cumul** : métal et losanges toujours calculés depuis le registre (`etatDecoration`), jamais saisis. Plastron : une barrette par décoration obtenue, préséance DEC-08 › 07 › 04 › 06 › 05 › 03 › 02 › 01, rangées de 3, place d'honneur au centre.
 
 ## Automatisations (Supabase)
 

@@ -1401,3 +1401,110 @@ body.en-presentation { overflow: hidden; }
 .reg-histo { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 14px; }
 /* La rangée champ + bouton est un <span> : elle ne doit pas prendre le petit texte des libellés (.champ > span). */
 .champ > .reg-lien-champ { font-size: inherit; color: inherit; }
+
+/* ================= Lot 18 : Point projets du lundi ================= */
+dialog.point-projets { width: min(760px, calc(100vw - 24px)); }
+dialog.point-projets .corps { grid-template-columns: 1fr; gap: 16px; }
+.pp-prog { display: flex; align-items: center; gap: 10px; font: 12.5px var(--mono); color: var(--brume); }
+.pp-barre { flex: 1; height: 4px; background: var(--trait, var(--acier)); }
+.pp-barre i { display: block; height: 100%; background: var(--orange); transition: width .2s; }
+.pp-proj { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid var(--trait, var(--acier)); }
+.pp-proj h3 { margin: 0; font-size: 19px; }
+.pp-proj .meta { font-size: 13px; color: var(--brume); display: flex; gap: 4px 12px; flex-wrap: wrap; margin-top: 4px; }
+.pp-hist { text-align: right; flex: none; } .pp-hist small { font: 11.5px var(--mono); color: var(--brume); display: block; margin-bottom: 3px; }
+.pp-hist > div, .pp-bande { display: flex; gap: 4px; align-items: center; }
+.pp-bande { margin-bottom: 12px; flex-wrap: wrap; } .pp-bande .aide { margin-left: 8px; }
+.pp-meteo-case { width: 24px; height: 24px; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--trait, var(--acier)); }
+.pp-meteo-case.m-vert { background: color-mix(in srgb, var(--vert) 30%, transparent); }
+.pp-meteo-case.m-jaune { background: color-mix(in srgb, var(--jaune) 30%, transparent); }
+.pp-meteo-case.m-rouge { background: color-mix(in srgb, var(--rouge) 30%, transparent); }
+.pp-meteo-case.m-aucune { color: var(--brume); opacity: .6; }
+.pp-q { display: grid; gap: 6px; min-width: 0; }
+.pp-q > b { font-size: 14px; } .pp-q > b small { font-weight: 400; color: var(--brume); margin-left: 6px; }
+.pp-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-seg label { position: relative; border: 1px solid var(--trait-fort, var(--acier)); padding: 7px 12px; border-radius: var(--r); cursor: pointer; font-size: 14px; }
+.pp-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.pp-seg label:has(input:checked) { border-color: var(--orange); color: var(--orange-pale); background: color-mix(in srgb, var(--orange) 10%, transparent); }
+.pp-seg label:has(input:focus-visible) { outline: 2px solid var(--orange); }
+.pp-seg.large label { flex: 1 1 0; text-align: center; padding: 10px; }
+.pp-ligne { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.pp-ligne.pp-si-bloquant { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.pp-faites { margin: 0; padding-left: 18px; font-size: 14px; }
+.pp-faites li::marker { content: "✓  "; color: var(--vert); }
+.pp-resume { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 15px var(--mono); align-items: baseline; }
+.pp-resume span { white-space: nowrap; } .pp-resume .aide { white-space: normal; font-family: var(--sans); }
+.pp-pause { padding: 10px 12px; font-size: 14px; } .pp-pause p { margin: 0 0 6px; }
+.pp-prio label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .pp-proj { flex-direction: column; } .pp-hist { text-align: left; }
+  .pp-ligne, .pp-ligne.pp-si-bloquant { grid-template-columns: 1fr; }
+}
+.pp-semaines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pp-semaines li { border-top: 1px solid var(--trait, var(--acier)); padding-top: 8px; }
+.pp-sem-tete { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+.pp-semaines dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0; font-size: 13.5px; }
+.pp-semaines dt { color: var(--brume); } .pp-semaines dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ================= Lot 19 : Décorations attribuables ================= */
+/* Les écrins reprennent le charbon des plaquettes de grade; les couleurs des pièces (rubans, métaux) sont dans le SVG
+   et ne passent pas par le thème. L'interface autour suit les variables du thème. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.deco-entete { margin-bottom: 10px; }
+.deco-regles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.deco-regle { border: 1px solid var(--acier); border-left: 3px solid var(--orange); background: var(--coque); padding: 8px 10px; border-radius: var(--r); }
+.deco-regle b { display: block; font: 700 12.5px var(--mono); color: var(--craie); margin-bottom: 4px; }
+.deco-regle p { margin: 0; font-size: 13px; color: var(--brume); line-height: 1.45; }
+.deco-outils { gap: 10px; }
+.deco-catalogue { display: grid; gap: 10px; margin-bottom: 16px; }
+.deco-carte { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; border: 1px solid var(--acier); background: var(--coque); padding: 12px; border-radius: var(--r-carte, var(--r)); }
+.deco-ecrin { background: #191b1d; border: 1px solid #3a3a36; border-radius: var(--r); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px 10px; }
+.deco-ecrin svg { display: block; max-width: 100%; height: auto; }
+.deco-texte { min-width: 0; }
+.deco-tete { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.deco-tete .reg-num { font-weight: 700; color: var(--orange-pale); }
+.deco-carte h3 { margin: 6px 0 2px; font-size: 18px; }
+.deco-objet { margin: 0 0 8px; font-style: italic; color: var(--brume); }
+.deco-carte dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 14px; line-height: 1.45; }
+.deco-carte dt { font: 700 12px var(--mono); color: var(--brume); padding-top: 2px; }
+.deco-carte dd { margin: 0; }
+.deco-nuancier { display: flex; height: 10px; width: 120px; border: 1px solid rgba(0,0,0,.4); border-radius: 2px; overflow: hidden; margin-bottom: 4px; }
+.deco-nuancier i { display: block; }
+.deco-technique { margin: 10px 0 0; font: 12px var(--mono); color: var(--brume); }
+.deco-reference-corps { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 16px; padding: 14px; align-items: start; }
+.deco-port { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; display: grid; gap: 4px; }
+.deco-preseance { padding: 0 14px 12px; font-size: 12.5px; color: var(--brume); }
+.plastron { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.plastron-rangee { display: flex; justify-content: center; gap: 4px; }
+.plastron-piece svg { display: block; }
+.deco-tableau-defile { overflow-x: auto; }
+.tableau-deco td { vertical-align: middle; }
+.deco-cellule { display: inline-flex; align-items: center; gap: 8px; }
+.deco-cellule svg { flex: none; }
+.deco-fait { min-width: 180px; max-width: 340px; overflow-wrap: break-word; }
+.tableau-deco .lien-pers { min-width: 110px; }
+.lien-pers { background: none; border: 0; padding: 0; color: var(--orange-pale); font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.deco-spheres { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 6px; }
+.deco-spheres input { width: 16px; height: 16px; accent-color: var(--orange); }
+.deco-rappel { margin: 0; padding: 8px 10px; border-left: 3px solid var(--orange); background: var(--coque-2); font-size: 13.5px; }
+.deco-previsu { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: center; }
+.deco-rang { margin: 2px 0 10px; font-weight: 700; }
+.deco-blocage { margin: 0; padding: 8px 10px; border: 1px solid var(--rouge); color: var(--rouge); border-radius: var(--r); font-size: 14px; }
+.deco-blocage[hidden], .deco-rappel[hidden] { display: none; }
+.fiche-decos .plastron-ecrin { max-width: 360px; }
+.fiche-decos .rangee { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.deco-fiche-vide { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.deco-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.deco-liste .reg-aller { width: 100%; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.deco-fait-court { flex: 1 1 100%; font-size: 13px; color: var(--brume); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .deco-carte, .deco-reference-corps, .deco-previsu { grid-template-columns: 1fr; }
+  .deco-carte dl { grid-template-columns: 1fr; gap: 2px; }
+  .deco-carte dt { padding-top: 6px; }
+}
+@media print {
+  .impression-decos { color: #000; font: 10.5pt/1.4 system-ui, sans-serif; margin-top: 8mm; break-inside: avoid-page; }
+  .impression-decos h2 { font-size: 13pt; margin: 0 0 6pt; border-bottom: 1px solid #999; }
+  .impression-decos .plastron { align-items: flex-start; margin-bottom: 6pt; }
+  .impression-decos ol { margin: 0; padding-left: 16pt; }
+  .impression-decos svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

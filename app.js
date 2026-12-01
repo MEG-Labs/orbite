@@ -15,6 +15,8 @@ import { installerLot14 } from './lot14.js';
 import { installerLot15 } from './lot15.js';
 import { installerLot16 } from './lot16.js';
 import { installerLot17 } from './lot17.js';
+import { installerLot18 } from './lot18.js';
+import { installerLot19 } from './lot19.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -30,7 +32,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -166,7 +168,12 @@ async function charger() {
     // Compteurs (lecture seule) : servent à afficher le numéro prévu pendant la saisie d’un nouvel objet.
     // Historique des propriétaires (migration 20261202). Absente → null : le champ Propriétaire n’apparaît pas.
     regProprios: sb.from('registre_proprietaires_historique').select('*').then(r => r.error ? { data: null } : r),
+    // Lot 18 : point projets du lundi. Tables absentes → null : pas de pop-up.
+    points: sb.from('projets_points').select('*').order('semaine', { ascending: false }).limit(2000).then(r => r.error ? { data: null } : r),
+    pointsSemaines: sb.from('projets_points_semaines').select('*').order('semaine', { ascending: false }).limit(60).then(r => r.error ? { data: null } : r),
     regCompteurs: sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero').then(r => r.error ? { data: null } : r),
+    // Lot 19 : registre d’attribution des décorations. Table absente (migration pas encore faite) → null : message dans la vue.
+    decoAttributions: sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false }).then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
@@ -551,12 +558,12 @@ const triDate = (a, b) => (a.planifie_debut || '').localeCompare(b.planifie_debu
 // en haut (pleine largeur), dans la colonne de gauche ou de droite, ou en bas (pleine largeur, sous les colonnes).
 // Sur téléphone, tout s’empile dans cet ordre : haut, gauche, droite, bas. La disposition est gardée dans le réglage `disposition_accueil` et suit le compte.
 const ENCADRES = {
-  evenements: 'Aujourd’hui (événements et charge)', conflits: 'Conflits famille et travail', compteurs: 'Compteurs',
+  priorites: 'Priorités de la semaine (point projets)', evenements: 'Aujourd’hui (événements et charge)', conflits: 'Conflits famille et travail', compteurs: 'Compteurs',
   plan: 'Aujourd’hui, je fais', habitudes: 'Habitudes du jour', 'en-cours': 'En cours', planifiees: 'Tâches planifiées · 7 jours',
   'a-completer': 'À compléter', backlog: 'Backlog et engagements', transports: 'Transports du jour', promesses: 'Promesses à tenir', surveiller: 'À surveiller',
   blocages: 'Blocages et relances', projets: 'Projets en mouvement (Kanban)' };
 const ZONES = { haut: 'Haut · pleine largeur', gauche: 'Colonne de gauche', droite: 'Colonne de droite', bas: 'Bas · pleine largeur' };
-const DISPO_DEFAUT = { haut: ['evenements', 'conflits', 'compteurs'], gauche: ['plan', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
+const DISPO_DEFAUT = { haut: ['priorites', 'evenements', 'conflits', 'compteurs'], gauche: ['plan', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
   droite: ['transports', 'promesses', 'surveiller', 'blocages'], bas: ['projets'] };
 function dispositionAccueil() {
   const r = S.reglages.find(x => x.cle === 'disposition_accueil')?.valeur;
@@ -700,6 +707,7 @@ function vueAccueil(v) {
   const cpt = (n, lbl, cls, cible) => `<button class="compteur ${n ? cls : 'calme'}" data-cible="${cible}"><b>${n}</b><span>${lbl}</span></button>`;
   // Chaque encadré déplaçable, par clé (voir ENCADRES). Une chaîne vide = rien à afficher pour l’instant.
   const B = {
+    priorites: L18.encartPriorites(),
     evenements: `<section class="bloc bloc-evenements"><header><h2>Aujourd’hui <span class="nb">${evtAuj.length}</span></h2><button class="btn discret" data-aller="agenda">Agenda</button></header>
       ${L.blocCharge()}
       ${liste(evtAuj, 'Aucun événement aujourd’hui.', { heureSeule: true })}
@@ -757,6 +765,7 @@ function vueAccueil(v) {
   brancherReorg(v);
   M.brancherHabitudes(v);
   L13.brancher(v);
+  L18.brancher(v);
   const pt = v.querySelector('details.plus-tard'); if (pt) pt.ontoggle = () => { S.evtOuverts = pt.open; };
   const cp = v.querySelector('#choisirPlan'); if (cp) cp.onclick = () => X.choisirPlan();
   v.querySelectorAll('[data-cible]').forEach(b => b.onclick = () => {
@@ -849,10 +858,11 @@ function vueProjets(v) {
     </div>`;
   v.innerHTML = `
     <h1>Projets et objectifs</h1><p class="sous-titre">Avancement, tâches et santé de chaque projet.</p>
-    <div class="outils">${ongletsStatut}<button class="btn primaire" id="nouveauProjet">Nouveau projet</button></div>
+    <div class="outils">${ongletsStatut}<button class="btn" id="pointProjets" title="Où en sont tous les projets actifs (pop-up du lundi)">📋 Point projets</button><button class="btn primaire" id="nouveauProjet">Nouveau projet</button></div>
     ${L8.barreAffichage()}
     ${kanban ? L8.kanban() : `<div class="cartes-projets">${projets.map(carteProjet).join('') || '<div class="bloc"><div class="vide">Aucun projet dans ce statut.</div></div>'}</div>`}`;
   v.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { S.filtres.statutProjet = b.dataset.sp; rendre(); });
+  $('#pointProjets').onclick = () => L18.ouvrir();
   $('#nouveauProjet').onclick = () => ouvrirProjet({ statut: 'Actif', nature: 'Projet ponctuel', niveau: 'Projet' });
   L8.brancherProjets(v);
 }
@@ -885,6 +895,7 @@ function vueProjet(v) {
         ${enfants.length ? `<section class="bloc"><header><h2>Sous-projets</h2></header>${enfants.map(carteProjet).join('')}</section>` : ''}
         ${p.notes ? `<section class="bloc"><header><h2>Notes du projet</h2></header><div class="vide" style="color:var(--craie);white-space:pre-wrap">${esc(p.notes)}</div></section>` : ''}
         ${M.complementsProjet(p)}
+        ${L18.blocProjet(p)}
       </div>
     </div>`;
   $('#retour').onclick = () => { S.vue = 'projets'; rendre(); };
@@ -1656,6 +1667,7 @@ function ouvrirPersonne(p) {
       <label class="champ"><span>Téléphone</span><input type="tel" name="telephone" value="${esc(p.telephone)}"></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>
       ${L15.sectionFiche(p)}
+      ${L19.sectionDecorations(p)}
     </div>
     <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
   </form>`, async fd => {
@@ -1745,6 +1757,7 @@ function ouvrirPersonne(p) {
   selC.onchange = majDeps; selD.onchange = majPostes; majDeps();
   L16.brancher(d, p);      // autres compagnies (lot 16)
   L15.brancherFiche(d, p); // fiche personne : aperçu en direct, imprimer, .txt (lot 15)
+  L19.brancherDecorations(d, p); // décorations : plastron, attributions, « Attribuer une décoration » (lot 19)
 }
 // Postes d’une personne dans l’organigramme (le premier est celui affiché dans sa fiche).
 function postesDe(p) { return p?.id ? S.titulaires.filter(t => t.personne_id === p.id).map(t => parId(S.postes, t.poste_id)).filter(Boolean) : []; }
@@ -1802,7 +1815,7 @@ async function demarrer(session) {
   const h = location.hash.slice(1); L9.restaurer(h); // onglets de l’appareil, puis lien direct éventuel
   $('#app').innerHTML = '<div class="connexion"><p style="color:var(--brume);font-family:var(--mono)">Chargement…</p></div>';
   majMeteo();
-  try { await charger(); M.synchroTheme(); rendre(); X.viderFile(); if (h !== 'fermer') setTimeout(() => M.proposerRevue(), 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
+  try { await charger(); M.synchroTheme(); rendre(); X.viderFile(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
 }
 
 M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
@@ -1824,7 +1837,7 @@ L7 = installerLot7({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, 
 
 L9 = installerLot9({ sb, S, esc, toast, parId, aujourdhui, jourDate, cleJour, fmtHeure, rafraichir, rendre: () => rendre(), liste, ouvert, ico, MODULES, dialogue, opts,
   ouvrirPersonne, ouvrirDomaine, ouvrirAction, ficheUnite: u => M.ficheUnite(u), vueOrganigramme: v => M.vues.organigramme(v),
-  vueFiches: v => L15.vueFiches(v), vueGrades: v => L15.vueGrades(v), pastilleFiche: p => L15.pastille(p),
+  vueFiches: v => L15.vueFiches(v), vueGrades: v => L15.vueGrades(v), vueDecorations: v => L19.vueDecorations(v), pastilleFiche: p => L15.pastille(p),
   compagniesDe: p => L16.liens(p), libCompagnies: p => L16.libelle(p),
   creerActionsDepuisNote: (n, t) => L.creerActionsDepuisNote(n, t), rechargerActions: () => charger(), ouvrirTache: (id, o) => L14.ouvrir(id, o), titreTache: id => L14.titre(id) });
 
@@ -1839,8 +1852,11 @@ L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: (
   ouvrirNote: n => L9.ouvrirNote(n), avertBac: d => { try { L11.brancherAvert(d); } catch { } } });
 L16 = installerLot16({ sb, S, esc, parId, compagnies: () => L9.compagnies(), compagnieDe: id => L9.compagnieDe(id) });
 L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne,
-  compagniesDe: p => L16.liens(p), lireCompagnies: d => L16.lire(d), libCompagnies: p => L16.libelle(p), compagnies: () => L9.compagnies() });
+  compagniesDe: p => L16.liens(p), lireCompagnies: d => L16.lire(d), libCompagnies: p => L16.libelle(p), compagnies: () => L9.compagnies(),
+  texteDecorations: id => L19.texteDecorations(id), htmlDecorations: id => L19.htmlDecorations(id) }); // lot 19 : décorations dans le .txt et l’impression
 L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, compagnies: () => L9.compagnies() });
+L18 = installerLot18({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, sante, PRIOS });
+L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;
@@ -1865,5 +1881,5 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey && S.session && S.lot11 && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); L11.plancher() ? L11.retour() : L11.partir(); }
   if (e.key.toLowerCase() === 'n' && S.session && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); ouvrirCapture(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session && !document.querySelector('dialog[open]') && !L9.editionEnCours()) rafraichir().then(() => M.proposerRevue()).catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session && !document.querySelector('dialog[open]') && !L9.editionEnCours()) rafraichir().then(() => { L18.proposer(); M.proposerRevue(); }).catch(() => {}); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
