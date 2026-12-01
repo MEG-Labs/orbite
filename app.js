@@ -577,11 +577,11 @@ const triDate = (a, b) => (a.planifie_debut || '').localeCompare(b.planifie_debu
 // Sur téléphone, tout s’empile dans cet ordre : haut, gauche, droite, bas. La disposition est gardée dans le réglage `disposition_accueil` et suit le compte.
 const ENCADRES = {
   priorites: 'Priorités de la semaine (point projets)', evenements: 'Aujourd’hui (événements et charge)', conflits: 'Conflits famille et travail', compteurs: 'Compteurs',
-  plan: 'Aujourd’hui, je fais', habitudes: 'Habitudes du jour', 'en-cours': 'En cours', planifiees: 'Tâches planifiées · 7 jours',
+  plan: 'Aujourd’hui, je fais', spotify: 'Spotify', habitudes: 'Habitudes du jour', 'en-cours': 'En cours', planifiees: 'Tâches planifiées · 7 jours',
   'a-completer': 'À compléter', backlog: 'Backlog et engagements', transports: 'Transports du jour', promesses: 'Promesses à tenir', surveiller: 'À surveiller',
   blocages: 'Blocages et relances', projets: 'Projets en mouvement (Kanban)' };
 const ZONES = { haut: 'Haut · pleine largeur', gauche: 'Colonne de gauche', droite: 'Colonne de droite', bas: 'Bas · pleine largeur' };
-const DISPO_DEFAUT = { haut: ['priorites', 'evenements', 'conflits', 'compteurs'], gauche: ['plan', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
+const DISPO_DEFAUT = { haut: ['priorites', 'evenements', 'conflits', 'compteurs'], gauche: ['plan', 'spotify', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
   droite: ['transports', 'promesses', 'surveiller', 'blocages'], bas: ['projets'] };
 function dispositionAccueil() {
   const r = S.reglages.find(x => x.cle === 'disposition_accueil')?.valeur;
@@ -594,8 +594,13 @@ function dispositionAccueil() {
     if (ENCADRES[k] && !vus.has(k)) { d[z].push(k); vus.add(k); }
   });
   // Encadré absent de la disposition enregistrée (ajouté à ORBITE plus tard) : à sa place par défaut, après son voisin d’origine.
+  // D’abord juste au-dessus de son voisin du dessous (où qu’il ait été déplacé, ex. Spotify au-dessus de « Habitudes du
+  // jour »), sinon juste après son voisin du dessus, sinon en tête de sa zone.
   for (const z of Object.keys(DISPO_DEFAUT)) DISPO_DEFAUT[z].forEach((k, i) => {
     if (vus.has(k)) return;
+    const dessous = DISPO_DEFAUT[z].slice(i + 1).find(x => vus.has(x));
+    const zd = dessous && Object.keys(d).find(zz => d[zz].includes(dessous));
+    if (zd) { d[zd].splice(d[zd].indexOf(dessous), 0, k); vus.add(k); return; }
     const voisin = DISPO_DEFAUT[z].slice(0, i).reverse().find(x => d[z].includes(x));
     d[z].splice(voisin ? d[z].indexOf(voisin) + 1 : 0, 0, k); vus.add(k);
   });
@@ -743,6 +748,7 @@ function vueAccueil(v) {
       ${L13.compteur()}
     </section>`,
     plan: X.blocPlan(),
+    spotify: L20.encart(), // lot 20 : télécommande Spotify (vide si Spotify n’est pas réglé)
     habitudes: M.blocHabitudes(),
     'en-cours': `<section class="bloc" data-depot="en-cours"><header><h2>En cours <span class="nb">${enCours.length}</span>${enPause.length ? ` <span class="nb nb-pause" title="${enPause.length} en pause">· ${enPause.length} en pause</span>` : ''}</h2></header>${L6.avertEnCours(enCours.length)}
       ${liste(enCours, enPause.length ? 'Rien en cours. ▶ sur une tâche en pause pour la reprendre.' : 'Rien en cours. ▶ sur une tâche du backlog (ou glisse-la ici) pour la commencer.')}
@@ -782,6 +788,7 @@ function vueAccueil(v) {
   if (!S.reorg) brancherGlisser(v);
   brancherReorg(v);
   M.brancherHabitudes(v);
+  L20.brancherAccueil(v);
   L13.brancher(v);
   L18.brancher(v);
   const pt = v.querySelector('details.plus-tard'); if (pt) pt.ontoggle = () => { S.evtOuverts = pt.open; };

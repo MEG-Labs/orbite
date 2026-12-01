@@ -1526,7 +1526,11 @@ dialog.point-projets .corps { grid-template-columns: 1fr; gap: 16px; }
 .sp-volume { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 120px; margin-left: 6px; }
 .sp-volume input { flex: 1; min-width: 0; accent-color: var(--orange); }
 .sp-volume input:disabled { opacity: .4; }
-.pr-spotify select { width: 100%; }
+.pr-spotify select, .sp-accueil select { width: 100%; }
+/* Encadré de l’accueil : mêmes commandes, dans un bloc ordinaire. */
+.sp-accueil { display: grid; gap: 10px; align-content: start; padding: 12px 14px 14px; }
+.sp-accueil .sp-pochette { width: 52px; height: 52px; }
+.sp-accueil .sp-titre b { font-size: 15px; }
 .pr-compact .sp-pochette { width: 48px; height: 48px; }
 .pr-tres-compact .pr-spotify select { display: none; }
 .sp-reglages { padding: 10px 14px 14px; display: grid; gap: 8px; }

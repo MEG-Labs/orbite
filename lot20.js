@@ -1,4 +1,4 @@
-// ORBITE · Lot 20 : télécommande Spotify dans le mode présentation (aucune migration SQL).
+// ORBITE · Lot 20 : télécommande Spotify sur l’accueil et dans le mode présentation (aucune migration SQL).
 // Pilote ce qui joue déjà dans l’app Spotify (ordinateur, téléphone, haut-parleur) par l’API Web de Spotify :
 // lecture/pause, précédent/suivant, volume, titre/artiste/pochette, lancer une de ses playlists. Spotify Premium requis
 // (Spotify réserve le contrôle de lecture aux comptes Premium).
@@ -7,8 +7,9 @@
 //               créée sur developer.spotify.com est gardé dans le réglage « spotify_client_id » (suit le compte). Les jetons
 //               restent sur l’appareil (localStorage « orbite-spotify »), jamais en base : chaque appareil se connecte une fois.
 //   Adresse de retour  l’adresse d’ORBITE elle-même (affichée dans Réglages › Spotify, à copier dans l’app Spotify).
-//   Rafraîchissement   toutes les 5 s pendant que le mode présentation est ouvert et visible; jamais en dehors.
-// Où ça s’affiche : tuile « Spotify » du mode présentation (lot12.js), bloc « Spotify » de Réglages.
+//   Rafraîchissement   toutes les 5 s tant qu’une tuile est affichée et l’onglet visible; jamais en dehors.
+// Où ça s’affiche : encadré « Spotify » de l’accueil (au-dessus de « Habitudes du jour » par défaut, déplaçable), tuile
+// « Spotify » du mode présentation (lot12.js), bloc « Spotify » de Réglages.
 
 const CLE_JETONS = 'orbite-spotify';
 const CLE_ATTENTE = 'orbite-spotify-attente'; // { verifieur, etat, client_id, retour } le temps de l’aller-retour chez Spotify
@@ -168,16 +169,25 @@ export function installerLot20(c) {
       <select data-sp-playlist aria-label="Lancer une playlist"><option value="">${playlists ? 'Lancer une playlist…' : 'Chargement des playlists…'}</option>
         ${(playlists || []).map(p => `<option value="${esc(p.uri)}" ${etat?.context?.uri === p.uri ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select>`;
   }
-  // HTML complet de la tuile (appelé par lot12 à chaque dessin du tableau).
+  // HTML complet de la tuile du mode présentation (appelé par lot12 à chaque dessin du tableau).
   const tuile = () => `<section class="pr-tuile pr-spotify"><header><h2>Spotify</h2></header><div class="pr-corps" data-sp-corps>${corpsTuile()}</div></section>`;
-  // Mise à jour sur place (sans redessiner le tableau), en gardant le curseur de volume tranquille pendant qu’on le bouge.
+  // Encadré de l’accueil (déplaçable comme les autres). Vide si Spotify n’est pas réglé : il ne s’affiche alors pas.
+  const encart = () => actif() ? `<section class="bloc bloc-spotify"><header><h2>🎵 Spotify</h2></header><div class="sp-accueil" data-sp-corps>${corpsTuile()}</div></section>` : '';
+  // Mise à jour sur place (sans redessiner la page) de chaque tuile affichée (accueil et mode présentation),
+  // en laissant tranquille celle dont on bouge le volume ou la playlist.
   function majTuile() {
-    const z = document.querySelector('[data-sp-corps]'); if (!z) return;
-    if (z.contains(document.activeElement) && document.activeElement.matches('[data-sp-volume], [data-sp-playlist]')) return;
-    z.innerHTML = corpsTuile(); brancher(z);
+    document.querySelectorAll('[data-sp-corps]').forEach(z => {
+      if (z.contains(document.activeElement) && document.activeElement.matches('[data-sp-volume], [data-sp-playlist]')) return;
+      z.innerHTML = corpsTuile(); brancherUne(z);
+    });
   }
   function brancher(racine) {
-    const z = racine.matches?.('[data-sp-corps]') ? racine : racine.querySelector('[data-sp-corps]'); if (!z) return;
+    if (racine.matches?.('[data-sp-corps]')) return brancherUne(racine);
+    racine.querySelectorAll('[data-sp-corps]').forEach(brancherUne);
+  }
+  // Accueil : branche l’encadré et lance le rafraîchissement (il s’arrête seul quand plus aucune tuile n’est affichée).
+  function brancherAccueil(v) { if (!v.querySelector('[data-sp-corps]')) return; brancher(v); demarrer(); }
+  function brancherUne(z) {
     z.querySelector('[data-sp-reglages]')?.addEventListener('click', () => { c.fermerPresentation?.(); c.ouvrirReglages?.(); });
     z.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
       const k = b.dataset.sp;
@@ -191,14 +201,21 @@ export function installerLot20(c) {
     const pl = z.querySelector('[data-sp-playlist]');
     if (pl) pl.onchange = () => { if (pl.value) { const uri = pl.value; pl.blur(); commande('PUT', '/me/player/play', { context_uri: uri }); } };
   }
-  // Rafraîchissement pendant le mode présentation (onglet visible seulement).
-  async function rafraichir() { if (document.hidden || !connecte()) return; await lireEtat(); majTuile(); }
+  // Rafraîchissement tant qu’une tuile est affichée (accueil ou mode présentation) et que l’onglet est visible.
+  // Plus aucune tuile à l’écran (autre module, mode présentation fermé) : le rafraîchissement s’arrête de lui-même.
+  const tuileAffichee = () => !!document.querySelector('[data-sp-corps]');
+  async function rafraichir() {
+    if (!tuileAffichee()) return arreter(true);
+    if (document.hidden || !connecte()) return;
+    await lireEtat(); majTuile();
+  }
   function demarrer() {
     if (minuterie || !clientId()) return;
     rafraichir(); chargerPlaylists();
     minuterie = setInterval(rafraichir, 5000);
   }
-  function arreter() { clearInterval(minuterie); minuterie = null; }
+  // Fermeture du mode présentation : on continue si l’encadré de l’accueil est encore là, dessous.
+  function arreter(force = false) { if (!force && tuileAffichee()) return; clearInterval(minuterie); minuterie = null; }
   const actif = () => !!clientId();
 
   /* ---------- Réglages › Spotify ---------- */
@@ -206,7 +223,7 @@ export function installerLot20(c) {
     const id = clientId(), ok = connecte();
     return `<section class="bloc" id="blocSpotify"><header><h2>🎵 Spotify</h2>${ok ? '<span class="pastille st-Terminé">Connecté sur cet appareil</span>' : ''}</header>
       <div class="sp-reglages">
-        <p class="aide">Télécommande Spotify dans le mode présentation (Spotify Premium requis). À faire une seule fois :</p>
+        <p class="aide">Télécommande Spotify sur l’accueil et dans le mode présentation (Spotify Premium requis). À faire une seule fois :</p>
         <ol class="aide">
           <li>Sur <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, crée une app (nom libre, ex. « ORBITE »), API cochée : <b>Web API</b>.</li>
           <li>Dans « Redirect URIs », colle exactement cette adresse : <code class="sp-adresse">${esc(adresseRetour())}</code> <button type="button" class="btn discret" data-sp-copier>Copier</button></li>
@@ -239,5 +256,5 @@ export function installerLot20(c) {
   }
 
   terminerConnexion().catch(() => {});
-  return { actif, tuile, brancher, demarrer, arreter, complementReglages, chargerPlaylists };
+  return { actif, tuile, encart, brancher, brancherAccueil, demarrer, arreter, complementReglages, chargerPlaylists };
 }
