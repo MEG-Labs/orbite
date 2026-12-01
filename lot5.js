@@ -13,6 +13,8 @@ export function installerLot5(c) {
   /* ================= 1. Conflits trajets / événements ================= */
   const moi = () => reglage('moi_transport') || 'Papa';
   const evtsHoraires = () => S.actions.filter(a => a.type === 'Événement' && !a.journee_entiere && a.planifie_debut && a.statut !== 'Annulé');
+  // Présence requise par défaut (colonne absente ou vide = requise, comme avant la migration 20261204).
+  const presenceRequise = e => e.presence_requise !== false;
   // Un trajet occupe de 30 min avant à 30 min après son heure.
   function chevauche(dh, e) {
     const t = new Date(dh).getTime(), d = new Date(e.planifie_debut).getTime();
@@ -37,7 +39,7 @@ export function installerLot5(c) {
   function conflitDe(t) {
     if (!t?.date_heure || ['Annulé', 'Fait'].includes(t.statut)) return null;
     if (t.responsable && t.responsable !== moi()) return null;
-    return evtsHoraires().find(e => chevauche(t.date_heure, e) && !correspond(t, e)) || null;
+    return evtsHoraires().find(e => presenceRequise(e) && chevauche(t.date_heure, e) && !correspond(t, e)) || null; // présence facultative : pas un conflit
   }
   function conflits() {
     const auj = aujourdhui(), fin = plusJours(auj, 7), maintenant = Date.now();
@@ -79,8 +81,11 @@ export function installerLot5(c) {
   }
   function chargeDuJour() {
     const auj = aujourdhui();
-    const evts = evtsHoraires().filter(e => cleJour(e.planifie_debut) === auj)
+    // Événements où ma présence n’est pas requise (colonne presence_requise = false) : montrés en hachuré, jamais comptés
+    // comme occupés (temps en rendez-vous, plages libres, « Placer mes actions »).
+    const duJour = evtsHoraires().filter(e => cleJour(e.planifie_debut) === auj)
       .map(e => [...plage({ ...e, duree_min: null }, auj), e]).filter(([d, f]) => f > d);
+    const evts = duJour.filter(([, , e]) => presenceRequise(e)), facultatifs = duJour.filter(([, , e]) => !presenceRequise(e));
     // Blocs de travail : tâches placées à une heure précise aujourd’hui (plans « quand »).
     const blocs = S.actions.filter(a => a.type !== 'Événement' && !a.journee_entiere && a.planifie_debut && !['Annulé'].includes(a.statut) && cleJour(a.planifie_debut) === auj)
       .map(a => [...plage(a, auj), a]).filter(([d, f]) => f > d);
@@ -91,19 +96,19 @@ export function installerLot5(c) {
     const libres = []; let cur = Math.max(JOUR_DE, maintenant);
     for (const [d, f] of tout) { if (d - cur >= 30) libres.push([cur, d]); cur = Math.max(cur, f); }
     if (JOUR_A - cur >= 30) libres.push([cur, JOUR_A]);
-    return { evts, blocs, occ, tout, pris, libres, maintenant, JOUR_DE, JOUR_A };
+    return { evts, facultatifs, blocs, occ, tout, pris, libres, maintenant, JOUR_DE, JOUR_A };
   }
   const hhmm = m => `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
   function blocCharge() {
-    const { occ, evts, blocs, pris, libres, maintenant } = chargeDuJour();
+    const { occ, evts, facultatifs, blocs, pris, libres, maintenant } = chargeDuJour();
     const pct = m => ((m - JOUR_DE) / (JOUR_A - JOUR_DE) * 100).toFixed(2);
     const fini = maintenant >= JOUR_A;
     const jourSem = new Date(aujourdhui() + 'T12:00:00').getDay();
     const finDeSemaine = jourSem === 0 || jourSem === 6;
     const texteLibre = finDeSemaine ? 'Fin de semaine' : fini ? 'Journée de travail terminée' : libres.length ? 'Libre : ' + libres.slice(0, 4).map(([d, f]) => `${hhmm(d)}–${hhmm(f)}`).join(' · ') : 'Aucune plage libre de 30 min d’ici 17 h';
     return `<div class="charge${finDeSemaine ? ' charge-fds' : ''}" title="${finDeSemaine ? 'Fin de semaine' : 'Plage de travail 8 h – 17 h'}">
-      <div class="charge-texte"><b>${pris ? duree(pris) : '0 h'}</b> ${finDeSemaine ? 'd’événements (8 h–17 h)' : 'en rendez-vous (8 h–17 h)'} · <span>${esc(texteLibre)}</span>${blocs.length ? ` · <span class="leg-t">${blocs.length} tâche${blocs.length > 1 ? 's' : ''} placée${blocs.length > 1 ? 's' : ''}</span>` : ''}</div>
-      <div class="charge-barre" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 - 1 }, (_, k) => `<u style="left:${pct(JOUR_DE + (k + 1) * 60)}%"></u>`).join('')}${blocs.map(([d, f, a]) => `<i class="t${a.statut === 'Terminé' ? ' fait' : ''}" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Tâche placée · ${hhmm(d)}–${hhmm(f)} · ${esc(a.titre)}"></i>`).join('')}${occ.map(([d, f]) => `<i style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="${hhmm(d)}–${hhmm(f)} · ${esc(evts.filter(([a, b]) => a < f && b > d).map(([, , e]) => e.titre).join(', '))}"></i>`).join('')}
+      <div class="charge-texte"><b>${pris ? duree(pris) : '0 h'}</b> ${finDeSemaine ? 'd’événements (8 h–17 h)' : 'en rendez-vous (8 h–17 h)'} · <span>${esc(texteLibre)}</span>${blocs.length ? ` · <span class="leg-t">${blocs.length} tâche${blocs.length > 1 ? 's' : ''} placée${blocs.length > 1 ? 's' : ''}</span>` : ''}${facultatifs.length ? ` · <span class="leg-f">${facultatifs.length} facultatif${facultatifs.length > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="charge-barre" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 - 1 }, (_, k) => `<u style="left:${pct(JOUR_DE + (k + 1) * 60)}%"></u>`).join('')}${facultatifs.map(([d, f, e]) => `<i class="f" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Présence facultative · ${hhmm(d)}–${hhmm(f)} · ${esc(e.titre)}"></i>`).join('')}${blocs.map(([d, f, a]) => `<i class="t${a.statut === 'Terminé' ? ' fait' : ''}" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Tâche placée · ${hhmm(d)}–${hhmm(f)} · ${esc(a.titre)}"></i>`).join('')}${occ.map(([d, f]) => `<i style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="${hhmm(d)}–${hhmm(f)} · ${esc(evts.filter(([a, b]) => a < f && b > d).map(([, , e]) => e.titre).join(', '))}"></i>`).join('')}
         ${maintenant > JOUR_DE && maintenant < JOUR_A ? `<b style="left:${pct(maintenant)}%"></b>` : ''}</div>
       <div class="charge-graduations" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 + 1 }, (_, k) => `<span style="left:${pct(JOUR_DE + k * 60)}%">${JOUR_DE / 60 + k} h</span>`).join('')}</div></div>`;
   }

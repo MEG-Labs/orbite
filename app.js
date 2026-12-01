@@ -235,6 +235,53 @@ async function retirerSuivanteSiRouverte(a, statut) {
   if (intactes.length) await sb.from('actions').delete().in('id', intactes);
 }
 
+/* ================= Réglages rangés par onglets ================= */
+// Chaque module ajoute ses blocs à Réglages; ils sont ensuite rangés ici, par thème, dans des onglets. Un bloc est
+// reconnu par le début de son titre (emoji et compteur ignorés). Un bloc inconnu (ajouté plus tard) va dans « Général ».
+// Les blocs sont déplacés tels quels : leurs boutons restent branchés.
+const ONGLETS_REGLAGES = [
+  ['general', 'Général', ['Thème', 'Notifications', 'Domaines de vie']],
+  ['agenda', 'Agenda', ['Calendriers importés', 'ORBITE dans Outlook', 'Classement automatique', 'Patron de rencontre', 'Transports']],
+  ['travail', 'Travail', ['Menu d’interruption', 'Registre']],
+  ['connexions', 'Connexions', ['Jira', 'Spotify']],
+  ['donnees', 'Données', ['Sauvegardes', 'Hors ligne']],
+];
+const CLE_ONGLET_REGLAGES = 'orbite-reglages-onglet';
+function organiserReglages(v) {
+  const titre = b => (b.querySelector(':scope > header h2')?.childNodes[0]?.textContent || '').replace(/^[^A-Za-zÀ-ÿ]+/, '').trim();
+  const ongletDe = b => { const t = titre(b); for (const [k, , l] of ONGLETS_REGLAGES) { const i = l.findIndex(x => t.startsWith(x)); if (i >= 0) return [k, i]; } return ['general', 99]; };
+  const blocs = [...v.querySelectorAll('section.bloc')].map((b, n) => ({ b, n, o: ongletDe(b) }));
+  if (!blocs.length) return;
+  // Onglet affiché : demandé (lien vers un bloc précis), sinon le dernier choisi sur cet appareil, sinon Général.
+  const cible = S.filtres?.cible && v.querySelector('#' + S.filtres.cible);
+  let actif = cible ? ongletDe(cible.closest('section.bloc') || cible)[0] : null;
+  if (!actif) { try { actif = localStorage.getItem(CLE_ONGLET_REGLAGES); } catch { } }
+  if (!ONGLETS_REGLAGES.some(([k]) => k === actif)) actif = 'general';
+  const ent = v.querySelector('.entete-vue');
+  const zone = document.createElement('div'); zone.className = 'reglages-onglets';
+  zone.innerHTML = `<div class="outils"><div class="onglets" role="tablist" aria-label="Sections des réglages">${ONGLETS_REGLAGES.map(([k, l]) =>
+      `<button type="button" role="tab" data-regl="${k}" aria-selected="${k === actif}" aria-pressed="${k === actif}">${l}</button>`).join('')}</div></div>
+    ${ONGLETS_REGLAGES.map(([k, l]) => `<div class="reglages-panneau" role="tabpanel" aria-label="${esc(l)}" data-panneau="${k}" ${k === actif ? '' : 'hidden'}>
+      <div class="reglages-large"></div><div class="grille reglages-grille"><div class="colonne"></div><div class="colonne"></div></div></div>`).join('')}`;
+  // Dans chaque onglet : l’ordre de la liste ci-dessus, en deux colonnes (le thème prend toute la largeur).
+  for (const [k] of ONGLETS_REGLAGES) {
+    const p = zone.querySelector(`[data-panneau="${k}"]`), cols = p.querySelectorAll('.colonne');
+    blocs.filter(x => x.o[0] === k).sort((a, b) => a.o[1] - b.o[1] || a.n - b.n).forEach((x, i) => {
+      if (x.b.classList.contains('choix-theme')) p.querySelector('.reglages-large').appendChild(x.b);
+      else cols[i % 2].appendChild(x.b);
+    });
+  }
+  v.querySelectorAll(':scope > .grille, :scope > .choix-theme').forEach(x => { if (!x.querySelector('section.bloc')) x.remove(); });
+  if (ent) ent.after(zone); else v.prepend(zone);
+  zone.querySelectorAll('[data-regl]').forEach(b => b.onclick = () => {
+    const k = b.dataset.regl;
+    zone.querySelectorAll('[data-regl]').forEach(x => { x.setAttribute('aria-selected', x === b); x.setAttribute('aria-pressed', x === b); });
+    zone.querySelectorAll('[data-panneau]').forEach(p => { p.hidden = p.dataset.panneau !== k; });
+    S.filtres.reglOnglet = k; try { localStorage.setItem(CLE_ONGLET_REGLAGES, k); } catch { }
+  });
+  if (cible) { delete S.filtres.cible; setTimeout(() => cible.scrollIntoView({ block: 'start' }), 50); }
+}
+
 /* ================= Rendu principal ================= */
 function rendre() {
   const app = $('#app');
@@ -281,7 +328,7 @@ function rendre() {
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
   const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues,
-    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); } }[S.vue] || vueAccueil)(v);
+    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
   if (rendu && typeof rendu.then === 'function') rendu.then(relacher, relacher); else relacher();
@@ -435,6 +482,7 @@ function ligne(a, { montrerProjet = true, heureSeule = false, montrerPromis = tr
   const meta = [];
   if (a.statut !== 'À faire' && !evt) meta.push(`<span class="pastille st-${esc(a.statut)}" data-st="${esc(a.statut)}">${esc(a.statut)}</span>`);
   const chrono = chronoHtml(a); if (chrono) meta.push(chrono);
+  if (evt && a.presence_requise === false) meta.push('<span class="pastille facultatif" title="Ma présence n’est pas requise : pas comptée comme occupée">Facultatif</span>');
   if (a.priorite && a.priorite <= 2) meta.push(`<span class="pastille prio-${a.priorite}">P${a.priorite}</span>`);
   if (montrerProjet && p) meta.push(`<span>${esc(p.titre)}</span>`);
   if (a.echeance) meta.push(`<span class="${enRetard(a) ? 'retard' : ''}">Échéance ${esc(jourDate(a.echeance))}${enRetard(a) ? ' · en retard' : ''}</span>`);
@@ -1068,37 +1116,77 @@ function ouvrirCapture() {
   let deplie = false; try { deplie = localStorage.getItem(CLE_DETAILS) === '1'; } catch { }
   const auj = aujourdhui();
   const nbPlan = S.actions.filter(a => a.plan_du_jour === auj && ouvert(a)).length;
-  const d = dialogueAvert(`<form>
+  // Champs selon le type de capture : chaque champ porte data-types (types où il apparaît, séparés par |).
+  // Tâche : échéance, projet, priorité, durée, promesse, plan du jour · Événement : date, début/fin ou journée, lieu, présence,
+  // projet, notes · Jalon : projet (requis), date cible, notes · Rappel : date et heure (requises), notes · Achat : magasin,
+  // quantité, besoin pour le, prix, projet · Note : type, cahier, projet, texte. Le reste vit dans « Plus de détails ».
+  const T = (...types) => `data-types="${types.join('|')}"`;
+  const magasins = [...new Set(S.achats.map(a => a.magasin).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const TYPES_NOTE = ['Note', 'Idée', 'Compte rendu', 'Décision', 'Référence', 'Bilan'];
+  const d = dialogueAvert(`<form class="capture-rapide" novalidate>
     <div class="tete-d"><h2>Capture rapide</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
     <div class="corps">
-      <label class="champ large"><span>Quoi?</span><input name="titre" class="titre-saisie" required autofocus autocomplete="off" placeholder="Un titre suffit"></label>
-      <div class="types-rapides" role="radiogroup" aria-label="Type">${[...TYPES, 'Achat', 'Note'].map((t, i) => `<label><input type="radio" name="type" value="${t}" ${i === 0 ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
-      <div class="champ quand-capture" data-pour="action"><span>Quand (facultatif)</span><div class="date-heure"><input type="date" name="quand_jour" aria-label="Date"><input type="time" name="quand_heure" aria-label="Heure (facultative)" title="Heure (facultative)"></div>${L8.boutonsDate('quand_jour')}</div>
-      <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Aucun pour l’instant', lib: 'titre' })}</select></label>
-      <label class="champ" data-pour="tache"><span>Promis à (facultatif)</span><select name="promis_a_id">${opts(S.personnes, null, { vide: 'Personne' })}</select></label>
-      <div class="champ cap-promis-pour" data-pour="tache"><span>Promis pour le</span><input type="date" name="promis_pour" aria-label="Promis pour le">${L8.boutonsDate('promis_pour')}</div>
+      <label class="champ large"><span data-lib-titre>Quoi?</span><input name="titre" class="titre-saisie" required autofocus autocomplete="off" placeholder="Un titre suffit"></label>
+      <div class="types-rapides cap-types" role="radiogroup" aria-label="Type">${[...TYPES, 'Achat', 'Note'].map((t, i) => `<label><input type="radio" name="type" value="${t}" ${i === 0 ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
 
-      <details class="champ large details-capture" data-pour="action" ${deplie ? 'open' : ''}><summary>Plus de détails <span class="aide">domaine, périmètre, contexte, suivi, répétition</span></summary>
+      <!-- Tâche -->
+      <div class="champ" ${T('Tâche')}><span>Échéance</span><input type="date" name="tache_echeance" aria-label="Échéance">${L8.boutonsDate('tache_echeance')}</div>
+      <label class="champ" ${T('Tâche')}><span>Priorité</span><select name="priorite"><option value="">—</option>${Object.entries(PRIOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label class="champ" ${T('Tâche')}><span>Durée estimée (min)</span><input type="number" name="duree_min" min="5" step="5" inputmode="numeric" placeholder="Ex. 30"></label>
+      <label class="champ" ${T('Tâche')}><span>Promis à (facultatif)</span><select name="promis_a_id">${opts(S.personnes, null, { vide: 'Personne' })}</select></label>
+      <div class="champ cap-promis-pour" ${T('Tâche')}><span>Promis pour le</span><input type="date" name="promis_pour" aria-label="Promis pour le">${L8.boutonsDate('promis_pour')}</div>
+      <label class="champ case cap-plan" ${T('Tâche')}><input type="checkbox" name="plan_du_jour" ${nbPlan >= 3 ? 'disabled' : ''}><span>Ajouter à « Aujourd’hui, je fais »${nbPlan >= 3 ? ' (déjà trois actions aujourd’hui)' : ` (${nbPlan}/3)`}</span></label>
+
+      <!-- Événement -->
+      <div class="champ" ${T('Événement')}><span>Date *</span><input type="date" name="evt_jour" value="${auj}" aria-label="Date de l’événement">${L8.boutonsDate('evt_jour')}</div>
+      <div class="champ cap-heures" ${T('Événement')}><span>Heures</span><div class="date-heure"><input type="time" name="evt_debut" aria-label="Début"><span class="aide">à</span><input type="time" name="evt_fin" aria-label="Fin"></div>
+        <label class="case-vides"><input type="checkbox" name="evt_journee"> Toute la journée</label></div>
+      <label class="champ" ${T('Événement')}><span>Lieu ou lien</span><input name="evt_lieu" autocomplete="off" placeholder="Adresse ou lien de réunion"></label>
+      ${colonnePresence() ? `<label class="champ case" ${T('Événement')}><input type="checkbox" name="presence_requise" checked><span>Ma présence est requise <small class="aide">(sinon : hachuré, pas compté comme occupé)</small></span></label>` : ''}
+
+      <!-- Jalon -->
+      <div class="champ" ${T('Jalon')}><span>Date cible *</span><input type="date" name="jalon_date" aria-label="Date cible">${L8.boutonsDate('jalon_date')}</div>
+
+      <!-- Rappel -->
+      <div class="champ" ${T('Rappel')}><span>Quand *</span><div class="date-heure"><input type="date" name="rappel_jour" value="${auj}" aria-label="Date du rappel"><input type="time" name="rappel_heure" aria-label="Heure du rappel"></div>${L8.boutonsDate('rappel_jour')}</div>
+
+      <!-- Achat -->
+      <label class="champ" ${T('Achat')}><span>Magasin</span><input name="magasin" list="capMagasins" autocomplete="off"><datalist id="capMagasins">${magasins.map(m => `<option value="${esc(m)}">`).join('')}</datalist></label>
+      <div class="champ" ${T('Achat')}><span>Quantité</span><div class="date-heure"><input type="number" name="quantite" min="0" step="any" inputmode="decimal" placeholder="1" aria-label="Quantité"><input name="unite" placeholder="unité" autocomplete="off" aria-label="Unité"></div></div>
+      <div class="champ" ${T('Achat')}><span>Besoin pour le</span><input type="date" name="besoin_pour" aria-label="Besoin pour le">${L8.boutonsDate('besoin_pour')}</div>
+      <label class="champ" ${T('Achat')}><span>Prix unitaire (CAD)</span><input type="number" name="prix_unitaire" min="0" step="0.01" inputmode="decimal"></label>
+
+      <!-- Note -->
+      <label class="champ" ${T('Note')}><span>Type de note</span><select name="note_type">${optsTexte(TYPES_NOTE, 'Note')}</select></label>
+      <label class="champ" ${T('Note')}><span>Cahier</span><select name="cahier_id">${opts(S.cahiers || [], null, { vide: 'Aucun', lib: 'titre' })}</select></label>
+
+      <!-- Communs -->
+      <label class="champ" ${T('Tâche', 'Événement', 'Jalon', 'Achat', 'Note')}><span data-lib-projet>Projet</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Aucun pour l’instant', lib: 'titre' })}</select></label>
+      <label class="champ large" ${T('Événement', 'Jalon', 'Rappel')}><span>Notes</span><textarea name="notes" rows="2"></textarea></label>
+      <label class="champ large" ${T('Note')}><span>Texte</span><textarea name="contenu" rows="5" placeholder="Premier jet : il se complète ensuite dans le Carnet"></textarea></label>
+      <p class="champ large erreur cap-erreur" role="alert" hidden></p>
+
+      <details class="champ large details-capture" ${T('Tâche', 'Événement', 'Jalon', 'Rappel')} ${deplie ? 'open' : ''}><summary>Plus de détails <span class="aide" data-resume-details></span></summary>
         <div class="corps-details">
           <fieldset><legend>Classement</legend>
-            <label class="champ" data-pour="tache"><span>Statut</span><select name="statut"><option value="">Automatique</option>${optsTexte(STATUTS.filter(x => x !== 'Annulé'), '')}</select></label>
+            <label class="champ" ${T('Tâche')}><span>Statut</span><select name="statut"><option value="">Automatique</option>${optsTexte(STATUTS.filter(x => x !== 'Annulé'), '')}</select></label>
             <label class="champ cap-domaine"><span>Domaine</span><select name="domaine_id">${opts(S.domaines.filter(x => x.actif !== false), null)}</select></label>
             <p class="aide cap-domaine-herite champ large" hidden></p>
-            <label class="champ case cap-hors-projet" data-pour="tache"><input type="checkbox" name="hors_projet"><span>Hors projet (volontairement)</span></label>
-            <label class="champ" data-pour="tache"><span>Dans mon périmètre?</span><select name="dans_perimetre"><option value="">—</option><option value="true">Oui</option><option value="false">Non, je délègue</option></select></label>
-            <label class="champ cap-delegue" data-pour="tache" hidden><span>Délégué à</span><select name="delegue_a_id">${opts(S.personnes, null)}</select></label>
+            <label class="champ case cap-hors-projet" ${T('Tâche')}><input type="checkbox" name="hors_projet"><span>Hors projet (volontairement)</span></label>
+            <label class="champ" ${T('Tâche')}><span>Dans mon périmètre?</span><select name="dans_perimetre"><option value="">—</option><option value="true">Oui</option><option value="false">Non, je délègue</option></select></label>
+            <label class="champ cap-delegue" ${T('Tâche')} hidden><span>Délégué à</span><select name="delegue_a_id">${opts(S.personnes, null)}</select></label>
             <p class="champ large cap-statut" aria-live="polite"></p>
           </fieldset>
-          <fieldset><legend>Contexte et suivi</legend>
-            <div class="champ large" data-pour="tache"><span>Contexte</span><div class="types-rapides">${CONTEXTES.map(c => `<label><input type="checkbox" name="contexte" value="${c}"><span>${c}</span></label>`).join('')}</div></div>
-            <label class="champ" data-pour="tache"><span>En attente de</span><select name="en_attente_de_id">${opts(S.personnes, null)}</select></label>
-            <label class="champ" data-pour="tache"><span>Relance</span><input type="date" name="relance"></label>
-            <label class="champ"><span>Lieu ou lien</span><input name="lieu" autocomplete="off"></label>
-            <label class="champ"><span>Référence externe</span><input name="reference_externe" autocomplete="off" placeholder="PROJ-123, billet…"></label>
-            <label class="champ large"><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
+          <fieldset ${T('Tâche')}><legend>Planification, contexte et suivi</legend>
+            <div class="champ" ${T('Tâche')}><span>Planifier le (facultatif)</span><div class="date-heure"><input type="date" name="quand_jour" aria-label="Planifier le"><input type="time" name="quand_heure" aria-label="Heure (facultative)" title="Heure (facultative)"></div></div>
+            <div class="champ large" ${T('Tâche')}><span>Contexte</span><div class="types-rapides">${CONTEXTES.map(c => `<label><input type="checkbox" name="contexte" value="${c}"><span>${c}</span></label>`).join('')}</div></div>
+            <label class="champ" ${T('Tâche')}><span>En attente de</span><select name="en_attente_de_id">${opts(S.personnes, null)}</select></label>
+            <label class="champ" ${T('Tâche')}><span>Relance</span><input type="date" name="relance"></label>
+            <label class="champ" ${T('Tâche')}><span>Lieu ou lien</span><input name="lieu" autocomplete="off"></label>
+            <label class="champ large" ${T('Tâche')}><span>Notes</span><textarea name="notes_tache" rows="3"></textarea></label>
           </fieldset>
-          ${champsRecurrence({})}
-          <label class="champ case large cap-plan" data-pour="tache"><input type="checkbox" name="plan_du_jour" ${nbPlan >= 3 ? 'disabled' : ''}><span>Ajouter à « Aujourd’hui, je fais »${nbPlan >= 3 ? ' (déjà trois actions aujourd’hui)' : ` (${nbPlan}/3)`}</span></label>
+          <label class="champ" ${T('Tâche', 'Événement', 'Jalon')}><span>Référence externe</span><input name="reference_externe" autocomplete="off" placeholder="PROJ-123, billet…"></label>
+          <div ${T('Tâche', 'Événement', 'Rappel')} class="champ large cap-recurrence">${champsRecurrence({})}</div>
         </div>
       </details>
     </div>
@@ -1106,10 +1194,15 @@ function ouvrirCapture() {
   </form>`, async fd => {
     const projet = parId(S.projets, fd.get('projet_id'));
     const type = fd.get('type');
+    const manque = champsRequisCapture(fd);
+    if (manque) { const e = d.querySelector('.cap-erreur'); e.textContent = manque; e.hidden = false; toast(manque); return false; }
     if (type === 'Achat' || type === 'Note') {
+      const vide = k => (fd.get(k) || '').toString().trim() || null, nombre = k => vide(k) == null ? null : +vide(k);
       const [table, l] = type === 'Achat'
-        ? ['achats', { item: fd.get('titre').trim(), statut: 'À compléter', projet_id: projet?.id || null }]
-        : ['notes', { titre: fd.get('titre').trim(), type: 'Note', projet_id: projet?.id || null, domaine_id: projet?.domaine_id || null }];
+        ? ['achats', { item: fd.get('titre').trim(), statut: vide('magasin') ? 'À acheter' : 'À compléter', projet_id: projet?.id || null,
+          magasin: vide('magasin'), quantite: nombre('quantite'), unite: vide('unite'), besoin_pour: vide('besoin_pour'), prix_unitaire: nombre('prix_unitaire') }]
+        : ['notes', { titre: fd.get('titre').trim(), type: fd.get('note_type') || 'Note', projet_id: projet?.id || null, domaine_id: domaineProjet(projet?.id) || null,
+          cahier_id: vide('cahier_id'), contenu: (fd.get('contenu') || '').toString().trim(), date: aujourdhui() }];
       if (!navigator.onLine) { X.mettreEnFile(table, l); return; }
       const r = await sb.from(table).insert(l);
       if (r.error) { if (/fetch|network|load failed/i.test(r.error.message)) { X.mettreEnFile(table, l); return; } toast('Échec : ' + r.error.message); return false; }
@@ -1128,16 +1221,38 @@ function ouvrirCapture() {
   L7.brancherDictee(d);
 }
 // Construit la ligne à insérer à partir du formulaire de capture (détails facultatifs).
+// Champs requis selon le type (message clair, ou null si tout y est).
+function champsRequisCapture(fd) {
+  const type = fd.get('type'), v = k => (fd.get(k) || '').toString().trim();
+  if (!v('titre')) return type === 'Achat' ? 'Indique l’article.' : 'Indique un titre.';
+  if (type === 'Événement') {
+    if (!v('evt_jour')) return 'Événement : indique la date.';
+    if (!fd.get('evt_journee') && v('evt_fin') && !v('evt_debut')) return 'Événement : indique l’heure de début (ou coche « Toute la journée »).';
+    if (!fd.get('evt_journee') && v('evt_debut') && v('evt_fin') && v('evt_fin') <= v('evt_debut')) return 'Événement : la fin doit suivre le début.';
+  }
+  if (type === 'Jalon') { if (!v('projet_id')) return 'Jalon : choisis le projet.'; if (!v('jalon_date')) return 'Jalon : indique la date cible.'; }
+  if (type === 'Rappel' && (!v('rappel_jour') || !v('rappel_heure'))) return 'Rappel : indique la date et l’heure.';
+  return null;
+}
 function ligneCapture(fd, projet) {
-  const type = fd.get('type'), evt = type === 'Événement', tache = !evt;
-  const vide = k => (fd.get(k) || '').trim() || null;
+  const type = fd.get('type'), evt = type === 'Événement', tache = type === 'Tâche';
+  const vide = k => (fd.get(k) || '').toString().trim() || null;
   const domProjet = domaineProjet(projet?.id);
-  const ligne = { titre: fd.get('titre').trim(), type, ...planif(fd.get('quand_jour'), fd.get('quand_heure')), projet_id: projet?.id || null,
-    domaine_id: domProjet || vide('domaine_id'), lieu: vide('lieu'), reference_externe: vide('reference_externe'), notes: vide('notes') };
+  // Date et heure selon le type : planifié (tâche, facultatif) · début/fin ou journée (événement) · date et heure (rappel).
+  const quand = evt ? (fd.get('evt_journee') ? planif(fd.get('evt_jour')) : planif(fd.get('evt_jour'), fd.get('evt_debut'), fd.get('evt_fin')))
+    : type === 'Rappel' ? planif(fd.get('rappel_jour'), fd.get('rappel_heure'))
+    : tache ? planif(fd.get('quand_jour'), fd.get('quand_heure')) : planif(null);
+  const ligne = { titre: fd.get('titre').trim(), type, ...quand, projet_id: type === 'Rappel' ? null : projet?.id || null,
+    domaine_id: (type === 'Rappel' ? null : domProjet) || vide('domaine_id'), reference_externe: type === 'Rappel' ? null : vide('reference_externe'),
+    lieu: evt ? vide('evt_lieu') : tache ? vide('lieu') : null, notes: tache ? vide('notes_tache') : vide('notes') };
+  if (evt && colonnePresence()) ligne.presence_requise = fd.get('presence_requise') === 'on';
+  if (type === 'Jalon') ligne.echeance = vide('jalon_date');
+  if (type === 'Rappel') ligne.hors_projet = true; // un rappel n’appartient à aucun projet : il ne doit pas tomber dans « À trier » pour ça
   if (tache) {
     const perim = fd.get('dans_perimetre');
     Object.assign(ligne, { hors_projet: !projet && fd.get('hors_projet') === 'on', dans_perimetre: perim === '' || perim == null ? null : perim === 'true',
-      delegue_a_id: perim === 'false' ? vide('delegue_a_id') : null, en_attente_de_id: vide('en_attente_de_id'), relance: vide('relance'), contexte: fd.getAll('contexte') });
+      delegue_a_id: perim === 'false' ? vide('delegue_a_id') : null, en_attente_de_id: vide('en_attente_de_id'), relance: vide('relance'), contexte: fd.getAll('contexte'),
+      echeance: vide('tache_echeance'), priorite: fd.get('priorite') ? +fd.get('priorite') : null, duree_min: fd.get('duree_min') ? +fd.get('duree_min') : null });
     if (fd.get('plan_du_jour') === 'on') ligne.plan_du_jour = aujourdhui();
     // Promesse : à qui et pour quand (la date promise devient l’échéance).
     const promis = vide('promis_a_id');
@@ -1164,18 +1279,34 @@ function brancherCapture(d) {
   const f = d.querySelector('form'), det = d.querySelector('.details-capture');
   det.addEventListener('toggle', () => { try { localStorage.setItem(CLE_DETAILS, det.open ? '1' : '0'); } catch { } });
   brancherRecurrence(d, {});
+  const RESUMES = { 'Tâche': 'domaine, statut, délégation, planification, contexte, suivi, répétition', 'Événement': 'domaine, référence, répétition',
+    'Jalon': 'domaine, référence', 'Rappel': 'domaine, répétition' };
+  let typePrec = null;
   const maj = () => {
-    const fd = new FormData(f), type = fd.get('type'), action = !['Achat', 'Note'].includes(type), tache = action && type !== 'Événement';
-    d.querySelectorAll('[data-pour="action"]').forEach(e => { e.hidden = !action; });
-    d.querySelectorAll('[data-pour="tache"]').forEach(e => { e.hidden = !tache || (e.classList.contains('cap-delegue') && fd.get('dans_perimetre') !== 'false') || (e.classList.contains('cap-promis-pour') && !fd.get('promis_a_id')); });
+    const fd = new FormData(f), type = fd.get('type'), tache = type === 'Tâche';
+    // Champs du type choisi seulement (data-types), plus les règles propres à certains champs.
+    d.querySelectorAll('[data-types]').forEach(e => {
+      const pour = e.dataset.types.split('|').includes(type);
+      e.hidden = !pour || (e.classList.contains('cap-delegue') && fd.get('dans_perimetre') !== 'false') || (e.classList.contains('cap-promis-pour') && !fd.get('promis_a_id'));
+    });
+    if (type !== typePrec) {
+      typePrec = type;
+      d.querySelector('[data-lib-titre]').textContent = { 'Achat': 'Quel article?', 'Note': 'Titre de la note', 'Événement': 'Quel événement?', 'Jalon': 'Quel jalon?', 'Rappel': 'Me rappeler de…' }[type] || 'Quoi?';
+      d.querySelector('[data-lib-projet]').textContent = type === 'Jalon' ? 'Projet *' : 'Projet';
+      const r = d.querySelector('[data-resume-details]'); if (r) r.textContent = RESUMES[type] || '';
+      d.querySelector('.cap-erreur').hidden = true;
+    }
+    // Événement « toute la journée » : pas d’heures.
+    const journee = !!fd.get('evt_journee');
+    d.querySelectorAll('[name=evt_debut], [name=evt_fin]').forEach(x => { x.disabled = journee; });
     // Avec un projet : domaine hérité (mention) et « Hors projet » sans objet.
-    const pid = fd.get('projet_id'), dom = domaineProjet(pid);
+    const pid = type === 'Rappel' ? '' : fd.get('projet_id'), dom = domaineProjet(pid);
     d.querySelector('.cap-domaine').hidden = !!dom;
     const her = d.querySelector('.cap-domaine-herite'); her.hidden = !dom; her.textContent = dom ? `Domaine : ${parId(S.domaines, dom)?.nom || '—'} (selon le projet)` : '';
     d.querySelector('.cap-hors-projet').hidden = !tache || !!pid;
-    // Aperçu du statut qui sera donné.
+    // Aperçu du statut qui sera donné (tâche, jalon, rappel).
     const st = d.querySelector('.cap-statut');
-    if (!tache) { st.textContent = ''; return; }
+    if (!['Tâche', 'Jalon', 'Rappel'].includes(type)) { st.textContent = ''; return; }
     const { ligne } = ligneCapture(fd, parId(S.projets, pid));
     if (!ligne) { st.textContent = ''; return; }
     const m = manquants({ ...ligne, statut: 'À traiter' });
@@ -1519,6 +1650,7 @@ function champsAction(a, { page = false } = {}) {
 
       <fieldset><legend>Détails</legend>
         <label class="champ"><span>Lieu ou lien</span><input name="lieu" value="${esc(a.lieu)}"></label>
+        ${colonnePresence() ? `<label class="champ case champ-presence"><input type="checkbox" name="presence_requise" ${a.presence_requise === false ? '' : 'checked'}><span>Ma présence est requise <small class="aide">(sinon : hachuré dans la barre de l’accueil, pas compté comme occupé)</small></span></label>` : ''}
         <label class="champ"><span>Référence externe</span><input name="reference_externe" value="${esc(a.reference_externe)}" placeholder="PROJ-123, billet…"></label>
         ${a.lieu && /^https?:\/\//.test(a.lieu) ? `<p class="champ large" style="margin:0"><a href="${esc(a.lieu)}" target="_blank" rel="noopener">Ouvrir le lien</a></p>` : ''}
         ${page ? '' : `<label class="champ large"><span>Notes</span><textarea name="notes">${esc(a.notes)}</textarea></label>`}
@@ -1550,6 +1682,8 @@ function lireLigneAction(fd, a) {
     demande_recue_le: vide('demande_recue_le'), emplacement: vide('emplacement'), departement: vide('departement'),
     compagnie: vide('compagnie'), probleme_signale: vide('probleme_signale'), travaux_realises: vide('travaux_realises'),
   };
+  // Présence requise (événements seulement; migration 20261204). Autres types : toujours « requise ».
+  if (colonnePresence()) ligne.presence_requise = ligne.type !== 'Événement' || fd.get('presence_requise') === 'on';
   // Promis à : colonne créée par la migration des engagements.
   if (L7.colonnePromis()) ligne.promis_a_id = vide('promis_a_id');
   else if (vide('promis_a_id')) return { erreur: 'Promis à indisponible : exécute d’abord la migration SQL des engagements' };
@@ -1565,8 +1699,13 @@ function lireLigneAction(fd, a) {
   }
   return { ligne };
 }
+// La colonne presence_requise existe-t-elle? (migration 20261204; sinon la case n’apparaît pas et rien n’est envoyé)
+const colonnePresence = () => S.actions.some(a => 'presence_requise' in a);
 function brancherChampsAction(d, a) {
   brancherRecurrence(d, a);
+  // « Ma présence est requise » : seulement pour un événement.
+  const selType = d.querySelector('[name=type]'), champPres = d.querySelector('.champ-presence');
+  if (selType && champPres) { const majPres = () => { champPres.hidden = selType.value !== 'Événement'; }; selType.addEventListener('change', majPres); majPres(); }
   // Avec un projet, le domaine vient du projet : le champ est masqué et remplacé par une mention.
   const selP = d.querySelector('[name=projet_id]'), champD = d.querySelector('.domaine-tache'), mention = d.querySelector('.domaine-herite');
   const majDomaine = () => {
@@ -1915,7 +2054,7 @@ L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: (
 L18 = installerLot18({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, sante, PRIOS });
 L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne });
 L20 = installerLot20({ sb, S, esc, toast, rendre: () => rendre(), fermerPresentation: () => L12.fermer(),
-  ouvrirReglages: () => { S.vue = 'reglages'; S.filtres = {}; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocSpotify')?.scrollIntoView({ block: 'start' }), 300); } });
+  ouvrirReglages: () => { S.vue = 'reglages'; S.filtres = { cible: 'blocSpotify' }; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocSpotify')?.scrollIntoView({ block: 'start' }), 300); } });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

@@ -177,7 +177,7 @@ export function installerLot17(c) {
     if (sous === 'echeances') vueEcheances(zone, alertes); else vueObjets(zone);
     v.querySelectorAll('[data-reg-sous]').forEach(b => b.onclick = () => { S.filtres = { sous: b.dataset.regSous }; rendre(); window.scrollTo(0, 0); });
     const n = v.querySelector('#regNouveau'); if (n) n.onclick = () => ouvrirObjet({});
-    const r = v.querySelector('#regVersReglages'); if (r) r.onclick = () => { S.vue = 'reglages'; S.filtres = {}; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocRegistre')?.scrollIntoView({ block: 'start' }), 50); };
+    const r = v.querySelector('#regVersReglages'); if (r) r.onclick = () => { S.vue = 'reglages'; S.filtres = { cible: 'blocRegistre' }; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocRegistre')?.scrollIntoView({ block: 'start' }), 50); };
   }
 
   const entetesTableau = () => `<thead><tr><th>Numéro</th><th>Libellé</th><th class="opt">Famille</th><th class="opt">Division</th><th class="opt">Réf. externe</th><th class="opt">Localisation</th>${proprioActif() ? '<th class="opt">Propriétaire</th>' : ''}<th class="opt">État</th><th>Échéance</th></tr></thead>`;

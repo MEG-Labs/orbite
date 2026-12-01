@@ -1539,3 +1539,26 @@ dialog.point-projets .corps { grid-template-columns: 1fr; gap: 16px; }
 .sp-reglages .rangee { display: flex; gap: 8px; flex-wrap: wrap; }
 .sp-reglages input[name=sp_client] { flex: 1 1 260px; font-family: var(--mono); }
 .sp-adresse { word-break: break-all; }
+
+/* ================= Présence facultative (barre de charge de l'accueil) ================= */
+/* Événement où ma présence n'est pas requise : hachuré couleur rendez-vous, sous les rendez-vous, jamais compté comme occupé. */
+.charge-barre i.f { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--orange) 55%, transparent) 0 3px, transparent 3px 7px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orange) 45%, transparent); }
+.charge-texte .leg-f::before { content: ""; display: inline-block; width: 14px; height: 8px; margin-right: 5px; vertical-align: 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--orange) 55%, transparent) 0 3px, transparent 3px 7px); border: 1px solid color-mix(in srgb, var(--orange) 45%, transparent); }
+.pastille.facultatif { border-style: dashed; }
+
+/* ================= Réglages rangés par onglets ================= */
+.reglages-onglets .outils { margin-bottom: 14px; }
+.reglages-onglets .onglets { flex-wrap: wrap; }
+.reglages-panneau[hidden] { display: none; }
+.reglages-large:not(:empty) { margin-bottom: 22px; }
+.reglages-grille { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .reglages-grille { grid-template-columns: minmax(0, 1fr); } }
+
+/* ================= Capture rapide selon le type ================= */
+.capture-rapide .cap-heures .date-heure { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.capture-rapide .cap-heures .case-vides { margin-top: 6px; }
+.capture-rapide .cap-recurrence { padding: 0; }
+.capture-rapide .cap-erreur { margin: 0; }
+.capture-rapide .cap-types { grid-column: 1 / -1; }
