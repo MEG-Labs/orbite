@@ -130,7 +130,7 @@ export function installerLot7(c) {
       el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
     const qd = v.querySelector('#qd');
-    if (qd) qd.oninput = () => { clearTimeout(vueEngagements.t); vueEngagements.t = setTimeout(() => { S.filtres.qd = qd.value; const p = qd.selectionStart; rendre(); const n = document.querySelector('#qd'); n.focus(); n.setSelectionRange(p, p); }, 200); };
+    if (qd) qd.oninput = () => { clearTimeout(vueEngagements.t); vueEngagements.t = setTimeout(() => { if (!qd.isConnected) return; S.filtres.qd = qd.value; const p = qd.selectionStart; rendre(); const n = document.querySelector('#qd'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 200); };
     const pd = v.querySelector('#projetDec'); if (pd) pd.onchange = () => { S.filtres.projetDec = pd.value; rendre(); };
   }
 
@@ -207,7 +207,10 @@ export function installerLot7(c) {
     const geste = (fd.get('reprise_geste') || '').trim() || null;
     try {
       // La mise « En pause » et la correction du chrono sont faites ensuite par le lot 10 (retirerTempsAilleurs).
-      if (geste !== (a.prochain_geste || null)) await sb.from('actions').update({ prochain_geste: geste }).eq('id', a.id);
+      if (geste !== (a.prochain_geste || null)) {
+        const { error } = await sb.from('actions').update({ prochain_geste: geste }).eq('id', a.id);
+        if (error) toast('Prochain geste non enregistré : ' + error.message);
+      }
       if (!await ecrireReglage('reprise', { action_id: a.id, le: new Date().toISOString() })) return null;
     } catch { return null; }
     return { a, geste };
@@ -257,7 +260,10 @@ export function installerLot7(c) {
     v.querySelectorAll('[data-reprise-ouvrir]').forEach(b => b.onclick = () => { const a = aReprendre(); if (a) c.ouvrirAction(a); });
     v.querySelectorAll('[data-reprise-ok]').forEach(b => b.onclick = async () => {
       const a = aReprendre(); b.disabled = true;
-      if (a && ['À faire', 'À traiter', 'En pause'].includes(a.statut)) await sb.from('actions').update({ statut: 'En cours' }).eq('id', a.id);
+      if (a && ['À faire', 'À traiter', 'En pause'].includes(a.statut)) {
+        const { error } = await sb.from('actions').update({ statut: 'En cours' }).eq('id', a.id);
+        if (error) { b.disabled = false; return toast('Échec : ' + error.message); } // le bandeau de reprise reste
+      }
       // La colonne reglages.valeur n’accepte pas de valeur vide : on marque la reprise comme faite au lieu de l’effacer.
       if (!await ecrireReglage('reprise', { action_id: null, repris_le: new Date().toISOString() })) { b.disabled = false; return; }
       toast('Bon retour sur ta tâche'); rafraichir();

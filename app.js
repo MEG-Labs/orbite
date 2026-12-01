@@ -69,9 +69,11 @@ const fmtCle = new Intl.DateTimeFormat('en-CA', { timeZone: FUSEAU, year: 'numer
 
 const cleJour = d => fmtCle.format(d instanceof Date ? d : new Date(d)); // AAAA-MM-JJ dans le fuseau
 const aujourdhui = () => cleJour(new Date());
-const plusJours = (cle, n) => { const d = new Date(cle + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-const jourDate = cle => fmtJour.format(new Date(cle + 'T12:00:00'));
-const jourLong = cle => fmtJourLong.format(new Date(cle + 'T12:00:00'));
+// Dates AAAA-MM-JJ calculées à midi UTC (= 7 h ou 8 h à Toronto, même jour) : le résultat ne dépend plus du fuseau
+// de l’appareil (un téléphone réglé ailleurs, en voyage, décalait d’un jour).
+const plusJours = (cle, n) => { const d = new Date(cle + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const jourDate = cle => fmtJour.format(new Date(cle + 'T12:00:00Z'));
+const jourLong = cle => fmtJourLong.format(new Date(cle + 'T12:00:00Z'));
 
 function quand(a, heureSeule = false) {
   if (!a.planifie_debut) return '';
@@ -210,12 +212,26 @@ async function charger() {
   await Promise.all([L11.charger(), L13.charger()]);
   try { localStorage.setItem('orbite-cache', JSON.stringify({ le: new Date().toISOString(), donnees: Object.fromEntries(cles.map(k => [k, S[k]])) })); } catch { }
 }
-async function rafraichir() { await charger(); rendre(); }
+// Recharger ne fait jamais échouer ce qui vient d’être enregistré : un échec de rechargement est seulement signalé
+// (sinon une fenêtre restait ouverte après un enregistrement réussi, et un deuxième clic créait un doublon).
+async function rafraichir() { try { await charger(); } catch (e) { toast('Enregistré, mais données non rechargées : ' + (e?.message || e)); } rendre(); }
 
 async function majAction(id, champs) {
+  const avant = parId(S.actions, id);
   const { error } = await sb.from('actions').update(champs).eq('id', id);
   if (error) { toast('Échec : ' + error.message); return false; }
+  await retirerSuivanteSiRouverte(avant, champs.statut);
   return true;
+}
+// Tâche récurrente terminée puis rouverte (case décochée, statut changé dans la fiche…) : l’occurrence suivante créée à
+// sa fin par la base, jamais modifiée depuis, est retirée. Une seule occurrence ouverte à la fois; la suivante sera recréée
+// quand la tâche sera terminée de nouveau. Une suivante déjà touchée (statut, notes, chrono…) est laissée en place.
+async function retirerSuivanteSiRouverte(a, statut) {
+  if (!a?.recurrence || a.statut !== 'Terminé' || !statut || !OUVERTS.includes(statut)) return;
+  const { data, error } = await sb.from('actions').select('id, statut, cree_le, maj_le').eq('recurrence_precedent_id', a.id);
+  if (error) return;
+  const intactes = (data || []).filter(x => x.statut === 'À faire' && (!x.maj_le || Math.abs(new Date(x.maj_le) - new Date(x.cree_le)) < 5000)).map(x => x.id);
+  if (intactes.length) await sb.from('actions').delete().in('id', intactes);
 }
 
 /* ================= Rendu principal ================= */
@@ -412,7 +428,8 @@ function ligne(a, { montrerProjet = true, heureSeule = false, montrerPromis = tr
   const p = parId(S.projets, a.projet_id);
   const evt = a.type === 'Événement';
   // Un événement passé ou terminé est grisé (pas barré) : il a eu lieu.
-  const passe = evt && a.statut !== 'Annulé' && (!ouvert(a) || new Date(a.planifie_fin || a.planifie_debut) < new Date());
+  // evtPasse : une journée entière n’est passée qu’au lendemain (son début est minuit, toujours « avant maintenant »).
+  const passe = evt && a.statut !== 'Annulé' && (!ouvert(a) || evtPasse(a));
   const ferme = !ouvert(a) && !passe;
   const meta = [];
   if (a.statut !== 'À faire' && !evt) meta.push(`<span class="pastille st-${esc(a.statut)}" data-st="${esc(a.statut)}">${esc(a.statut)}</span>`);
@@ -988,9 +1005,13 @@ function versLocal(iso) { // timestamptz -> valeur datetime-local dans le fuseau
 }
 function depuisLocal(val) { // valeur datetime-local (heure de Toronto) -> ISO
   if (!val) return null;
-  const naif = new Date(val + ':00Z');
-  const vu = new Date(versLocal(naif.toISOString()) + ':00Z');
-  return new Date(naif.getTime() - (vu - naif)).toISOString();
+  const naif = new Date(val + ':00Z').getTime();
+  // Écart entre l’heure de Toronto et UTC à un instant donné. Deux passes : la première estime l’instant avec l’écart
+  // pris à l’heure « naïve », la seconde reprend l’écart au bon instant (sinon, les jours de changement d’heure, les
+  // heures de 2 h à 7 h étaient décalées d’une heure).
+  const ecart = t => new Date(versLocal(new Date(t).toISOString()) + ':00Z').getTime() - t;
+  const estime = naif - ecart(naif);
+  return new Date(naif - ecart(estime)).toISOString();
 }
 const minuitLocal = jour => depuisLocal(jour + 'T00:00');
 
@@ -1083,14 +1104,14 @@ function ouvrirCapture() {
         : ['notes', { titre: fd.get('titre').trim(), type: 'Note', projet_id: projet?.id || null, domaine_id: projet?.domaine_id || null }];
       if (!navigator.onLine) { X.mettreEnFile(table, l); return; }
       const r = await sb.from(table).insert(l);
-      if (r.error) { if (/fetch|network/i.test(r.error.message)) { X.mettreEnFile(table, l); return; } toast('Échec : ' + r.error.message); return false; }
+      if (r.error) { if (/fetch|network|load failed/i.test(r.error.message)) { X.mettreEnFile(table, l); return; } toast('Échec : ' + r.error.message); return false; }
       toast(type === 'Achat' ? 'Ajouté aux achats' : 'Note créée'); return rafraichir();
     }
     const { ligne, erreur } = ligneCapture(fd, projet);
     if (erreur) { toast(erreur); return false; }
     if (!navigator.onLine) { X.mettreEnFile('actions', ligne); return; }
     const { error } = await sb.from('actions').insert(ligne);
-    if (error) { if (/fetch|network/i.test(error.message)) { X.mettreEnFile('actions', ligne); return; } toast('Échec : ' + error.message); return false; }
+    if (error) { if (/fetch|network|load failed/i.test(error.message)) { X.mettreEnFile('actions', ligne); return; } toast('Échec : ' + error.message); return false; }
     const m = manquants(ligne);
     toast(ligne.type === 'Événement' ? 'Capturé' : m.length ? `Capturé · dans À trier (manque : ${m.join(', ')})` : `Capturé · ${ligne.statut}`);
     rafraichir();
@@ -1162,6 +1183,7 @@ function ouvrirSurLeFly({ interruption = false } = {}) {
   const travail = S.domaines.find(d => d.nom === 'Travail');
   const domTravail = (S.reglages.find(r => r.cle === 'domaines_travail')?.valeur || [])[0] || travail?.id;
   const hors = L6.horsTravail();
+  let effetsFly = null; // effets déjà appliqués dans cette fenêtre (voir l’envoi)
   const domaines = S.domaines.filter(d => d.actif !== false).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99));
   const defaut = hors ? (S.domaines.find(d => d.nom === 'Personnel')?.id || '') : domTravail;
   const MENU = L10.menu();
@@ -1212,15 +1234,21 @@ function ouvrirSurLeFly({ interruption = false } = {}) {
       ? { ...commun, statut: 'À faire', echeance: fd.get('promis_pour') || null, ...(L7.colonnePromis() ? { promis_a_id: L7.personneParNom(demandeur)?.id || null } : {}) }
       : { ...commun, statut: 'Terminé', sur_le_fly: true, realisee_le: fin, duree_reelle_min: duree };
     // Où j’étais rendu : enregistré d’abord, pour ne rien perdre même si l’envoi de l’interruption est mis en file.
-    const reprise = inter ? await L7.enregistrerReprise(fd) : null;
-    // Le temps passé ailleurs (interruption réglée ou fait sur le fly) est retiré des chronos qui tournaient pendant ce temps;
-    // la tâche choisie dans « tu étais rendu où? » passe « En pause ».
-    const intervalle = !plusTard && duree ? { debut: new Date(new Date(fin).getTime() - duree * 6e4).toISOString(), fin } : null;
-    let retraits = [];
-    try { if (intervalle || reprise) retraits = await L10.retirerTempsAilleurs(intervalle, reprise?.a?.id || null); } catch { }
+    // Ces effets (reprise, temps retiré des chronos, séances) ne se font qu’une fois par fenêtre : si l’envoi échoue et
+    // qu’on réessaie, ils ne sont pas refaits (sinon le temps serait retiré et compté deux fois dans la feuille de temps).
+    if (!effetsFly) {
+      const reprise = inter ? await L7.enregistrerReprise(fd) : null;
+      // Le temps passé ailleurs (interruption réglée ou fait sur le fly) est retiré des chronos qui tournaient pendant ce temps;
+      // la tâche choisie dans « tu étais rendu où? » passe « En pause ».
+      const intervalle = !plusTard && duree ? { debut: new Date(new Date(fin).getTime() - duree * 6e4).toISOString(), fin } : null;
+      let retraits = [];
+      try { if (intervalle || reprise) retraits = await L10.retirerTempsAilleurs(intervalle, reprise?.a?.id || null); } catch { }
+      effetsFly = { reprise, retraits };
+    }
+    const { reprise, retraits } = effetsFly;
     if (!navigator.onLine) { X.mettreEnFile('actions', ligne); return; }
     const { error } = await sb.from('actions').insert(ligne);
-    if (error) { if (/fetch|network/i.test(error.message)) { X.mettreEnFile('actions', ligne); return; } toast('Échec : ' + error.message); return false; }
+    if (error) { if (/fetch|network|load failed/i.test(error.message)) { X.mettreEnFile('actions', ligne); return; } toast('Échec : ' + error.message); return false; }
     const quoi = !inter ? 'Consigné ⚡' : plusTard ? `Promesse notée 🤝${demandeur ? ' · ' + demandeur : ''}` : 'Interruption consignée 🚨';
     toast((reprise ? `${quoi} · Reprends : ${reprise.geste || reprise.a.titre}` : quoi) + L10.texteRetire(retraits)); rafraichir();
   });
@@ -1253,7 +1281,7 @@ function ouvrirSurLeFly({ interruption = false } = {}) {
   });
   d.querySelectorAll('[data-date]').forEach(b => b.onclick = () => {
     const auj = aujourdhui(), k = b.dataset.date;
-    const ven = () => { const j = new Date(auj + 'T12:00:00').getDay(); return plusJours(auj, j < 5 ? 5 - j : 12 - j); }; // le vendredi : celui de la semaine prochaine
+    const ven = () => { const j = new Date(auj + 'T12:00:00Z').getUTCDay(); return plusJours(auj, j < 5 ? 5 - j : 12 - j); }; // le vendredi : celui de la semaine prochaine
     d.querySelector('[name=promis_pour]').value = k === 'ven' ? ven() : plusJours(auj, +k);
   });
   caseInt.onchange = modeInt;
@@ -1571,6 +1599,7 @@ function ouvrirAction(a) {
     const { ligne } = r;
     const { data: enr, error } = nouveau ? await sb.from('actions').insert(ligne).select('id').single() : await sb.from('actions').update(ligne).eq('id', a.id).select('id').single();
     if (error) { toast('Échec : ' + error.message); return false; }
+    if (!nouveau) await retirerSuivanteSiRouverte(a, ligne.statut);
     await rafraichir();
     if (ligne.recurrence && ligne.statut === 'Terminé' && a.statut !== 'Terminé') annoncerSuivante(enr.id, 'Terminé');
     else toast(nouveau ? 'Action ajoutée' : 'Enregistré');
@@ -1635,7 +1664,7 @@ function ouvrirProjet(p) {
     const r = nouveau ? await sb.from('projets').insert(ligne).select('id').single() : await sb.from('projets').update(ligne).eq('id', p.id);
     if (r.error) { toast('Échec : ' + r.error.message); return false; }
     toast(nouveau ? 'Projet créé' : 'Enregistré');
-    await charger();
+    try { await charger(); } catch (e) { toast('Projet enregistré, mais données non rechargées : ' + (e?.message || e)); }
     if (nouveau) { S.vue = 'projet'; S.projetId = r.data.id; }
     rendre();
   });
@@ -1651,6 +1680,7 @@ function ouvrirProjet(p) {
 /* ---------- Fiches personne et domaine ---------- */
 function ouvrirPersonne(p) {
   const nouveau = !p.id;
+  const crees = {}; // compagnie et poste créés depuis cette fenêtre (voir l’enregistrement)
   const d = dialogue(`<form>
     <div class="tete-d"><h2>${nouveau ? 'Nouvelle personne' : esc(p.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
     <div class="corps">
@@ -1680,18 +1710,27 @@ function ouvrirPersonne(p) {
     let posteChoisi = vide('poste_id');
     if (posteChoisi === '__nouveau' && !vide('nouveau_poste')) { toast('Indique le titre du nouveau poste'); return false; }
     // Nouvelle compagnie saisie ici : créée une seule fois, comme unité de l’organigramme, avec sa fiche de contact.
+    // Compagnie et poste créés ici sont gardés pour cette fenêtre : si l’enregistrement de la personne échoue et qu’on
+    // réessaie, ils sont réutilisés au lieu d’être créés une deuxième fois.
     if (ligne.compagnie_id === '__nouvelle') {
       const nom = vide('nouvelle_cie'); if (!nom) { toast('Indique le nom de la nouvelle compagnie'); return false; }
-      const r = await sb.from('unites').insert({ nom, categorie: 'Organisation', actif: true }).select('id').single();
-      if (r.error) { toast('Échec : ' + r.error.message); return false; }
-      ligne.compagnie_id = r.data.id;
-      await sb.from('personnes').insert({ nom, nature: 'Organisation', compagnie_id: r.data.id });
+      if (!crees.cie) {
+        const r = await sb.from('unites').insert({ nom, categorie: 'Organisation', actif: true }).select('id').single();
+        if (r.error) { toast('Échec : ' + r.error.message); return false; }
+        crees.cie = r.data.id;
+        const ct = await sb.from('personnes').insert({ nom, nature: 'Organisation', compagnie_id: r.data.id });
+        if (ct.error) toast('Compagnie créée, mais pas sa fiche de contact : ' + ct.error.message);
+      }
+      ligne.compagnie_id = crees.cie;
     }
     // Nouveau poste : créé dans l’organigramme, dans le département choisi (sinon la compagnie), déjà pourvu.
     if (posteChoisi === '__nouveau') {
-      const r = await sb.from('postes').insert({ titre: vide('nouveau_poste'), unite_id: ligne.departement_id || ligne.compagnie_id || null, statut: 'Pourvu' }).select('id').single();
-      if (r.error) { toast('Poste non créé : ' + r.error.message); return false; }
-      posteChoisi = r.data.id; S.postes.push({ id: r.data.id, titre: vide('nouveau_poste'), statut: 'Pourvu' });
+      if (!crees.poste) {
+        const r = await sb.from('postes').insert({ titre: vide('nouveau_poste'), unite_id: ligne.departement_id || ligne.compagnie_id || null, statut: 'Pourvu' }).select('id').single();
+        if (r.error) { toast('Poste non créé : ' + r.error.message); return false; }
+        crees.poste = r.data.id; S.postes.push({ id: r.data.id, titre: vide('nouveau_poste'), statut: 'Pourvu' });
+      }
+      posteChoisi = crees.poste;
     }
     // La fonction affichée suit le poste choisi (l’ancienne fonction en texte reste si aucun poste n’est choisi).
     if (posteChoisi) ligne.fonction = parId(S.postes, posteChoisi)?.titre || null;
@@ -1700,20 +1739,30 @@ function ouvrirPersonne(p) {
     // Titulaire : on remplace seulement le poste affiché ici; les autres postes de la personne ne bougent pas.
     const ancien = posteAffiche, idPers = enr?.id || p.id;
     // Toutes les compagnies de la personne (lot 16).
+    const problemes = [];
     const errCies = await L16.enregistrer(d, idPers, ligne);
-    if (errCies) toast('Personne enregistrée, mais pas ses autres compagnies : ' + errCies);
+    if (errCies) problemes.push('autres compagnies non enregistrées (' + errCies + ')');
+    // Changement de poste : le nouveau d’abord, l’ancien ensuite. Si l’ajout échoue, la personne garde son ancien poste.
     if (posteChoisi !== ancien) {
-      if (ancien) {
-        await sb.from('postes_titulaires').delete().eq('poste_id', ancien).eq('personne_id', idPers);
-        if (!S.titulaires.some(t => t.poste_id === ancien && t.personne_id !== idPers)) await sb.from('postes').update({ statut: 'Vacant' }).eq('id', ancien);
-      }
+      let ok = true;
       if (posteChoisi) {
         const r = await sb.from('postes_titulaires').insert({ poste_id: posteChoisi, personne_id: idPers });
-        if (r.error) { toast('Personne enregistrée, mais pas son poste : ' + r.error.message); rafraichir(); return; }
-        if (parId(S.postes, posteChoisi)?.statut !== 'Pourvu') await sb.from('postes').update({ statut: 'Pourvu' }).eq('id', posteChoisi);
+        if (r.error) { ok = false; problemes.push('poste non enregistré (' + r.error.message + ')'); }
+        else if (parId(S.postes, posteChoisi)?.statut !== 'Pourvu') {
+          const s = await sb.from('postes').update({ statut: 'Pourvu' }).eq('id', posteChoisi);
+          if (s.error) problemes.push('statut du nouveau poste non mis à jour (' + s.error.message + ')');
+        }
+      }
+      if (ok && ancien) {
+        const r = await sb.from('postes_titulaires').delete().eq('poste_id', ancien).eq('personne_id', idPers);
+        if (r.error) problemes.push('ancien poste non retiré (' + r.error.message + ')');
+        else if (!S.titulaires.some(t => t.poste_id === ancien && t.personne_id !== idPers)) {
+          const s = await sb.from('postes').update({ statut: 'Vacant' }).eq('id', ancien);
+          if (s.error) problemes.push('ancien poste non marqué vacant (' + s.error.message + ')');
+        }
       }
     }
-    toast('Enregistré'); rafraichir();
+    toast(problemes.length ? 'Personne enregistrée, mais : ' + problemes.join(' · ') : 'Enregistré'); rafraichir();
   });
   // Poste : ceux de la compagnie choisie, groupés par unité, le département choisi en premier.
   const autres = postesDe(p).slice(1), posteAffiche = postesDe(p)[0]?.id || null;
@@ -1847,7 +1896,7 @@ L12 = installerLot12({ S, esc, toast, parId, aujourdhui, plusJours, cleJour, jou
   visible: a => L6.visible(a), blocCharge: () => L.blocCharge(), plancher: () => L11.plancher(), brancherPlancher: r => L11.brancherPlancher(r),
   resumeJour: j => L11.resumeJour(j), ouvrirSurLeFly, ouvrirCapture, chiffreCafe: () => L13.chiffre(), brancherCafe: r => L13.brancher(r) });
 L13 = installerLot13({ sb, S, esc, toast, aujourdhui, cleJour, fmtHeure });
-L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: () => rendre(), ouvert, champsAction, lireLigneAction, brancherChampsAction,
+L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: () => rendre(), ouvert, champsAction, lireLigneAction, brancherChampsAction, retirerSuivante: (a, s) => retirerSuivanteSiRouverte(a, s),
   annoncerSuivante, onglets: () => L9, editeur: () => L9.editeur, notesLiees: () => M, compteRendu: a => L.compteRendu(a), libRencontre: a => L.libRencontre(a),
   ouvrirNote: n => L9.ouvrirNote(n), avertBac: d => { try { L11.brancherAvert(d); } catch { } } });
 L16 = installerLot16({ sb, S, esc, parId, compagnies: () => L9.compagnies(), compagnieDe: id => L9.compagnieDe(id) });

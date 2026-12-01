@@ -89,11 +89,29 @@ export function installerLot16(c) {
       vus.add(x.compagnie_id);
       voulus.push({ personne_id: idPers, compagnie_id: x.compagnie_id, departement_id: x.departement_id || null, principale: !voulus.length });
     });
-    const existants = S.liensCies.filter(x => x.personne_id === idPers);
+    // Mise à jour par différence (jamais « tout effacer puis tout réinsérer ») : si une étape échoue (réseau, compagnie
+    // retirée entre-temps), les liens voulus déjà présents restent en place. Les retraits passent en dernier.
+    const lu = await sb.from('personnes_compagnies').select('id, compagnie_id, departement_id, principale').eq('personne_id', idPers);
+    if (lu.error) return lu.error.message;
+    const existants = lu.data || [];
     if (!existants.length && !voulus.length) return null;
-    const del = await sb.from('personnes_compagnies').delete().eq('personne_id', idPers);
-    if (del.error) return del.error.message;
-    if (voulus.length) { const ins = await sb.from('personnes_compagnies').insert(voulus); if (ins.error) return ins.error.message; }
+    const parCie = new Map(existants.map(x => [x.compagnie_id, x])), voulu = new Map(voulus.map(v => [v.compagnie_id, v]));
+    // 1. La principale qui change perd d’abord son statut (une seule principale par personne : index unique).
+    for (const x of existants.filter(x => x.principale && !voulu.get(x.compagnie_id)?.principale)) {
+      const r = await sb.from('personnes_compagnies').update({ principale: false }).eq('id', x.id);
+      if (r.error) return r.error.message;
+    }
+    // 2. Liens gardés : département ou statut mis à jour; liens nouveaux : ajoutés.
+    for (const v of voulus) {
+      const x = parCie.get(v.compagnie_id);
+      const r = !x ? await sb.from('personnes_compagnies').insert(v)
+        : (x.departement_id || null) !== v.departement_id || !!x.principale !== v.principale
+          ? await sb.from('personnes_compagnies').update({ departement_id: v.departement_id, principale: v.principale }).eq('id', x.id) : null;
+      if (r?.error) return r.error.message;
+    }
+    // 3. Liens retirés du formulaire.
+    const retires = existants.filter(x => !voulu.has(x.compagnie_id)).map(x => x.id);
+    if (retires.length) { const r = await sb.from('personnes_compagnies').delete().in('id', retires); if (r.error) return r.error.message; }
     return null;
   }
 

@@ -39,7 +39,7 @@ export function installerExtras(c) {
       const ids = fd.getAll('plan');
       if (ids.length > 3) { toast('Trois actions au plus'); return false; }
       const anciens = S.actions.filter(a => a.plan_du_jour === auj && !ids.includes(a.id)).map(a => a.id);
-      if (anciens.length) await sb.from('actions').update({ plan_du_jour: null }).in('id', anciens);
+      if (anciens.length) { const { error } = await sb.from('actions').update({ plan_du_jour: null }).in('id', anciens); if (error) { toast('Échec : ' + error.message); return false; } } // sinon plus de 3 actions au plan
       if (ids.length) { const { error } = await sb.from('actions').update({ plan_du_jour: auj }).in('id', ids); if (error) { toast('Échec : ' + error.message); return false; } }
       toast('Plan du jour enregistré'); rafraichir();
     });
@@ -199,7 +199,7 @@ export function installerExtras(c) {
       const { data, error } = await sb.storage.from('sauvegardes').list('', { sortBy: { column: 'name', order: 'desc' }, limit: 12 });
       const ul = $('#listeSauv'); if (!ul) return;
       if (error || !data?.length) { ul.innerHTML = `<li class="ligne"><span class="aide">${error ? 'Impossible de lire les sauvegardes.' : 'Aucune sauvegarde pour l’instant.'}</span></li>`; return; }
-      ul.innerHTML = data.map(f => `<li class="ligne" style="grid-template-columns:minmax(0,1fr) auto"><div class="titre" style="font-weight:400">${esc(jourDate(f.name.slice(7, 17)))} <span class="aide">${Math.round((f.metadata?.size || 0) / 1024)} Ko</span></div><button class="btn discret" data-fichier="${esc(f.name)}">Télécharger</button></li>`).join('');
+      ul.innerHTML = data.filter(f => /^orbite-\d{4}-\d{2}-\d{2}/.test(f.name)).map(f => `<li class="ligne" style="grid-template-columns:minmax(0,1fr) auto"><div class="titre" style="font-weight:400">${esc(jourDate(f.name.slice(7, 17)))} <span class="aide">${Math.round((f.metadata?.size || 0) / 1024)} Ko</span></div><button class="btn discret" data-fichier="${esc(f.name)}">Télécharger</button></li>`).join('');
       ul.querySelectorAll('[data-fichier]').forEach(b => b.onclick = async () => {
         const { data: s, error: er } = await sb.storage.from('sauvegardes').createSignedUrl(b.dataset.fichier, 60, { download: true });
         if (er) return toast('Échec : ' + er.message);
@@ -228,13 +228,28 @@ export function installerExtras(c) {
   const CLE_FILE = 'orbite-file';
   function lireFile() { try { return JSON.parse(localStorage.getItem(CLE_FILE) || '[]'); } catch { return []; } }
   function ecrireFile(f) { try { localStorage.setItem(CLE_FILE, JSON.stringify(f)); } catch { } S.file = f; }
-  function mettreEnFile(table, ligne) { ecrireFile([...lireFile(), { table, ligne, le: new Date().toISOString() }]); toast('Hors ligne : capture gardée, envoi au retour du réseau'); }
-  async function viderFile() {
+  function mettreEnFile(table, ligne) { ecrireFile([...lireFile(), { table, ligne, le: new Date().toISOString(), cle: Math.random().toString(36).slice(2) }]); toast('Hors ligne : capture gardée, envoi au retour du réseau'); }
+  // Envoi de la file : un seul envoi à la fois (dans cet onglet et, si le navigateur le permet, entre onglets), et chaque
+  // capture est retirée de la file dès qu’elle est envoyée, en relisant la file à ce moment-là : une capture ajoutée
+  // pendant l’envoi n’est plus écrasée, et deux envois simultanés n’insèrent plus la même capture deux fois.
+  let envoiEnCours = null;
+  function viderFile() {
+    if (envoiEnCours) return envoiEnCours;
+    const tache = () => envoyerFile();
+    envoiEnCours = (navigator.locks ? navigator.locks.request('orbite-file', tache) : tache()).finally(() => { envoiEnCours = null; });
+    return envoiEnCours;
+  }
+  const memeCapture = (a, b) => a.cle && b.cle ? a.cle === b.cle : a.le === b.le && a.table === b.table;
+  async function envoyerFile() {
     const f = lireFile(); if (!f.length || !navigator.onLine) return;
-    const reste = [];
-    for (const x of f) { const { error } = await sb.from(x.table).insert(x.ligne); if (error) reste.push(x); }
-    ecrireFile(reste);
-    if (f.length !== reste.length) { toast(`${f.length - reste.length} capture(s) envoyée(s)`); rafraichir().catch(() => {}); }
+    let envoyees = 0;
+    for (const x of f) {
+      const { error } = await sb.from(x.table).insert(x.ligne);
+      if (error) { if (/fetch|network|load failed/i.test(error.message)) break; continue; } // réseau retombé : on réessaiera
+      ecrireFile(lireFile().filter(y => !memeCapture(y, x)));
+      envoyees++;
+    }
+    if (envoyees) { toast(`${envoyees} capture(s) envoyée(s)`); rafraichir().catch(() => {}); }
   }
   S.file = lireFile();
   window.addEventListener('online', () => viderFile());

@@ -1,6 +1,6 @@
 // Importe les calendriers publiés (liens iCal d'Outlook, de Google Agenda, etc.) dans ORBITE, en événements.
 // Les liens se règlent dans ORBITE > Réglages (réglage « calendriers_ics »). Fenêtre : 14 jours passés à 120 jours à venir.
-import { admin, autorise, reglage, cors, json, cleJour, plusJours, depuisLocal, FUSEAU } from './commun.ts';
+import { admin, autorise, cors, json, cleJour, plusJours, depuisLocal, FUSEAU } from './commun.ts';
 
 const WINDOWS_TZ: Record<string, string> = {
   'Eastern Standard Time': 'America/Toronto', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Edmonton',
@@ -109,12 +109,26 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const sb = admin();
   if (!await autorise(req, sb)) return json({ erreur: 'non autorisé' }, 401);
-  const cals = ((await reglage(sb, 'calendriers_ics')) || []) as Cal[];
+  // Le réglage doit être lu sans erreur : une liste vide par accident ferait retirer TOUS les événements importés
+  // (et les changements faits dessus dans ORBITE). En cas de doute, on s'arrête sans rien toucher.
+  const { data: rc, error: eR } = await sb.from('reglages').select('valeur').eq('cle', 'calendriers_ics').maybeSingle();
+  if (eR) return json({ erreur: 'Réglage des calendriers illisible, rien n\'a été modifié : ' + eR.message }, 500);
+  const brut = rc?.valeur ?? [];
+  if (!Array.isArray(brut)) return json({ erreur: 'Réglage des calendriers invalide (liste attendue), rien n\'a été modifié.' }, 500);
+  const cals = brut as Cal[];
   const auj = cleJour(new Date());
   const de = new Date(plusJours(auj, -14) + 'T00:00:00Z').getTime(), a = new Date(plusJours(auj, 120) + 'T23:59:59Z').getTime();
   const maintenant = Date.now();
-  const { data: existantsTous, error: e0 } = await sb.from('actions').select('id,uid_externe,statut,planifie_debut,planifie_fin,titre,journee_entiere,lieu,source_externe').not('uid_externe', 'is', null);
-  if (e0) return json({ erreur: e0.message }, 500);
+  // Tous les événements importés, lus par pages : l'API en renvoie au plus 1000 par requête sans le signaler, et ceux
+  // qui manqueraient seraient réimportés en double (ou échapperaient au ménage des calendriers retirés).
+  const existantsTous: { id: string; uid_externe: string; statut: string; planifie_debut: string; planifie_fin: string | null; titre: string; journee_entiere: boolean; lieu: string | null; source_externe: string | null }[] = [];
+  for (let debut = 0; ; debut += 1000) {
+    const { data, error: e0 } = await sb.from('actions').select('id,uid_externe,statut,planifie_debut,planifie_fin,titre,journee_entiere,lieu,source_externe')
+      .not('uid_externe', 'is', null).order('id').range(debut, debut + 999);
+    if (e0) return json({ erreur: e0.message }, 500);
+    existantsTous.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
   // Calendrier retiré des réglages : ses événements importés sont retirés aussi.
   const ids = new Set(cals.map(c => c.id));
   const orphelins = (existantsTous || []).filter(x => !ids.has(x.uid_externe.split('|')[0])).map(x => x.id);

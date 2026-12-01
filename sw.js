@@ -1,5 +1,5 @@
 // ORBITE : coquille hors ligne, notifications.
-const CACHE = 'orbite-v83';
+const CACHE = 'orbite-v84';
 const COQUILLE = ['./', 'index.html', 'styles.css', 'app.js', 'modules.js', 'extras.js', 'lot5.js', 'lot6.js', 'lot7.js', 'lot8.js', 'lot9.js', 'lot10.js', 'lot11.js', 'lot12.js', 'lot13.js', 'lot14.js', 'lot15.js', 'lot16.js', 'lot17.js', 'lot18.js', 'lot19.js', 'theme-cyberpunk.css', 'theme-ardoise.css', 'theme-operations.css', 'config.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'manifest.webmanifest'];
 const LIBS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 
@@ -14,16 +14,21 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   // Bibliothèques versionnées sur jsDelivr : cache d'abord (elles ne changent jamais).
   if (url.host === 'cdn.jsdelivr.net') {
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(rep => { const c = rep.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return rep; })));
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(rep => { if (rep.ok) { const c = rep.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return rep; })));
     return;
   }
   if (url.origin !== location.origin) return;
   // Interface : réseau d'abord, cache en secours.
   // cache: 'no-cache' : on contourne le cache HTTP de GitHub Pages (10 min) pour voir les mises à jour tout de suite.
+  // Seule une bonne réponse (200) remplace la copie en cache : une erreur passagère (404 pendant un déploiement, 5xx) ne doit
+  // jamais écraser un bon fichier, sinon ORBITE ne démarrerait plus hors ligne. En cas d'erreur, la copie en cache est servie.
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
-    const copie = r.clone();
-    caches.open(CACHE).then(c => c.put(e.request, copie));
-    return r;
+    if (r.ok) {
+      const copie = r.clone();
+      caches.open(CACHE).then(c => c.put(e.request, copie));
+      return r;
+    }
+    return caches.match(e.request).then(enCache => enCache || r);
   }).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
 });
 
