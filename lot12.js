@@ -3,6 +3,7 @@
 // Un seul écran en tuiles lisibles de loin : tâche en cours en grand (chrono qui défile), ma journée (prochain événement,
 // plan du jour, charge 8 h–17 h, plancher), engagements et alertes, chiffres du jour (feuille de temps, interruptions, victoires).
 // On peut agir sans sortir : ▶ ⏸ ⏮, cocher, toucher une ligne pour sa fiche, ⚡ (F), interruption (I), plancher (P), capture (N).
+// Tuile Spotify (lot 20, si un Client ID est réglé) : télécommande de ce qui joue dans l’app Spotify.
 export function installerLot12(c) {
   const { S, esc, parId, aujourdhui, plusJours, cleJour, jourDate, fmtHeure, liste, ouvert, enRetard, brancherLignes, triOuvert, visible } = c;
   let racine = null, minuterie = null, resume = null, resumeLe = 0;
@@ -211,7 +212,7 @@ export function installerLot12(c) {
         </div>
       </div>
       <div class="pr-grille">
-        <div class="pr-col">${vedette(enCours, enPause)}${alertes()}</div>
+        <div class="pr-col">${vedette(enCours, enPause)}${c.spotify?.actif() ? c.spotify.tuile() : ""}${alertes()}</div>
         <div class="pr-col">${journee()}${chiffres()}</div>
       </div>`;
     racine.querySelector('.pr-grille').scrollTop = defil;
@@ -220,6 +221,7 @@ export function installerLot12(c) {
     brancherMinuterie(racine);
     c.brancherPlancher?.(racine);
     c.brancherCafe?.(racine);
+    c.spotify?.brancher(racine); // lot 20 : télécommande Spotify
     racine.querySelector('[data-pr="fly"]').onclick = () => c.ouvrirSurLeFly();
     racine.querySelector('[data-pr="inter"]').onclick = () => c.ouvrirSurLeFly({ interruption: true });
     racine.querySelector('[data-pr="capture"]').onclick = () => c.ouvrirCapture();
@@ -264,12 +266,14 @@ export function installerLot12(c) {
     document.body.appendChild(racine); document.body.classList.add('en-presentation');
     dessiner(); majResume(true);
     minuterie = setInterval(tic, 1000);
+    c.spotify?.demarrer();
     // Vrai plein écran (cache aussi la barre du navigateur). Refusé sur certains appareils : le tableau reste affiché.
     if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   }
   function fermer() {
     if (!racine) return;
     clearInterval(minuterie); racine.remove(); racine = null;
+    c.spotify?.arreter();
     document.body.classList.remove('en-presentation');
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }

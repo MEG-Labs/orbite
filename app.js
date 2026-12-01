@@ -17,6 +17,7 @@ import { installerLot16 } from './lot16.js';
 import { installerLot17 } from './lot17.js';
 import { installerLot18 } from './lot18.js';
 import { installerLot19 } from './lot19.js';
+import { installerLot20 } from './lot20.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -32,7 +33,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -264,7 +265,7 @@ function rendre() {
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
   const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues,
-    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); } }[S.vue] || vueAccueil)(v);
+    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
   if (rendu && typeof rendu.then === 'function') rendu.then(relacher, relacher); else relacher();
@@ -1845,7 +1846,7 @@ L10 = installerLot10({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 L11 = installerLot11({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, aujourdhui, plusJours, cleJour, jourDate, jourLong, fmtHeure, ouvrirAction, depuisLocal, versLocal });
 L12 = installerLot12({ S, esc, toast, parId, aujourdhui, plusJours, cleJour, jourDate, fmtHeure, liste, ouvert, enRetard, brancherLignes, triOuvert,
   visible: a => L6.visible(a), blocCharge: () => L.blocCharge(), plancher: () => L11.plancher(), brancherPlancher: r => L11.brancherPlancher(r),
-  resumeJour: j => L11.resumeJour(j), ouvrirSurLeFly, ouvrirCapture, chiffreCafe: () => L13.chiffre(), brancherCafe: r => L13.brancher(r) });
+  get spotify() { return L20; }, resumeJour: j => L11.resumeJour(j), ouvrirSurLeFly, ouvrirCapture, chiffreCafe: () => L13.chiffre(), brancherCafe: r => L13.brancher(r) });
 L13 = installerLot13({ sb, S, esc, toast, aujourdhui, cleJour, fmtHeure });
 L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: () => rendre(), ouvert, champsAction, lireLigneAction, brancherChampsAction,
   annoncerSuivante, onglets: () => L9, editeur: () => L9.editeur, notesLiees: () => M, compteRendu: a => L.compteRendu(a), libRencontre: a => L.libRencontre(a),
@@ -1857,6 +1858,8 @@ L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPerso
 L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, compagnies: () => L9.compagnies() });
 L18 = installerLot18({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, sante, PRIOS });
 L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne });
+L20 = installerLot20({ sb, S, esc, toast, rendre: () => rendre(), fermerPresentation: () => L12.fermer(),
+  ouvrirReglages: () => { S.vue = 'reglages'; S.filtres = {}; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocSpotify')?.scrollIntoView({ block: 'start' }), 300); } });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

@@ -1508,3 +1508,30 @@ dialog.point-projets .corps { grid-template-columns: 1fr; gap: 16px; }
   .impression-decos ol { margin: 0; padding-left: 16pt; }
   .impression-decos svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* ================= Lot 20 : télécommande Spotify (mode présentation) ================= */
+.pr-spotify .pr-corps { display: grid; gap: 10px; align-content: start; }
+.pr-col > .pr-spotify:last-child { flex: none; } /* jamais étirée : elle garde la hauteur de son contenu */
+.sp-lecteur { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sp-pochette { width: 64px; height: 64px; flex: none; border-radius: 4px; object-fit: cover; background: var(--coque-2); }
+.sp-sans { display: grid; place-items: center; font-size: 26px; color: var(--brume); }
+.sp-titre { display: flex; flex-direction: column; min-width: 0; }
+.sp-titre b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-titre small { color: var(--brume); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-titre .sp-appareil { font: 12px var(--mono); }
+.sp-boutons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sp-boutons .btn { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+.sp-boutons .btn svg { width: 18px; height: 18px; }
+.sp-boutons .sp-jouer { width: 48px; height: 48px; border-radius: 50%; }
+.sp-volume { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 120px; margin-left: 6px; }
+.sp-volume input { flex: 1; min-width: 0; accent-color: var(--orange); }
+.sp-volume input:disabled { opacity: .4; }
+.pr-spotify select { width: 100%; }
+.pr-compact .sp-pochette { width: 48px; height: 48px; }
+.pr-tres-compact .pr-spotify select { display: none; }
+.sp-reglages { padding: 10px 14px 14px; display: grid; gap: 8px; }
+.sp-reglages p, .sp-reglages ol { margin: 0; }
+.sp-reglages ol { padding-left: 20px; display: grid; gap: 4px; }
+.sp-reglages .rangee { display: flex; gap: 8px; flex-wrap: wrap; }
+.sp-reglages input[name=sp_client] { flex: 1 1 260px; font-family: var(--mono); }
+.sp-adresse { word-break: break-all; }

@@ -171,6 +171,12 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - **Propriétaire** (migration `20261202_registre_proprietaire.sql`) : à qui appartient l'objet, choisi parmi les fiches de Parties prenantes (personnes, équipes, compagnies), avec la date « depuis ». Facultatif, toutes familles. Changer de propriétaire ajoute l'ancien à `registre_proprietaires_historique` (nom copié, période), affiché sur la fiche, dans le .txt et à l'impression. Colonne, filtre et recherche par propriétaire.
 - **Archivage seulement** : une fiche ne se supprime pas (la base refuse); état « Retiré / archivé », numéro gardé, liens conservés (grisés). Export `.txt` et impression de la fiche (socle, champs, liens).
 
+**Télécommande Spotify** (lot 20, `lot20.js`, aucune migration SQL) :
+
+- **Où** : tuile « Spotify » du mode présentation (sous la tâche en cours), dès qu'un Client ID est réglé. Elle pilote ce qui joue déjà dans l'app Spotify (ordinateur, téléphone, haut-parleur) : lecture/pause, précédent/suivant, volume (si l'appareil le permet), titre, artiste et pochette, et un menu pour lancer une de ses playlists. Rafraîchie toutes les 5 s, seulement quand le mode présentation est ouvert et visible. Sans appareil actif, la commande est envoyée à un appareil disponible (l'ordinateur d'abord). **Spotify Premium requis** (Spotify réserve le contrôle de lecture aux comptes Premium).
+- **Configuration (une fois)** : Réglages › 🎵 Spotify. Créer une app sur developer.spotify.com (Web API), y coller l'adresse de retour affichée (l'adresse d'ORBITE), puis coller son Client ID dans ORBITE et « Connecter Spotify ».
+- **Sécurité** : connexion OAuth PKCE, aucun secret dans le code. Le Client ID (pas un secret) est dans le réglage `spotify_client_id` et suit le compte. Les jetons restent sur l'appareil (localStorage `orbite-spotify`), jamais en base : chaque appareil se connecte une fois; « Déconnecter cet appareil » les efface.
+
 **Décorations attribuables** (lot 19, `lot19.js`, migration `supabase/migrations/20261203_decorations.sql`) :
 
 - **Catalogue fixe** de 8 distinctions en 3 séries (A · Durée, B · Mérite, C · Confiance), constante `DECORATIONS` de `lot19.js` (comme l'échelle des grades) : ne se crée pas et ne se modifie pas dans l'interface. Chaque décoration en deux formats SVG, mêmes bandes de ruban dans le même ordre : médaille (`medailleSVG`) et barrette (`barretteSVG`). Langage visuel des grades : losange, anneau, barre oblique, disque; aucun chevron.
