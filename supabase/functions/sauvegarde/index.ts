@@ -4,8 +4,13 @@ import { admin, autorise, cors, json, cleJour } from './commun.ts';
 const TABLES = ['actions', 'projets', 'domaines', 'personnes', 'participations', 'vehicules', 'entretiens', 'interventions', 'interventions_entretiens',
   'livres', 'achats', 'abonnements', 'trajets', 'routines', 'notes', 'budget_lignes', 'regles_classement', 'unites', 'postes', 'postes_titulaires', 'reglages', 'journal_jours', 'cahiers',
   // Lot 17 : registre des objets (ignorées tant que la migration 20261201_registre_objets.sql n'est pas faite).
-  'divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets', 'registre_proprietaires_historique'];
-const FACULTATIVES = new Set(['divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets', 'registre_proprietaires_historique']);
+  'divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets', 'registre_proprietaires_historique',
+  // Lot 18 : point projets du lundi.
+  'projets_points', 'projets_points_semaines',
+  // Lot 19 : décorations attribuables (ignorées tant que la migration 20261203_decorations.sql n'est pas faite).
+  'decorations_attributions', 'decorations_compteurs'];
+const FACULTATIVES = new Set(['divisions', 'registre_familles', 'registre_compteurs', 'registre_objets', 'liens_objets', 'registre_proprietaires_historique', 'projets_points', 'projets_points_semaines',
+  'decorations_attributions', 'decorations_compteurs']);
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });

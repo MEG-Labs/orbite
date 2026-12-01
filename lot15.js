@@ -251,6 +251,7 @@ export function installerLot15(c) {
   function donnees(p, liens) {
     const g = p.grade ? +p.grade : null, doms = domainesDe(p.domaine_ids);
     return {
+      id: p.id || null, // lot 19 : décorations ajoutées au .txt et à l’impression
       nom: p.nom || 'Sans nom', numero: p.numero_enregistrement || null, personnel: p.numero_personnel || null, grade: g,
       validite: g ? etatValidite(p.valide_du, p.valide_jusqu_au) : null,
       domaines: doms, couleurs: bandes(doms), sphere: p.sphere || null, relation: p.relation_role || '',
@@ -335,12 +336,14 @@ export function installerLot15(c) {
         `Plaquette : ${plaquetteEnMots(x.grade)}`, '', `Niveau de sécurité : ${ns.code} — ${ns.nom}`, `Ce que la personne peut : ${ns.peut}`);
     } else L.push('Grade : aucun');
     if (x.notes) L.push('', 'Notes :', x.notes);
+    const decos = x.id && c.texteDecorations ? c.texteDecorations(x.id) : ''; // lot 19
+    if (decos) L.push(decos);
     return L.join('\n') + '\n';
   }
   function telecharger(x) {
     telechargerTxt(['fiche', x.personnel, norm(x.nom).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')].filter(Boolean).join('-') + '.txt', texte(x));
   }
-  function imprimer(x) { imprimerHtml(carte(x)); }
+  function imprimer(x) { imprimerHtml(carte(x) + (x.id && c.htmlDecorations ? c.htmlDecorations(x.id) : '')); } // lot 19 : décorations sous la carte
 
   /* =====================================================================
      4. SECTION « FICHE » DANS LA FICHE D’UNE PERSONNE

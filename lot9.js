@@ -601,13 +601,14 @@ export function installerLot9(c) {
     const f = S.filtres; const sous = f.sous || 'compagnies';
     if (f.compagnieId && !parId(S.unites, f.compagnieId)) f.compagnieId = null;
     const tete = `<div class="entete-vue"><div><h1>Parties prenantes</h1><p class="sous-titre">Compagnies, personnes et organigramme : une compagnie n’existe qu’une fois, partout.</p></div></div>
-      <div class="outils"><div class="onglets" role="tablist">${[['compagnies', 'Compagnies'], ['personnes', 'Personnes'], ['fiches', 'Fiches'], ['grades', 'Par grade'], ['organigramme', 'Organigramme']].map(([k, l]) => `<button aria-pressed="${sous === k}" data-sous="${k}">${l}</button>`).join('')}</div></div>`;
+      <div class="outils"><div class="onglets" role="tablist">${[['compagnies', 'Compagnies'], ['personnes', 'Personnes'], ['fiches', 'Fiches'], ['grades', 'Par grade'], ['decorations', 'Décorations'], ['organigramme', 'Organigramme']].map(([k, l]) => `<button aria-pressed="${sous === k}" data-sous="${k}">${l}</button>`).join('')}</div></div>`;
     if (sous === 'organigramme') {
       v.innerHTML = tete + '<div class="sous-vue-org"></div>';
       c.vueOrganigramme(v.querySelector('.sous-vue-org'));
     } else if (sous === 'personnes') { v.innerHTML = tete + vuePersonnes(); brancherPersonnes(v); }
     else if (sous === 'fiches') { v.innerHTML = tete + '<div class="sous-vue-fiches"></div>'; c.vueFiches(v.querySelector('.sous-vue-fiches')); } // lot 15
     else if (sous === 'grades') { v.innerHTML = tete + '<div class="sous-vue-grades"></div>'; c.vueGrades(v.querySelector('.sous-vue-grades')); } // lot 16
+    else if (sous === 'decorations') { v.innerHTML = tete + '<div class="sous-vue-decos"></div>'; c.vueDecorations(v.querySelector('.sous-vue-decos')); } // lot 19
     else if (f.compagnieId) { v.innerHTML = tete + pageCompagnie(parId(S.unites, f.compagnieId)); brancherCompagnie(v); }
     else { v.innerHTML = tete + vueCompagnies(); brancherCompagnies(v); }
     v.querySelectorAll('[data-sous]').forEach(b => b.onclick = () => { S.filtres = { sous: b.dataset.sous }; rendre(); window.scrollTo(0, 0); });
