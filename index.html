@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="theme-cyberpunk.css" id="themeCss" media="not all">
 <link rel="stylesheet" href="theme-ardoise.css">
 <link rel="stylesheet" href="theme-operations.css">
+<link rel="stylesheet" href="theme-registre40.css">
 <script>
 // Thème choisi sur cet appareil, appliqué avant l’affichage pour éviter un flash.
 // Sans choix enregistré : Ardoise & laiton sombre.
@@ -21,7 +22,7 @@
   document.documentElement.dataset.theme = t;
   if (t === 'cyberpunk') { document.getElementById('themeCss').media = 'all';
     document.querySelector('meta[name=theme-color]').content = '#07060D'; }
-  var barre = { ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90' }[t];
+  var barre = { ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90', registre40: '#1f1a14', 'registre40-clair': '#cdb88c' }[t];
   if (barre) document.querySelector('meta[name=theme-color]').content = barre; })();
 </script>
 </head>

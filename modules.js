@@ -1110,10 +1110,12 @@ export function installerModules(c) {
     { k: 'ardoise-clair', l: 'Ardoise & laiton clair', d: 'Crème, ardoise et laiton', c: ['#fdfcf9', '#1e293b', '#b9975b'] },
     { k: 'operations', l: 'Opérations', d: 'Sombre — bleu nuit et orange', c: ['#070d1d', '#213f90', '#ff8600'] },
     { k: 'operations-clair', l: 'Opérations clair', d: 'Béton clair, bleu et orange', c: ['#f6f7f9', '#213f90', '#ff8600'] },
+    { k: 'registre40', l: 'Registre 40', d: 'Sombre — carton de nuit, encre et tampons', c: ['#2a241c', '#e8dcbf', '#c3abe3'] },
+    { k: 'registre40-clair', l: 'Registre 40 clair', d: 'Papier jauni, encre et tampons', c: ['#e9ddc0', '#2b231a', '#982c23'] },
   ];
   // Thème de l’appareil quand aucun choix n’a encore été fait.
   const THEME_DEFAUT = 'ardoise';
-  const COULEUR_BARRE = { cyberpunk: '#07060D', ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90' };
+  const COULEUR_BARRE = { cyberpunk: '#07060D', ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90', registre40: '#1f1a14', 'registre40-clair': '#cdb88c' };
   function appliquerTheme(k) {
     const lien = document.getElementById('themeCss');
     if (lien) lien.media = k === 'cyberpunk' ? 'all' : 'not all';
