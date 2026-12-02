@@ -1520,6 +1520,21 @@ div.deco-blocage p { margin: 0; }
 .deco-fiche-pieces > .plastron-ecrin { flex: 1 1 260px; }
 .deco-formel-fiche { flex: 1 1 260px; flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
 .deco-piece-fiche { display: inline-flex; align-items: flex-end; gap: 4px; }
+/* Médailles montées (montage de cour, vue Formel de la fiche) : une rangée, puis rangées de 5 sous ≈ 30 px par ruban.
+   Seuils = nombre de pièces × 30 px + marges du montage (container query sur l'écrin). */
+.deco-fiche-pieces > .deco-montage { flex: 3 1 300px; min-width: 0; container-type: inline-size; gap: 14px; }
+.deco-montage svg.montage { max-width: 100%; height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+.montage-une, .montage-replie { width: 100%; flex-direction: column; align-items: center; gap: 20px; }
+.montage-une { display: flex; }
+.montage-replie { display: none; }
+.montage-plaque { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.montage-plaque figcaption { font: 12px var(--mono); color: #d8d2c0; text-align: center; }
+@container (max-width: 201px) { .montage-une.n6 { display: none; } .montage-replie.n6 { display: flex; } }
+@container (max-width: 231px) { .montage-une.n7 { display: none; } .montage-replie.n7 { display: flex; } }
+@container (max-width: 261px) { .montage-une.n8 { display: none; } .montage-replie.n8 { display: flex; } }
+@container (max-width: 291px) { .montage-une.n9 { display: none; } .montage-replie.n9 { display: flex; } }
+@container (max-width: 321px) { .montage-une.n10 { display: none; } .montage-replie.n10 { display: flex; } }
+@container (max-width: 351px) { .montage-une.n11 { display: none; } .montage-replie.n11 { display: flex; } }
 .deco-fourragere-fiche { display: flex; gap: 10px; align-items: flex-start; flex: 1 1 240px; }
 .deco-fourragere-fiche ul { margin: 4px 0 0; padding-left: 18px; font-size: 13.5px; }
 .deco-fourragere-fiche p { margin: 2px 0 0; }

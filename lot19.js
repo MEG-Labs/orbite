@@ -620,6 +620,84 @@ export function pieceFormelleSVG(d, etat, largeur = 92, agrafes = []) {
   return medailleSVG(d, etat, largeur, agrafes);
 }
 
+// Médailles montées (montage de cour, vue « Formel » de la fiche personne) — affichage seulement.
+// pieces : [{ num, etat, agrafes }] déjà triées par préséance (PRESEANCE), la plus haute à gauche.
+// Composition dans le repère de la médaille (viewBox 120 × 170) : un ruban = 52 unités = 32 mm.
+//   · barrette de support derrière le haut des rubans ; rubans CONTIGUS pleine hauteur (bandesSVG, proportions de DECORATIONS),
+//     filet de 1 px (non mis à l’échelle) entre deux rubans ; losanges (losangesSVG) et agrafes (agrafesRubanSVG) en haut du ruban ;
+//   · barre de suspension au métal de la pièce sous chaque ruban ;
+//   · pendentif = la pièce dessinée par medailleSVG() / croixSVG(), recadrée sous son ruban (clipPath : anneau + pièce),
+//     agrandie de MONTAGE_ECHELLE pour que le pas (= largeur d’un ruban) recouvre ≈ 37 % du diamètre de la voisine ;
+//   · bords inférieurs alignés sur une ligne de base commune : les croix, plus courtes, pendent plus bas (maillon allongé) ;
+//   · empilement : pendentifs dessinés de droite à gauche, la plus haute préséance par-dessus. Losanges et agrafes restent
+//     au-dessus de la zone des pendentifs : jamais recouverts.
+// Métal, losanges et agrafes viennent de l’état (etatDecoration / agrafesDe) : rien n’est recalculé ici.
+const MONTAGE_RUBAN = 52, MONTAGE_ECHELLE = 1.33, MONTAGE_MARGE = 18;   // marge : le médaillon déborde de son ruban de ≈ 15 unités
+export const MONTAGE_CHEVAUCHEMENT = Math.round((1 - MONTAGE_RUBAN / (62 * MONTAGE_ECHELLE)) * 100);   // ≈ 37 % (médaille Ø 62 unités)
+export function montageSVG(pieces, pxParRuban = 50) {
+  const l = (pieces || []).map(p => ({ ...p, d: deco(p.num) })).filter(p => p.d && !p.d.horsPlastron);
+  if (!l.length) return '';
+  const R = MONTAGE_RUBAN, k = MONTAGE_ECHELLE, M = MONTAGE_MARGE, n = l.length;
+  const HAUT_RUBAN = 4, BAS_RUBAN = 112, BARRE = 96;                   // rubans de y 4 à 112 ; barres de suspension 96–100
+  const BASE = 100 + (163 - 92) * k;                                    // ligne de base : bas de la médaille (y 163 de son repère)
+  const W = n * R + 2 * M, H = Math.ceil(BASE + 4);
+  const axe = i => M + i * R + R / 2;
+  const id = nouvelId();
+  let rubans = '', filets = '', haut = '', barres = '', pendentifs = '', defs = '';
+  const libelles = [];
+  l.forEach((p, i) => {
+    const e = etatDe(p.d, p.etat), met = METAUX[e.metal] || METAUX.or, x = M + i * R, cx = axe(i);
+    rubans += bandesSVG(p.d.ruban, x, HAUT_RUBAN, R, BAS_RUBAN - HAUT_RUBAN);
+    if (i) filets += `<line x1="${x}" y1="${HAUT_RUBAN}" x2="${x}" y2="${BAS_RUBAN}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    haut += losangesSVG(e.losanges, cx, 32, 3, 4.6, 8.5, 0.6)
+      + (p.agrafes?.length ? `<g transform="translate(${cx - 60},2)">${agrafesRubanSVG(p.agrafes, 40, 82, () => 52)}</g>` : '');
+    barres += `<rect x="${x + 1.5}" y="${BARRE}" width="${R - 3}" height="4" rx="1" fill="${met.fill}" stroke="${met.bord}" stroke-width="0.8"/>`;
+    // Pièce existante, dessinée à 120 × 170 (unités du repère), puis recadrée et suspendue.
+    const croix = p.d.forme === 'croix';
+    let svg = croix ? croixSVG(p.d, p.etat, 120, p.agrafes || []) : medailleSVG(p.d, p.etat, 120, p.agrafes || []);
+    const lib = (svg.match(/aria-label="([^"]*)"/) || [, ''])[1];
+    libelles.push(lib);
+    svg = svg.replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"');
+    const clip = `${id}c${i}`;
+    if (croix) {
+      // Croix : anneau en (60,90), bas de la croix : 147 (Initiative, bras en X) ou 151 (Vigilance).
+      const bas = p.d.motif === 'initiative' ? 147 : 151, hautAnneau = 86.3;
+      const y0 = BASE - (bas - hautAnneau) * k;                         // haut de l’anneau, une fois la croix alignée en bas
+      defs += `<clipPath id="${clip}"><rect x="0" y="${hautAnneau}" width="120" height="${170 - hautAnneau}"/></clipPath>`;
+      barres += `<rect x="${cx - 1.6}" y="${BARRE + 4}" width="3.2" height="${(y0 - BARRE - 3).toFixed(2)}" fill="${met.fill}" stroke="${met.bord}" stroke-width="0.6"/>`;
+      pendentifs = `<g><title>${escA(p.d.num + ' — ' + p.d.nom)}</title><g transform="translate(${cx},${BASE.toFixed(2)}) scale(${k}) translate(-60,-${bas})"><g clip-path="url(#${clip})">${svg}</g></g></g>` + pendentifs;
+    } else {
+      // Médaille : anneau en (60,99) ; on garde l’anneau (sous la pointe du ruban) et le médaillon, pas le ruban trapèze.
+      defs += `<clipPath id="${clip}"><rect x="52" y="91.5" width="16" height="4.6"/><rect x="0" y="96" width="120" height="74"/></clipPath>`;
+      pendentifs = `<g><title>${escA(p.d.num + ' — ' + p.d.nom)}</title><g transform="translate(${cx},100) scale(${k}) translate(-60,-92)"><g clip-path="url(#${clip})">${svg}</g></g></g>` + pendentifs;
+    }
+  });
+  // Ordre DOM = de droite à gauche pour l’empilement ; l’ordre de lecture (préséance) est porté par le libellé d’ensemble.
+  const aria = `Médailles montées — ${n} pièce${n > 1 ? 's' : ''}, en ordre de préséance : ${libelles.join(' ; ')}`;
+  const largeur = Math.round(W * pxParRuban / R);
+  return `<svg class="montage" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${largeur}" height="${Math.round(largeur * H / W)}" role="img" aria-label="${escA(aria)}">
+    <defs>${defs}</defs>
+    <rect x="${M - 3}" y="0" width="${n * R + 6}" height="9" rx="1.5" fill="#34322c" stroke="#121110" stroke-width="1"/>
+    ${rubans}${filets}
+    <rect x="${M}" y="${HAUT_RUBAN}" width="${n * R}" height="${BAS_RUBAN - HAUT_RUBAN}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    ${barres}${haut}${pendentifs}
+  </svg>`;
+}
+// Montage responsive : une rangée sur écran large ; sous le seuil (≈ 30 px par ruban, cf. styles.css), rangées montées de
+// 5 pièces au plus, en préséance conservée (chaque rangée est un montage complet). La plaque du Centre est à part.
+export const MONTAGE_PAR_RANGEE = 5;
+export function montageHTML(pieces, plaque = false) {
+  const l = (pieces || []).filter(p => deco(p.num) && !deco(p.num).horsPlastron);
+  if (!l.length) return '';
+  const n = l.length, rangees = [];
+  for (let i = 0; i < n; i += MONTAGE_PAR_RANGEE) rangees.push(l.slice(i, i + MONTAGE_PAR_RANGEE));
+  const pl = plaque ? `<figure class="montage-plaque">${plaqueSVG(84)}<figcaption>Plaque du Centre — tenue solennelle</figcaption></figure>` : '';
+  return `<div class="deco-ecrin deco-montage">${pl}
+    <div class="montage-une n${n}">${montageSVG(l)}</div>
+    ${n > MONTAGE_PAR_RANGEE ? `<div class="montage-replie n${n}">${rangees.map(r => montageSVG(r)).join('')}</div>` : ''}
+  </div>`;
+}
+
 // Plastron (HTML) : rangées de barrettes centrées. etats = { 'DEC-03': {metal, losanges}, … } (décorations obtenues).
 export function plastronHTML(etats, largeur = 96) {
   const rangees = dispositionPlastron(Object.keys(etats));
@@ -1271,7 +1349,7 @@ export function installerLot19(c) {
       const bascule = auPlastron.length ? `<div class="onglets deco-bascule-fiche" role="group" aria-label="Format">${[['barrettes', 'Barrettes'], ['formel', 'Formel']].map(([k, l]) =>
         `<button type="button" aria-pressed="${vue === k}" data-deco-vue="${k}">${l}</button>`).join('')}</div>` : '';
       const corps = !auPlastron.length ? '' : vue === 'formel'
-        ? `<div class="deco-ecrin deco-formel-fiche">${auPlastron.map(n => `<span class="deco-piece-fiche" title="${escA(deco(n).num + ' · ' + deco(n).nom)}">${pieceFormelleSVG(n, etats[n], 74, agrafesPersonne(p.id, n))}${deco(n).plaque ? plaqueSVG(84) : ''}</span>`).join('')}</div>`
+        ? montageHTML(auPlastron.map(n => ({ num: n, etat: etats[n], agrafes: agrafesPersonne(p.id, n) })), !!etats['DEC-08'])   // montage de cour
         : `<div class="deco-ecrin plastron-ecrin">${plastronHTML(etats, 96)}</div>`;
       // Fourragère : à côté du plastron, épaule gauche, avec ses accomplissements.
       const four = etats['DEC-12'] ? `<div class="deco-fourragere-fiche"><div class="deco-ecrin">${fourragereSVG(etats['DEC-12'], 96)}</div>
