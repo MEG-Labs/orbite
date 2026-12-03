@@ -77,6 +77,12 @@
   .centre p { font-size: 1.1rem; color: var(--creme-doux); margin: 8px 0; }
   .pied { margin-top: 16px; text-align: center; color: var(--creme-doux); font-size: .92rem; }
   .pied a { color: var(--or-doux); }
+  /* Barre du haut : toujours une sortie vers ORBITE (la page peut s’ouvrir dans la fenêtre de l’app installée, sans barre d’adresse ni bouton retour). */
+  .barre { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; justify-content: space-between; align-items: center;
+    max-width: 560px; margin: -18px auto 14px; padding: 10px 0; background: var(--fond); }
+  .barre a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--ligne);
+    color: var(--creme); text-decoration: none; font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
+  .barre a.principal { border-color: var(--or); color: var(--or-doux); }
 </style>
 <script>
   // Même thème que dans ORBITE sur cet appareil (réglage « orbite-theme ») : variantes « -clair » en clair, sinon sombre.
@@ -85,6 +91,10 @@
 </script>
 </head>
 <body>
+<nav class="barre" aria-label="Navigation">
+  <a class="principal" id="barre-retour" href="./">← ORBITE</a>
+  <a id="barre-fiche" href="./" hidden>Fiche complète ↗</a>
+</nav>
 <main>
   <div class="carte">
     <p class="centre" id="chargement">Chargement de la fiche…</p>
@@ -122,6 +132,7 @@
 
       <div class="actions">
         <a class="btn btn-petit" id="lien-orbite" href="./">Ouvrir la fiche dans ORBITE</a>
+        <a class="btn btn-petit" href="./">← Retour à ORBITE (accueil)</a>
       </div>
     </section>
 
@@ -141,7 +152,7 @@
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { enregistrerVerification, urlOrbiteObjet, frequenceDe, dateFr, heureFr, ecartJours, plusJoursISO, aujourdhuiMtl, RESULTATS, SOURCES, ETATS_LIB } from './lot21.js';
+import { enregistrerVerification, urlOrbiteObjet, frequenceDe, delaiAlerte, dateFr, heureFr, ecartJours, plusJoursISO, aujourdhuiMtl, RESULTATS, SOURCES, ETATS_LIB } from './lot21.js';
 
 const $ = id => document.getElementById(id);
 const brut = new URLSearchParams(location.search).get('n') || '';
@@ -179,9 +190,11 @@ function afficher() {
   const pastille = (t, c) => { const s = document.createElement('span'); s.className = 'pastille ' + (c || ''); s.textContent = t; p.appendChild(s); };
   pastille(ETATS_LIB[o.etat] || o.etat, o.etat === 'en_reparation' ? 'rouge' : o.etat === 'archive' ? 'jaune' : '');
   const e = ecartJours(o.date_echeance);
+  const freq = DEMO ? 30 : frequenceDe(familles, o.famille_id);
+  const delai = delaiAlerte(freq); // « bientôt » : 30 j, ou le tiers de la fréquence si c’est moins (comme dans ORBITE)
   if (o.etat !== 'archive' && e !== null) {
     if (e < 0) pastille(`Échéance dépassée de ${-e} j`, 'rouge');
-    else if (e <= 30) pastille(e === 0 ? 'Échéance aujourd’hui' : `Échéance dans ${e} j`, 'jaune');
+    else if (e <= delai) pastille(e === 0 ? 'Échéance aujourd’hui' : `Échéance dans ${e} j`, 'jaune');
   }
 
   // Vérification : impossible sur un objet archivé.
@@ -198,8 +211,7 @@ function afficher() {
   ligne(lib('libelle_verification', 'Dernière vérification'), o.date_derniere_verification ? dateFr(o.date_derniere_verification) : '—',
     o.date_derniere_verification ? (ev === 0 ? 'aujourd’hui' : `il y a ${-ev} j`) : 'jamais');
   if (o.date_echeance) ligne(lib('libelle_echeance', 'Échéance'), dateFr(o.date_echeance),
-    e < 0 ? `dépassée de ${-e} j` : e === 0 ? 'aujourd’hui' : `dans ${e} j`, e < 0 ? 'depassee' : e <= 30 ? 'bientot' : 'ok');
-  const freq = DEMO ? 30 : frequenceDe(familles, o.famille_id);
+    e < 0 ? `dépassée de ${-e} j` : e === 0 ? 'aujourd’hui' : `dans ${e} j`, e < 0 ? 'depassee' : e <= delai ? 'bientot' : 'ok');
   if (freq && !archive) ligne('Fréquence de vérification', `tous les ${freq} jours`, `conforme aujourd’hui → échéance le ${dateFr(plusJoursISO(aujourdhuiMtl(), freq))}`);
   // Champs de la famille, avec leurs vrais libellés (famille parente d’abord, puis sous-famille).
   const champs = [...(parentFam?.champs_specifiques || []), ...(famille?.champs_specifiques || [])];
@@ -220,6 +232,7 @@ function afficher() {
     $('f-verifs').appendChild(li);
   });
   $('lien-orbite').href = urlOrbiteObjet(o.numero_enregistrement);
+  $('barre-fiche').href = urlOrbiteObjet(o.numero_enregistrement); $('barre-fiche').hidden = DEMO;
 }
 
 /* ---------- Données ---------- */
@@ -302,6 +315,7 @@ async function demarrer() {
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
+    document.querySelector('.barre').hidden = true; // quelqu’un sans connexion ORBITE : on n’affiche que le strict minimum
     panneau(numero, 'Objet enregistré dans ORBITE.', 'Connecte-toi à ORBITE sur cet appareil pour voir la fiche et enregistrer une vérification. Après la connexion, la fiche s’ouvre dans ORBITE.',
       urlOrbiteObjet(numero), 'Se connecter à ORBITE');
     return;
