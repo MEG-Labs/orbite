@@ -39,7 +39,7 @@ const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
   { k: 'agenda', l: 'Agenda', g: 'Pilotage', principal: true },
   { k: 'projets', l: 'Projets', g: 'Pilotage', principal: true },
-  { k: 'actions', l: 'Actions', g: 'Pilotage', principal: true },
+  { k: 'actions', l: 'Actions', g: 'Pilotage' },
   { k: 'delegations', l: 'Délégations', g: 'Pilotage' },
   { k: 'engagements', l: 'Engagements', g: 'Pilotage' },
   { k: 'revue', l: 'Revue hebdo', g: 'Pilotage' },
@@ -52,7 +52,7 @@ const MODULES = [
   { k: 'routines', l: 'Routines', g: 'Vie' },
   { k: 'carnet', l: 'Carnet', g: 'Repères' },
   { k: 'parties', l: 'Parties prenantes', g: 'Repères' },
-  { k: 'registre', l: 'Registre', g: 'Repères' },
+  { k: 'registre', l: 'Registre', g: 'Repères', principal: true }, // barre du bas sur mobile : Accueil, Agenda, Projets, Registre (+ Plus)
   { k: 'bacs', l: 'Bacs à sable', g: 'Repères' },
   { k: 'reglages', l: 'Réglages', g: 'Repères' },
 ];
