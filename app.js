@@ -175,6 +175,8 @@ async function charger() {
     points: sb.from('projets_points').select('*').order('semaine', { ascending: false }).limit(2000).then(r => r.error ? { data: null } : r),
     pointsSemaines: sb.from('projets_points_semaines').select('*').order('semaine', { ascending: false }).limit(60).then(r => r.error ? { data: null } : r),
     regCompteurs: sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero').then(r => r.error ? { data: null } : r),
+    // Lot 21 : vérifications des objets du registre. Table absente (migration 20261206 pas encore faite) → null : sections Tag et Vérifications masquées.
+    regVerifs: sb.from('registre_verifications').select('*').order('date_verification', { ascending: false }).limit(5000).then(r => r.error ? { data: null } : r),
     // Lot 19 : registre d’attribution des décorations. Table absente (migration pas encore faite) → null : message dans la vue.
     decoAttributions: sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false }).then(r => r.error ? { data: null } : r),
     // Lot 19 v3 : insignes de fonction (aiguillettes). Table absente (migration 20261205 pas encore faite) → null.
@@ -2013,7 +2015,7 @@ async function demarrer(session) {
   const h = location.hash.slice(1); L9.restaurer(h); // onglets de l’appareil, puis lien direct éventuel
   $('#app').innerHTML = '<div class="connexion"><p style="color:var(--brume);font-family:var(--mono)">Chargement…</p></div>';
   majMeteo();
-  try { await charger(); M.synchroTheme(); rendre(); X.viderFile(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
+  try { await charger(); M.synchroTheme(); rendre(); X.viderFile(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
 }
 
 M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
@@ -2052,7 +2054,7 @@ L16 = installerLot16({ sb, S, esc, parId, compagnies: () => L9.compagnies(), com
 L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne,
   compagniesDe: p => L16.liens(p), lireCompagnies: d => L16.lire(d), libCompagnies: p => L16.libelle(p), compagnies: () => L9.compagnies(),
   texteDecorations: id => L19.texteDecorations(id), htmlDecorations: id => L19.htmlDecorations(id) }); // lot 19 : décorations dans le .txt et l’impression
-L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, compagnies: () => L9.compagnies() });
+L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, ouvrirAction, compagnies: () => L9.compagnies() });
 L18 = installerLot18({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, sante, PRIOS });
 L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne });
 L20 = installerLot20({ sb, S, esc, toast, rendre: () => rendre(), fermerPresentation: () => L12.fermer(),
@@ -2061,6 +2063,8 @@ L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir
 window.addEventListener('hashchange', () => {
   if (!S.session) return;
   if (location.hash === '#fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); return; }
+  // Lot 21 : #objet=NUMÉRO (page du tag) et #tag=NUMÉRO (QR « Écrire depuis mon téléphone ») ouvrent la fiche de l’objet.
+  if (L17.lienDirect(location.hash.slice(1))) return;
   // Lien de notification (#revue, #agenda…) alors que l’app est déjà ouverte : on affiche ce module.
   const h = location.hash.slice(1), k = L9.ALIAS[h] || h;
   if (MODULES.some(m => m.k === k) && (S.vue !== k || h !== k)) { S.vue = k; S.filtres = h === 'organigramme' ? { sous: 'organigramme' } : {}; S.reorg = false; if (h !== k) history.replaceState(null, '', '#' + k); rendre(); window.scrollTo(0, 0); }

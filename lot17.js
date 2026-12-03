@@ -18,8 +18,12 @@
 //   Liens                    table liens_objets, orientés (source → cible) avec un type; affichés sur les deux fiches.
 //   Archivage                une fiche ne se supprime pas (la base le refuse) : état « Retiré / archivé ». Ses liens restent,
 //                            grisés. Famille et division ne changent plus après la création (la base le refuse aussi).
+//   Tags NFC, vérifications  lot21.js (migration 20261206) : sections « Tag NFC » et « Vérifications » de la fiche,
+//                            colonne 🏷 et filtre de la liste, fréquence de vérification de la famille, liens #objet= / #tag=.
 // Où ça s’affiche : module « Registre » (Repères), Réglages › Registre, recherche globale (Ctrl K).
 import { etatValidite, dateLongue, RENOUVELER_AVANT_JOURS, telechargerTxt, imprimerHtml, aujourdhuiISO } from './lot15.js';
+// Lot 21 : tags NFC et vérifications (migration 20261206). Sans la migration, rien de ce lot n’apparaît.
+import { installerLot21 } from './lot21.js';
 
 // ⚠ Garder identique à la contrainte registre_objets_etat de la migration.
 export const ETATS = [
@@ -41,6 +45,7 @@ export const TYPES_LIEN = [
 
 export function installerLot17(c) {
   const { sb, S, esc, toast, parId, dialogue, rafraichir, rendre, ouvrirPersonne } = c;
+  const T = installerLot21({ sb, S, esc, toast, parId });
 
   const actif = () => [S.regFamilles, S.regDivisions, S.regObjets, S.regLiens].every(Array.isArray);
   const MSG_MIGRATION = 'Le registre demande la migration <code>20261201_registre_objets.sql</code> (dossier supabase/migrations). Exécute-la dans Supabase › SQL Editor, puis recharge ORBITE.';
@@ -180,14 +185,14 @@ export function installerLot17(c) {
     const r = v.querySelector('#regVersReglages'); if (r) r.onclick = () => { S.vue = 'reglages'; S.filtres = { cible: 'blocRegistre' }; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocRegistre')?.scrollIntoView({ block: 'start' }), 50); };
   }
 
-  const entetesTableau = () => `<thead><tr><th>Numéro</th><th>Libellé</th><th class="opt">Famille</th><th class="opt">Division</th><th class="opt">Réf. externe</th><th class="opt">Localisation</th>${proprioActif() ? '<th class="opt">Propriétaire</th>' : ''}<th class="opt">État</th><th>Échéance</th></tr></thead>`;
+  const entetesTableau = () => `<thead><tr><th>Numéro</th><th>Libellé</th><th class="opt">Famille</th><th class="opt">Division</th><th class="opt">Réf. externe</th><th class="opt">Localisation</th>${proprioActif() ? '<th class="opt">Propriétaire</th>' : ''}${T.enteteTag()}<th class="opt">État</th><th>Échéance</th></tr></thead>`;
   function ligneObjet(o) {
     const fa = famille(o.famille_id), d = division(o.division_id);
     return `<tr data-objet="${o.id}" class="${o.etat === 'archive' ? 'reg-archive' : ''}">
       <td class="reg-num">${esc(o.numero_enregistrement)}</td><td>${esc(o.libelle)}</td>
       <td class="opt">${esc(nomFamille(fa))}</td><td class="opt" title="${esc(d?.nom || '')}">${esc(d?.code || '')}</td>
       <td class="opt reg-num">${esc(o.reference_externe || '')}</td><td class="opt">${esc(o.localisation || '')}</td>
-      ${proprioActif() ? `<td class="opt">${esc(proprio(o)?.nom || '')}</td>` : ''}
+      ${proprioActif() ? `<td class="opt">${esc(proprio(o)?.nom || '')}</td>` : ''}${T.celluleTag(o)}
       <td class="opt">${esc(libEtat(o.etat))}</td><td>${dateEch(o)}</td></tr>`;
   }
   const brancherLignes = z => z.querySelectorAll('[data-objet]').forEach(r => r.onclick = () => ouvrirObjet(objet(r.dataset.objet)));
@@ -202,6 +207,7 @@ export function installerLot17(c) {
       if (f.loc && (o.localisation || '') !== f.loc) return false;
       if (f.prop === '__aucun' ? o.proprietaire_id : f.prop && o.proprietaire_id !== f.prop) return false;
       if (!f.etat ? o.etat === 'archive' : f.etat !== 'tous' && o.etat !== f.etat) return false;
+      if (!T.passeFiltreTag(o, f)) return false;
       if (mots.length) { const t = texteRecherche(o); if (!mots.every(m => t.includes(m))) return false; }
       return true;
     });
@@ -229,6 +235,7 @@ export function installerLot17(c) {
         <select id="regLoc" aria-label="Localisation">${opt('', 'Toutes les localisations', f.loc)}${locs.map(l => opt(l, l, f.loc)).join('')}</select>
         ${proprioActif() ? `<select id="regProp" aria-label="Propriétaire">${opt('', 'Tous les propriétaires', f.prop)}${opt('__aucun', 'Sans propriétaire', f.prop)}${props.map(p => opt(p.id, libProprio(p), f.prop)).join('')}</select>` : ''}
         <select id="regEtat" aria-label="État">${opt('', 'Actifs (sans les archivés)', f.etat)}${opt('tous', 'Tous les états', f.etat)}${ETATS.map(([k, l]) => opt(k, l, f.etat)).join('')}</select>
+        ${T.filtreTag(f, opt)}
         <select id="regTri" aria-label="Trier par">${[['numero', 'Tri : numéro'], ['libelle', 'Tri : libellé'], ['echeance', 'Tri : échéance']].map(([k, l]) => opt(k, l, f.tri || 'numero')).join('')}</select>
       </div>
       <section class="bloc"><header><h2>Objets <span class="nb" id="regNb"></span></h2></header>
@@ -237,12 +244,12 @@ export function installerLot17(c) {
       const l = trier(filtrer(S.filtres), S.filtres.tri);
       z.querySelector('#regNb').textContent = l.length;
       z.querySelector('#regCorps').innerHTML = l.map(ligneObjet).join('') ||
-        `<tr><td colspan="${proprioActif() ? 9 : 8}" class="aide">${S.regObjets.length ? 'Aucun objet ne correspond à la recherche ou aux filtres.' : 'Aucun objet au registre pour l’instant.'}</td></tr>`;
+        `<tr><td colspan="${(proprioActif() ? 9 : 8) + (T.actif() ? 1 : 0)}" class="aide">${S.regObjets.length ? 'Aucun objet ne correspond à la recherche ou aux filtres.' : 'Aucun objet au registre pour l’instant.'}</td></tr>`;
       brancherLignes(z);
     };
     // La recherche redessine seulement le tableau (le champ garde le focus).
     z.querySelector('#regQ').oninput = e => { S.filtres.q = e.target.value; dessiner(); };
-    [['regFam', 'fam'], ['regSfam', 'sfam'], ['regDiv', 'div'], ['regLoc', 'loc'], ['regProp', 'prop'], ['regEtat', 'etat'], ['regTri', 'tri']].forEach(([id, k]) => {
+    [['regFam', 'fam'], ['regSfam', 'sfam'], ['regDiv', 'div'], ['regLoc', 'loc'], ['regProp', 'prop'], ['regEtat', 'etat'], ['regTag', 'tag'], ['regTri', 'tri']].forEach(([id, k]) => {
       const el = z.querySelector('#' + id); if (!el) return;
       el.onchange = () => { S.filtres[k] = el.value; if (k === 'fam') S.filtres.sfam = ''; rendre(); };
     });
@@ -286,7 +293,8 @@ export function installerLot17(c) {
     return ch.length ? ch.map(x => champSpecifique(x, donnees?.[x.cle])).join('') : '<p class="aide champ large">Cette famille n’a pas de champs spécifiques (Réglages › Registre).</p>';
   };
 
-  function ouvrirObjet(o = {}) {
+  // options.tag : ouvre la fiche directement sur la section « Tag NFC » (lien #tag=NUMÉRO du QR code).
+  function ouvrirObjet(o = {}, options = {}) {
     if (!actif()) return toast('Le registre demande sa migration Supabase.');
     o = o || {};
     const nouveau = !o.id;
@@ -319,6 +327,7 @@ export function installerLot17(c) {
         <p class="section-fiche">Champs de la famille</p>
         <div class="reg-champs-famille">${htmlChampsSpecifiques(fa, o.donnees_specifiques)}</div>
         <label class="champ large"><span>Notes</span><textarea name="notes" rows="4">${esc(o.notes || '')}</textarea></label>
+        ${nouveau ? '' : T.sectionVerifs(o) + T.sectionTag(o)}
         ${nouveau ? '<p class="aide champ large">Les liens vers d’autres objets s’ajoutent ensuite, en rouvrant la fiche depuis la liste.</p>' : `<p class="section-fiche">Lié à</p><div class="champ large reg-liens"></div>`}
       </div>
       <div class="pied">${nouveau ? '' : '<button type="button" class="btn gauche" data-reg-txt>⬇ Fiche .txt</button><button type="button" class="btn" data-reg-imprimer>🖨 Imprimer</button>'}
@@ -360,7 +369,7 @@ export function installerLot17(c) {
     const f = d.querySelector('form');
     let modifie = false;
     // Modifications de la fiche elle-même (la zone des liens enregistre de son côté et ne compte pas).
-    const noter = e => { if (!e.target.closest('.reg-liens')) modifie = true; };
+    const noter = e => { if (!e.target.closest('.reg-liens, .reg-tag, .reg-verifs')) modifie = true; };
     f.addEventListener('input', noter); f.addEventListener('change', noter);
 
     // Création : la famille choisie redessine ses champs et les libellés du socle.
@@ -396,6 +405,24 @@ export function installerLot17(c) {
       d.querySelector('[data-reg-txt]').onclick = () => telechargerTxt(`registre-${o.numero_enregistrement}.txt`, texteObjet(o));
       d.querySelector('[data-reg-imprimer]').onclick = () => imprimerHtml(htmlImpression(o));
       brancherLiens(d, o, () => modifie);
+      // Lot 21 : la base change l’objet (tag écrit, vérification) sans passer par « Enregistrer » : la liste est redessinée
+      // à la fermeture, et le formulaire reçoit les nouvelles valeurs pour qu’un « Enregistrer » ne les écrase pas.
+      let change = false;
+      const signaler = () => { change = true; };
+      d.addEventListener('close', () => { if (change) rendre(); });
+      const majFormulaire = n => {
+        f.elements.date_derniere_verification.value = n.date_derniere_verification || '';
+        f.elements.date_echeance.value = n.date_echeance || '';
+        f.elements.etat.value = n.etat;
+        f.querySelector('.reg-statut-ech').innerHTML = pastilleEch(n);
+      };
+      T.brancherVerifs(d, o, { majFormulaire, signaler, ouvrirAction: c.ouvrirAction });
+      T.brancherTag(d, o, signaler);
+      if (options.tag) setTimeout(() => {
+        const z = d.querySelector('.reg-tag'); if (!z) return;
+        z.scrollIntoView({ block: 'center' }); z.classList.add('reg-tag-cible');
+        (z.querySelector('[data-tag-ecrire]') || z.querySelector('[data-tag-qr]'))?.focus();
+      }, 80);
     }
     return d;
   }
@@ -499,10 +526,11 @@ export function installerLot17(c) {
       [libVerif(fa), o.date_derniere_verification && dateLongue(o.date_derniere_verification)],
       [libEch(fa), o.date_echeance && `${dateLongue(o.date_echeance)}${o.etat === 'archive' ? '' : e.statut === 'expiree' ? ' — EXPIRÉE' : e.statut === 'bientot' ? ` — bientôt (dans ${e.jours} j)` : ''}`],
       ['Personne liée', pers],
+      ...T.ligneTagTexte(o),
     ];
     const specifiques = champsDe(fa).map(ch => [ch.libelle, valeurTexte(ch, o.donnees_specifiques?.[ch.cle])]);
     const historique = proprioActif() ? historiqueProprio(o).map(h => `${nomHisto(h)} : ${periode(h)}`) : [];
-    return { socle, specifiques, liens: liensDe(o), historique };
+    return { socle, specifiques, liens: liensDe(o), historique, verifs: T.verifsTexte(o) };
   }
   function texteObjet(o) {
     const x = contenuObjet(o), ligne = ([k, v]) => `${k} : ${v || '—'}`;
@@ -510,6 +538,7 @@ export function installerLot17(c) {
       ...(x.specifiques.length ? x.specifiques.map(ligne) : ['(aucun)']), '', 'LIENS', '-----',
       ...(x.liens.length ? x.liens.map(l => `- ${phraseLien(l)}${l.l.notes ? ` (${l.l.notes})` : ''}`) : ['(aucun)'])];
     if (x.historique.length) L.push('', 'PROPRIÉTAIRES PRÉCÉDENTS', '------------------------', ...x.historique.map(h => `- ${h}`));
+    if (x.verifs.length) L.push('', 'VÉRIFICATIONS (plus récente en premier)', '---------------------------------------', ...x.verifs.map(v => `- ${v}`));
     if (o.notes) L.push('', 'NOTES', '-----', o.notes);
     L.push('', `Exporté d’ORBITE le ${dateLongue(aujourdhuiISO())}`);
     return L.join('\n') + '\n';
@@ -522,6 +551,7 @@ export function installerLot17(c) {
       <h2>Champs de la famille</h2>${x.specifiques.length ? `<table>${x.specifiques.map(rang).join('')}</table>` : '<p>(aucun)</p>'}
       <h2>Liens</h2>${x.liens.length ? `<ul>${x.liens.map(l => `<li>${esc(phraseLien(l))}${l.l.notes ? ` <i>(${esc(l.l.notes)})</i>` : ''}</li>`).join('')}</ul>` : '<p>(aucun)</p>'}
       ${x.historique.length ? `<h2>Propriétaires précédents</h2><ul>${x.historique.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
+      ${x.verifs.length ? `<h2>Vérifications</h2><ul>${x.verifs.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : ''}
       ${o.notes ? `<h2>Notes</h2><p class="notes">${esc(o.notes)}</p>` : ''}</div>`;
   }
 
@@ -601,6 +631,7 @@ export function installerLot17(c) {
         <label class="champ"><span>Dernière vérification</span><input name="libelle_verification" maxlength="40" value="${esc(f.libelle_verification || '')}" placeholder="${esc(pa?.libelle_verification || 'Dernière vérification')}"></label>
         <label class="champ"><span>Échéance</span><input name="libelle_echeance" maxlength="40" value="${esc(f.libelle_echeance || '')}" placeholder="${esc(pa?.libelle_echeance || 'Échéance')} (ex. Prochaine inspection)"></label>
         <p class="aide champ">Vide = libellé de la famille parente, sinon le libellé générique. L’échéance alimente les alertes « bientôt » (≤ ${RENOUVELER_AVANT_JOURS} j) et « expirée ».</p>
+        ${T.champFrequence(f, pa)}
         <fieldset class="champ large reg-champs"><legend>Champs spécifiques</legend>
           ${pa && (pa.champs_specifiques || []).length ? `<p class="aide">Hérités de ${esc(pa.nom)} : ${pa.champs_specifiques.map(ch => esc(ch.libelle)).join(', ')}.</p>` : ''}
           <ol>${(f.champs_specifiques || []).map(rangee).join('')}</ol>
@@ -628,7 +659,9 @@ export function installerLot17(c) {
         champs.push({ cle, libelle, type, obligatoire: li.querySelector('[data-ch-req]').checked, ...(type === 'liste' ? { options } : {}) });
       }
       const t = k => (fd.get(k) || '').toString().trim() || null;
-      const ligne = { nom: t('nom'), prefixe, parent_id, description: t('description'), libelle_reference: t('libelle_reference'),
+      const freq = T.lireFrequence(fd);
+      if (freq.erreur) { toast(freq.erreur); return false; }
+      const ligne = { ...freq, nom: t('nom'), prefixe, parent_id, description: t('description'), libelle_reference: t('libelle_reference'),
         libelle_verification: t('libelle_verification'), libelle_echeance: t('libelle_echeance'), champs_specifiques: champs, archivee: fd.get('archivee') === 'on' };
       const r = nouveau ? await sb.from('registre_familles').insert(ligne) : await sb.from('registre_familles').update(ligne).eq('id', f.id);
       if (r.error) { toast(messageErreur(r.error)); return false; }
@@ -693,5 +726,20 @@ export function installerLot17(c) {
       o => ouvrirObjet(o), o => o.etat === 'archive' ? 1 : 0]];
   }
 
-  return { actif, vues: { registre: vueRegistre }, complementReglages, ouvrirObjet, sources };
+  /* ---------- Liens directs #objet=NUMÉRO et #tag=NUMÉRO (lot 21) ---------- */
+  // #objet= : bouton « Ouvrir dans ORBITE » de la page du tag. #tag= : QR code « Écrire depuis mon téléphone ».
+  // Renvoie true si le lien a été pris en charge (l’adresse est alors nettoyée).
+  function lienDirect(hash) {
+    const m = /^(objet|tag)=(.+)$/.exec(hash || ''); if (!m) return false;
+    let num = ''; try { num = decodeURIComponent(m[2]).trim().toUpperCase(); } catch { return false; }
+    history.replaceState(null, '', location.pathname + '#registre');
+    if (!actif()) { toast('Le registre demande sa migration Supabase.'); return true; }
+    const o = S.regObjets.find(x => x.numero_enregistrement.toUpperCase() === num);
+    S.vue = 'registre'; S.filtres = {}; rendre();
+    if (!o) { toast(`Aucun objet ${num} au registre.`); return true; }
+    ouvrirObjet(o, { tag: m[1] === 'tag' });
+    return true;
+  }
+
+  return { actif, vues: { registre: vueRegistre }, complementReglages, ouvrirObjet, sources, lienDirect };
 }
