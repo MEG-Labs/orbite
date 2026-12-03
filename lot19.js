@@ -1317,6 +1317,7 @@ export function installerLot19(c) {
         <p class="aide champ large">Titulaire, décoration, date, sphère, échelon, début de période et objet sont figés : pour les corriger, annule l’attribution (motif obligatoire) et crée-en une nouvelle.</p>
       </div>
       <div class="pied">${a.annulee ? '' : '<button type="button" class="btn danger gauche" data-annuler>Annuler l’attribution…</button>'}
+        ${!a.annulee && c.sceauActif?.() ? '<button type="button" class="btn" data-acte-scelle title="Acte d’attribution imprimable, avec le sceau du Centre (consigné)">🖨 Acte scellé</button>' : ''}
         <button type="button" class="btn" data-fermer>Fermer</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async fd => {
       const fait = (fd.get('fait_justificatif') || '').toString().trim();
@@ -1327,6 +1328,9 @@ export function installerLot19(c) {
     });
     dlg.querySelector('[data-ouvrir-pers]').onclick = () => { if (p) { dlg.close(); ouvrirPersonne(p); } };
     const an = dlg.querySelector('[data-annuler]'); if (an) an.onclick = () => { dlg.close(); ouvrirAnnulation(a, apres); };
+    // Lot 23 : acte d’attribution scellé (sceau du Centre daté de l’attribution, apposition consignée).
+    const as = dlg.querySelector('[data-acte-scelle]');
+    if (as) as.onclick = () => c.acteScelle(a, d, p, [['Sphère', libSphere(a.sphere)], ['Échelon', a.echelon || ''], ['Rang', a.annulee ? '' : libRang(a, rang)], [d.champObjet || 'Objet', a.objet_reference || '']]);
   }
 
   /* =====================================================================

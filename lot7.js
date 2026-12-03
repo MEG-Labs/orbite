@@ -108,7 +108,7 @@ export function installerLot7(c) {
       return `<li class="ligne decision" data-note-dec="${d.n.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div>
         <div class="titre">${esc(d.texte.charAt(0).toUpperCase() + d.texte.slice(1))}</div>
         <div class="meta">${p ? `<span>${tk('projets', p)}${esc(p.titre)}</span>` : ''}<span>${tk('notes', d.n)}${esc(d.n.type === 'Décision' ? 'Note de décision' : d.n.titre)}</span></div></div>
-        <div class="droite">${d.n.date ? esc(jourDate(d.n.date)) : ''}</div></li>`;
+        <div class="droite">${d.n.date ? esc(jourDate(d.n.date)) : ''}${c.registreDecisions?.() ? `<br><button type="button" class="btn discret" data-consigner="${d.n.id}" data-texte="${esc(d.texte)}" title="Créer la décision DCS au registre du Centre, pré-remplie">Consigner au registre →</button>` : ''}</div></li>`;
     }).join('');
     return `<div class="outils"><input type="search" id="qd" placeholder="Chercher une décision" value="${esc(f.qd || '')}" aria-label="Chercher une décision">
         <select id="projetDec" aria-label="Projet"><option value="">Tous les projets</option>${projets.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.titre)}</option>`).join('')}</select></div>
@@ -119,13 +119,18 @@ export function installerLot7(c) {
   function vueEngagements(v) {
     const onglet = S.filtres.onglet === 'decisions' ? 'decisions' : 'promesses';
     const { sous, html: corps } = onglet === 'promesses' ? vuePromesses()
-      : { sous: 'Les décisions prises en réunion, lues dans le Carnet. Toucher une décision ouvre sa note.', html: vueDecisions() };
-    v.innerHTML = `<div class="entete-vue"><div><h1>${onglet === 'promesses' ? 'Ce que j’ai promis' : 'Registre des décisions'}</h1><p class="sous-titre">${sous}</p></div>
+      : { sous: 'Les décisions prises en réunion, lues dans le Carnet. Toucher une décision ouvre sa note; « Consigner au registre » en fait une décision DCS (module Décisions).', html: vueDecisions() };
+    v.innerHTML = `<div class="entete-vue"><div><h1>${onglet === 'promesses' ? 'Ce que j’ai promis' : 'Décisions des notes'}</h1><p class="sous-titre">${sous}</p></div>
       <div class="onglets" role="tablist"><button data-onglet="promesses" aria-pressed="${onglet === 'promesses'}">Mes promesses</button><button data-onglet="decisions" aria-pressed="${onglet === 'decisions'}">Décisions</button></div></div>
       ${!colonnePromis() && onglet === 'promesses' ? `<div class="bloc signal"><header><h2>Migration à exécuter</h2></header>${vide('Exécute supabase/migrations/20261113_engagements.sql dans Supabase › SQL Editor pour activer « Promis à ».')}</div>` : ''}
       ${corps}`;
     v.querySelectorAll('[data-onglet]').forEach(b => b.onclick = () => { S.filtres = { onglet: b.dataset.onglet }; rendre(); });
     v.querySelectorAll('[data-aller-deleg]').forEach(b => b.onclick = () => { S.vue = 'delegations'; S.filtres = {}; history.replaceState(null, '', '#delegations'); rendre(); window.scrollTo(0, 0); });
+    v.querySelectorAll('[data-consigner]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const n = parId(S.notes, b.dataset.consigner);
+      c.consignerDecision({ titre: b.dataset.texte, date: n?.date, note_id: n?.id, projet_id: n?.projet_id });
+    });
     v.querySelectorAll('[data-note-dec]').forEach(el => {
       const go = () => c.ficheNote(parId(S.notes, el.dataset.noteDec));
       el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };

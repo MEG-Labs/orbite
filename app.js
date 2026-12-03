@@ -18,6 +18,8 @@ import { installerLot17 } from './lot17.js';
 import { installerLot18 } from './lot18.js';
 import { installerLot19 } from './lot19.js';
 import { installerLot20 } from './lot20.js';
+import { installerLot23 } from './lot23.js'; // lot 23 : décisions, dossiers, sceau
+import { installerLot24 } from './lot24.js'; // lot 24 : rapports du Centre
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -34,7 +36,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -53,7 +55,9 @@ const MODULES = [
   { k: 'routines', l: 'Routines', g: 'Vie' },
   { k: 'carnet', l: 'Carnet', g: 'Repères' },
   { k: 'parties', l: 'Parties prenantes', g: 'Repères' },
-  { k: 'registre', l: 'Registre', g: 'Repères', principal: true }, // barre du bas sur mobile : Accueil, Agenda, Projets, Registre (+ Plus)
+  { k: 'registre', l: 'Registre', g: 'Repères', principal: true },
+  { k: 'decisions', l: 'Décisions', g: 'Repères' }, // lot 23 : registre des décisions du Centre
+  { k: 'rapports', l: 'Rapports', g: 'Repères' }, // lot 24 : rapports trimestriels et annuels // barre du bas sur mobile : Accueil, Agenda, Projets, Registre (+ Plus)
   { k: 'bacs', l: 'Bacs à sable', g: 'Repères' },
   { k: 'reglages', l: 'Réglages', g: 'Repères' },
 ];
@@ -130,6 +134,8 @@ const ICONES = {
   feuille: '<rect x="4" y="3" width="16" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h5M8 16h3" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="16.5" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 15v1.6l1 .8" stroke="currentColor" stroke-width="1.4"/>',
   bacs: '<path d="M3 14h18l-2 6H5zM6 14l1.5-6h9L18 14" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   registre: '<path d="M3 12V3h9l9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.6" fill="currentColor"/><path d="M10 14l4-4M12.5 16.5l4-4" stroke="currentColor" stroke-width="1.6"/>',
+  decisions: '<path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10h7M9 14h7M9 18h4" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="18" r="2.2" fill="currentColor"/>',
+  rapports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   moins: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
@@ -177,6 +183,12 @@ async function charger() {
     pointsSemaines: sb.from('projets_points_semaines').select('*').order('semaine', { ascending: false }).limit(60).then(r => r.error ? { data: null } : r),
     regCompteurs: sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero').then(r => r.error ? { data: null } : r),
     // Lot 21 : vérifications des objets du registre. Table absente (migration 20261206 pas encore faite) → null : sections Tag et Vérifications masquées.
+    // Lot 23-24 : bureaucratie du Centre. Tables absentes (migration 20261208 pas encore faite) → null : modules en attente.
+    decisions: sb.from('decisions').select('*').then(r => r.error ? { data: null } : r),
+    decisionsLiens: sb.from('decisions_liens').select('*').then(r => r.error ? { data: null } : r),
+    sceaux: sb.from('sceaux_apposes').select('*').order('date_apposition', { ascending: false }).limit(1000).then(r => r.error ? { data: null } : r),
+    rapports: sb.from('rapports').select('*').order('periode_debut', { ascending: false }).then(r => r.error ? { data: null } : r),
+    gradesHist: sb.from('personnes_grades_historique').select('*').then(r => r.error ? { data: null } : r),
     regVerifs: sb.from('registre_verifications').select('*').order('date_verification', { ascending: false }).limit(5000).then(r => r.error ? { data: null } : r),
     // Lot 19 : registre d’attribution des décorations. Table absente (migration pas encore faite) → null : message dans la vue.
     decoAttributions: sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false }).then(r => r.error ? { data: null } : r),
@@ -332,7 +344,7 @@ function rendre() {
   $('#deco').onclick = async () => { await sb.auth.signOut(); };
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues,
+  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues,
     reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
@@ -938,7 +950,7 @@ function vueProjets(v) {
     <h1>Projets et objectifs</h1><p class="sous-titre">Avancement, tâches et santé de chaque projet.</p>
     <div class="outils">${ongletsStatut}<button class="btn" id="pointProjets" title="Où en sont tous les projets actifs (pop-up du lundi)">📋 Point projets</button><button class="btn primaire" id="nouveauProjet">Nouveau projet</button></div>
     ${L8.barreAffichage()}
-    ${kanban ? L8.kanban() : `<div class="cartes-projets">${projets.map(carteProjet).join('') || '<div class="bloc"><div class="vide">Aucun projet dans ce statut.</div></div>'}</div>`}`;
+    ${kanban ? L8.kanban() : aff.mode === 'dossiers' ? L23.tableDossiers(projets) : `<div class="cartes-projets">${projets.map(carteProjet).join('') || '<div class="bloc"><div class="vide">Aucun projet dans ce statut.</div></div>'}</div>`}`;
   v.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { S.filtres.statutProjet = b.dataset.sp; rendre(); });
   $('#pointProjets').onclick = () => L18.ouvrir();
   $('#nouveauProjet').onclick = () => ouvrirProjet({ statut: 'Actif', nature: 'Projet ponctuel', niveau: 'Projet' });
@@ -958,9 +970,10 @@ function vueProjet(v) {
   ].filter(x => x[1]);
   v.innerHTML = `
     <div class="outils"><button class="btn discret" id="retour">‹ Projets</button></div>
+    ${L23.bandeauClos(p)}
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:start;flex-wrap:wrap">
       <div><h1>${tk('projets', p)}${esc(p.titre)}</h1><p class="sous-titre">${det.map(([k, val]) => `${k} : ${esc(val)}`).join(' · ')}</p></div>
-      <div style="display:flex;gap:8px"><button class="btn" id="modifierProjet">Modifier</button><button class="btn primaire" id="ajoutAction">Ajouter une action</button></div>
+      <div style="display:flex;gap:8px"><button class="btn" id="modifierProjet">Modifier</button>${L23.estClos(p) ? '' : '<button class="btn primaire" id="ajoutAction">Ajouter une action</button>'}</div>
     </div>
     <div class="grille">
       <div class="colonne">
@@ -969,7 +982,7 @@ function vueProjet(v) {
         <section class="bloc"><header><h2>Actions ouvertes <span class="nb">${ouverts.length}</span></h2></header>${liste(ouverts, 'Aucune action ouverte.', { montrerProjet: false })}</section>
         ${fermes.length ? `<section class="bloc"><header><h2>Terminées et annulées <span class="nb">${fermes.length}</span></h2></header>${liste(fermes, '', { montrerProjet: false })}</section>` : ''}
       </div>
-      <div class="colonne">${carteProjet(p).replace('class="projet"', 'class="projet bloc"')}
+      <div class="colonne">${L23.blocsProjet(p)}${carteProjet(p).replace('class="projet"', 'class="projet bloc"')}
         ${enfants.length ? `<section class="bloc"><header><h2>Sous-projets</h2></header>${enfants.map(carteProjet).join('')}</section>` : ''}
         ${p.notes ? `<section class="bloc"><header><h2>Notes du projet</h2></header><div class="vide" style="color:var(--craie);white-space:pre-wrap">${esc(p.notes)}</div></section>` : ''}
         ${M.complementsProjet(p)}
@@ -978,7 +991,8 @@ function vueProjet(v) {
     </div>`;
   $('#retour').onclick = () => { S.vue = 'projets'; rendre(); };
   $('#modifierProjet').onclick = () => ouvrirProjet(p);
-  $('#ajoutAction').onclick = () => ouvrirAction({ type: 'Tâche', statut: 'À faire', projet_id: p.id, domaine_id: p.domaine_id });
+  L23.brancherProjet(v, p);
+  if ($('#ajoutAction')) $('#ajoutAction').onclick = () => ouvrirAction({ type: 'Tâche', statut: 'À faire', projet_id: p.id, domaine_id: p.domaine_id });
   M.brancherProjet(v, p);
   L.brancherLigneTemps(v, p);
 }
@@ -1790,6 +1804,7 @@ function ouvrirAction(a) {
 /* ---------- Fiche projet ---------- */
 function ouvrirProjet(p) {
   const nouveau = !p.id;
+  if (L23.estClos(p)) return L23.ouvrirDossierClos(p); // lot 23 : dossier clos = lecture seule
   const d = dialogueAvert(`<form>
     <div class="tete-d"><h2>${nouveau ? 'Nouveau projet' : 'Modifier le projet'}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
     <div class="corps">
@@ -1806,6 +1821,7 @@ function ouvrirProjet(p) {
       <label class="champ"><span>Budget prévu ($)</span><input type="number" step="0.01" name="budget_prevu" value="${p.budget_prevu ?? ''}"></label>
       <label class="champ large"><span>Résultat attendu</span><textarea name="resultat_attendu" placeholder="Quel changement concret doit être obtenu?">${esc(p.resultat_attendu)}</textarea></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>
+      ${L23.champsOuverture(p)}
     </div>
     <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" id="supprP">Supprimer</button>'}
       <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
@@ -1814,13 +1830,16 @@ function ouvrirProjet(p) {
     const ligne = { titre: fd.get('titre').trim(), statut: fd.get('statut'), nature: fd.get('nature'), niveau: fd.get('niveau'),
       priorite: fd.get('priorite') ? +fd.get('priorite') : null, debut: vide('debut'), cible: vide('cible'), domaine_id: vide('domaine_id'),
       responsable_id: vide('responsable_id'), parent_id: vide('parent_id'), budget_prevu: fd.get('budget_prevu') ? +fd.get('budget_prevu') : null,
-      resultat_attendu: vide('resultat_attendu'), notes: vide('notes') };
+      resultat_attendu: vide('resultat_attendu'), notes: vide('notes'), ...L23.lireOuverture(fd) };
     const r = nouveau ? await sb.from('projets').insert(ligne).select('id').single() : await sb.from('projets').update(ligne).eq('id', p.id);
     if (r.error) { toast('Échec : ' + r.error.message); return false; }
     toast(nouveau ? 'Projet créé' : 'Enregistré');
     try { await charger(); } catch (e) { toast('Projet enregistré, mais données non rechargées : ' + (e?.message || e)); }
     if (nouveau) { S.vue = 'projet'; S.projetId = r.data.id; }
     rendre();
+    // Lot 23 : passage à Terminé ou Annulé → acte de clôture du dossier.
+    const apres = parId(S.projets, nouveau ? r.data.id : p.id);
+    if (apres && L23.clotureDue(apres) && !['Terminé', 'Annulé'].includes(p.statut)) setTimeout(() => L23.ouvrirCloture(apres), 60);
   });
   const s = d.querySelector('#supprP');
   if (s) s.onclick = async () => {
@@ -2027,7 +2046,7 @@ M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens
 
 L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, dialogue, rafraichir, ouvert,
   rendre: () => rendre(), ouvrirAction, ouvrirPersonne, ficheNote: n => L9.ouvrirNote(n), ficheAchat: a => M.ficheAchat(a), meteo: () => METEO.donnees,
-  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => L17.sources() });
+  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources()] });
 
 X = installerExtras({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
   visible: a => L6.visible(a), boutonPlacer: () => L6.boutonPlacer() });
@@ -2036,7 +2055,7 @@ L6 = installerLot6({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, 
   charge: () => L.chargeDuJour(), minutesLocales: d => L.minutesLocales(d) });
 
 L7 = installerLot7({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, rafraichir, rendre: () => rendre(), liste, ouvert, enRetard,
-  ouvrirAction, ficheNote: n => L9.ouvrirNote(n), visible: a => L6.visible(a) });
+  ouvrirAction, ficheNote: n => L9.ouvrirNote(n), visible: a => L6.visible(a), consignerDecision: x => L23.consigner(x), registreDecisions: () => L23.actif() });
 
 L9 = installerLot9({ sb, S, esc, toast, parId, aujourdhui, jourDate, cleJour, fmtHeure, rafraichir, rendre: () => rendre(), liste, ouvert, ico, MODULES, dialogue, opts,
   ouvrirPersonne, ouvrirDomaine, ouvrirAction, ficheUnite: u => M.ficheUnite(u), vueOrganigramme: v => M.vues.organigramme(v),
@@ -2059,9 +2078,11 @@ L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPerso
   texteDecorations: id => L19.texteDecorations(id), htmlDecorations: id => L19.htmlDecorations(id) }); // lot 19 : décorations dans le .txt et l’impression
 L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, ouvrirAction, compagnies: () => L9.compagnies() });
 L18 = installerLot18({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, sante, PRIOS });
-L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne });
+L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne, acteScelle: (...x) => L23.imprimerAttribution(...x), sceauActif: () => L23.actif() });
 L20 = installerLot20({ sb, S, esc, toast, rendre: () => rendre(), fermerPresentation: () => L12.fermer(),
   ouvrirReglages: () => { S.vue = 'reglages'; S.filtres = { cible: 'blocSpotify' }; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocSpotify')?.scrollIntoView({ block: 'start' }), 300); } });
+L23 = installerLot23({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, ouvrirProjet: p => ouvrirProjet(p) });
+L24 = installerLot24({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), lot23: () => L23 });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

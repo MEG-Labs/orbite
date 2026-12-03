@@ -1645,3 +1645,45 @@ div.deco-blocage p { margin: 0; }
 h1 .tk, h2 .tk, h3 .tk, .tete-d .tk { font-size: .62em; vertical-align: .25em; }
 .ferme .tk, .passe .tk { opacity: .7; }
 html[data-theme^="registre40"] .tk { font-family: var(--sans); font-weight: 400; border-style: dotted; text-transform: none; }
+
+/* ---------- Lots 23-24 : décisions, dossiers, sceau, rapports ---------- */
+.ligne-dcs { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 12px; align-items: start; cursor: pointer; }
+.dcs-num { font-weight: 700; color: var(--craie); padding-top: 1px; }
+@media (max-width: 640px) { .ligne-dcs { grid-template-columns: minmax(0, 1fr) auto; } .ligne-dcs .dcs-num { grid-column: 1 / -1; } }
+.choix-radios { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 4px; }
+.choix-radios label { display: inline-flex; gap: 6px; align-items: center; }
+.dcs-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.dcs-chip .btn.discret { padding: 0 2px; }
+.signe-centre { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.signe-centre svg { flex: none; }
+.bandeau-clos { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border: 1px solid var(--jaune); color: var(--jaune); }
+.acte-dl { margin: 0; padding: 10px 16px 12px; display: grid; grid-template-columns: minmax(90px, 36%) minmax(0, 1fr); gap: 6px 14px; }
+.acte-dl dt { color: var(--brume); font-size: 12.5px; padding-top: 2px; }
+.acte-dl dd { margin: 0; font-family: var(--sans); overflow-wrap: anywhere; }
+.tableau-dossiers tr[data-projet] { cursor: pointer; }
+.tableau-dossiers tr[data-projet]:hover td { background: var(--coque-2); }
+dialog.dialogue-rapport { width: min(940px, 96vw); max-width: none; }
+dialog.dialogue-rapport .corps { grid-template-columns: 1fr; }
+.apercu-rapport { overflow: auto; }
+.bloc > header .sceau-reduit { flex: none; }
+/* Page d’acte (décision, clôture, attribution, rapport) : papier clair à l’écran comme à l’impression. */
+.acte-papier { background: #f6f1e4; color: #222; padding: 30px 36px 24px; max-width: 820px; font: 14px/1.5 Georgia, "Times New Roman", serif; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.acte-papier h2, .acte-papier h3 { color: #111 !important; font-family: Georgia, serif !important; text-transform: none !important; letter-spacing: 0 !important; border: 0 !important; display: block; }
+.acte-papier h3 { margin: 16px 0 4px; font-size: 15px; border-bottom: 1px solid #bbb !important; padding-bottom: 2px; }
+.acte-tete { display: flex; justify-content: space-between; align-items: end; gap: 12px; border-bottom: 3px double #333; padding-bottom: 8px; letter-spacing: .06em; }
+.acte-tete span { font-size: 12px; letter-spacing: .02em; color: #555; }
+.acte-num { font: 700 22px "Courier New", monospace; color: #111; white-space: nowrap; }
+.acte-titre { font-size: 20px; margin: 16px 0 8px; }
+.acte-table { width: 100%; border-collapse: collapse; margin: 4px 0; }
+.acte-table th { text-align: left; width: 30%; vertical-align: top; padding: 4px 10px 4px 0; font-weight: 600; color: #444; }
+.acte-table td { padding: 4px 0; border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }
+.acte-table.comparatif th:not(:first-child), .acte-table.comparatif td { width: auto; text-align: right; padding-right: 10px; }
+.acte-pied { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-top: 22px; padding-top: 12px; border-top: 1px solid #bbb; font-size: 13px; }
+.acte-pied span { color: #666; }
+.acte-pied .sceau { flex: none; }
+.acte-filigrane { text-align: center; color: #b33; font: 700 13px "Courier New", monospace; letter-spacing: .25em; border: 2px solid #b33; padding: 4px; transform: rotate(-1deg); margin: 14px 0 4px; }
+.aide-papier { color: #666; }
+.mot-papier { white-space: pre-wrap; }
+.bilan-papier { margin: 6px 0; padding: 6px 10px; border-left: 3px solid #bbb; font-size: 13.5px; }
+.deux-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media print { #impressionFiche .acte-papier { box-shadow: none; max-width: none; padding: 0; background: #fff; } }

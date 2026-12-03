@@ -377,13 +377,14 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
       ['Trajets', S.trajets || [], t => [numero('trajets', t), t.titre, t.enfants, t.depart, t.destination, t.responsable], t => avecNumero('trajets', t, t.titre), t => [t.date_heure ? jourDate(cleJour(t.date_heure)) : '', t.statut].filter(Boolean).join(' · '), () => aller('transports')],
       ['Interventions (véhicules)', S.interventions || [], i => [numero('interventions', i), i.titre, i.notes], i => avecNumero('interventions', i, i.titre), i => [i.date && jourDate(i.date), parId(S.vehicules || [], i.vehicule_id)?.nom].filter(Boolean).join(' · '), () => aller('vehicules')],
       ['Bacs à sable', S.bacs || [], b => [numero('bacs_sable', b), b.nom, b.description, (b.mots_cles || []).join(' ')], b => avecNumero('bacs_sable', b, b.nom), b => parId(S.personnes, b.proprietaire_id)?.nom || 'Sans propriétaire', () => aller('bacs')],
-      ...(c.sourcesRegistre ? c.sourcesRegistre() : []), // lot 17 : objets du registre (numéro, référence externe, libellé, champs)
+      ...(c.sourcesRegistre ? c.sourcesRegistre() : []), // lot 17 (objets), lot 23 (décisions), lot 24 (rapports) : objets du registre (numéro, référence externe, libellé, champs)
     ];
   }
   function aller(vue) { S.vue = vue; S.filtres = {}; c.rendre(); }
   // Lot 22 : table de chaque groupe de résultats, pour reconnaître un numéro de ticket tapé (386, #386, TCH-0386, prj 12).
   const TABLE_GROUPE = { 'Actions et événements': 'actions', 'Projets': 'projets', 'Notes': 'notes', 'Achats': 'achats', 'Livres': 'livres',
-    'Abonnements': 'abonnements', 'Trajets': 'trajets', 'Interventions (véhicules)': 'interventions', 'Bacs à sable': 'bacs_sable' };
+    'Abonnements': 'abonnements', 'Trajets': 'trajets', 'Interventions (véhicules)': 'interventions', 'Bacs à sable': 'bacs_sable',
+    'Décisions': 'decisions', 'Rapports': 'rapports' }; // lot 23-24
   function chercher(q) {
     const mots = norm(q).split(/\s+/).filter(Boolean);
     if (!mots.length) return [];
@@ -412,7 +413,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   function ouvrirRecherche() {
     if (document.querySelector('dialog.recherche')) return;
     const d = dialogue(`<form class="form-recherche" role="search">
-      <div class="tete-d"><input type="search" name="q" id="rq" placeholder="Chercher partout : tâche, personne, note, n° de ticket (TCH-0386), n° d’objet…" autocomplete="off" aria-label="Chercher partout" autofocus>
+      <div class="tete-d"><input type="search" name="q" id="rq" placeholder="Chercher partout : tâche, personne, note, n° (TCH-0386, PRJ-2026-012, DCS-2026-004)…" autocomplete="off" aria-label="Chercher partout" autofocus>
         <button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps resultats" id="rres" role="listbox"><p class="aide">Tape au moins deux lettres. Entrée ouvre le premier résultat · Échap ferme.</p></div>
     </form>`, () => { const p = d.querySelector('[data-r]'); if (p) p.click(); return false; });

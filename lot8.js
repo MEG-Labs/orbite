@@ -74,7 +74,7 @@ export function installerLot8(c) {
 
   function barreAffichage() {
     const a = affichage();
-    return `<div class="barre-affichage"><div class="onglets" role="group" aria-label="Affichage"><button data-mode-proj="cartes" aria-pressed="${a.mode === 'cartes'}">Cartes</button><button data-mode-proj="kanban" aria-pressed="${a.mode === 'kanban'}">Kanban</button></div>
+    return `<div class="barre-affichage"><div class="onglets" role="group" aria-label="Affichage"><button data-mode-proj="cartes" aria-pressed="${a.mode === 'cartes'}">Cartes</button><button data-mode-proj="kanban" aria-pressed="${a.mode === 'kanban'}">Kanban</button><button data-mode-proj="dossiers" aria-pressed="${a.mode === 'dossiers'}" title="N° de dossier, actes d’ouverture et de clôture">Dossiers</button></div>
       ${a.mode === 'kanban' ? `<label class="choix-groupe"><span>Regrouper par</span><select id="groupeKanban">${Object.entries(GROUPES).map(([k, g]) => `<option value="${k}" ${k === a.groupe ? 'selected' : ''}>${g.l}</option>`).join('')}</select></label>
         ${a.groupe === 'statut' ? `<label class="champ case"><input type="checkbox" id="kanbanTermines" ${S.filtres.kanbanTermines ? 'checked' : ''}><span>Inclure terminés et annulés</span></label>` : ''}
         <label class="champ case"><input type="checkbox" id="kanbanVides" ${a.masquerVides ? 'checked' : ''}><span>Masquer les colonnes vides</span></label>` : ''}</div>`;
