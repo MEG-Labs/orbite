@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap 💊 — ORBITE</title>
+<style>
+  :root {
+    --ardoise: #23201c;
+    --ardoise-clair: #2e2a24;
+    --laiton: #c9a227;
+    --creme: #f2ead9;
+    --creme-doux: #cbbfa5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ardoise);
+    color: var(--creme);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    text-align: center;
+    padding: 2rem 1.5rem;
+  }
+  .carte {
+    background: var(--ardoise-clair);
+    border: 1px solid var(--laiton);
+    border-radius: 20px;
+    padding: 3rem 2.5rem;
+    max-width: 26rem;
+    width: 100%;
+    box-shadow: 0 12px 40px rgba(0,0,0,.45);
+  }
+  .pilule { font-size: 7rem; line-height: 1; }
+  h1 {
+    font-size: 2.6rem;
+    margin: 1.2rem 0 .6rem;
+    color: var(--laiton);
+    letter-spacing: .02em;
+  }
+  p {
+    font-size: 1.35rem;
+    line-height: 1.5;
+    margin: .4rem 0;
+    color: var(--creme);
+  }
+  .heure {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--creme);
+  }
+  .fermer {
+    margin-top: 2rem;
+    font-size: 1rem;
+    color: var(--creme-doux);
+    opacity: .75;
+  }
+</style>
+</head>
+<body>
+  <div class="carte">
+    <div class="pilule">💊</div>
+    <h1 id="titre">Coché ✓</h1>
+    <p id="message">Médication enregistrée.</p>
+    <p class="heure" id="heure"></p>
+    <p class="fermer">Tu peux fermer cet onglet.</p>
+  </div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const etat = q.get("etat") || "coche";
+  const heure = q.get("heure") || "";
+  const titre = document.getElementById("titre");
+  const message = document.getElementById("message");
+  const heureEl = document.getElementById("heure");
+  if (etat === "deja") {
+    titre.textContent = "Déjà coché";
+    message.textContent = "Ton 💊 était déjà enregistré aujourd'hui. Rien à faire de plus.";
+  } else {
+    titre.textContent = "Coché ✓";
+    message.textContent = "Médication enregistrée dans ORBITE. Bonne journée, Marc.";
+  }
+  if (heure) heureEl.textContent = heure;
+</script>
+</body>
+</html>
