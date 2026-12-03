@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#23201c">
-<title>Objet — ORBITE</title>
+<title>Étiquette d’identification</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <!--
   ORBITE · Lot 21 : page ouverte par le tap sur un tag NFC (adresse écrite sur le tag : equipement.html?n=NUMÉRO).
@@ -311,15 +311,19 @@ async function demarrer() {
     $('pied').textContent = 'Aperçu de démonstration — données fictives, rien n’est enregistré.';
     afficher(); return;
   }
-  document.title = `${numero} — ORBITE`;
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
     document.querySelector('.barre').hidden = true; // quelqu’un sans connexion ORBITE : on n’affiche que le strict minimum
-    panneau(numero, 'Objet enregistré dans ORBITE.', 'Connecte-toi à ORBITE sur cet appareil pour voir la fiche et enregistrer une vérification. Après la connexion, la fiche s’ouvre dans ORBITE.',
-      urlOrbiteObjet(numero), 'Se connecter à ORBITE');
+    // Personne sans connexion (ex. quelqu’un qui scanne le tag par curiosité) : message générique, sans nom d’application.
+    // Le propriétaire garde un petit lien discret pour se connecter (la fiche s’ouvre ensuite dans ORBITE).
+    document.title = `Étiquette ${numero}`;
+    panneau('Étiquette d’identification', numero, 'Cet objet est identifié et suivi. Aucune action n’est requise.', urlOrbiteObjet(numero), 'Connexion propriétaire');
+    $('p-texte').style.cssText = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.6rem;font-weight:800;color:var(--or)';
+    $('p-lien').className = 'btn btn-petit'; $('p-lien').style.cssText = 'min-height:44px;font-size:.95rem;font-weight:600;opacity:.75';
     return;
   }
+  document.title = `${numero} — ORBITE`;
   try {
     const ok = await charger();
     if (!ok) { panneau(numero, 'Aucun objet ne porte ce numéro dans le registre.', 'Vérifie le tag : il a peut-être été écrit avec une faute, ou l’objet n’est pas encore créé.', './#registre', 'Ouvrir le registre'); return; }
