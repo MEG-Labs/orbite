@@ -12,6 +12,8 @@
 //                            registre_objets.donnees_specifiques.
 //   Échéance                 même mécanique que la validité des fiches personnes (etatValidite de lot15.js) :
 //                            « bientôt » à 30 jours ou moins, « expirée » après la date. Les objets archivés n’alertent plus.
+//                            Lot 21 : si la famille a une fréquence de vérification, « bientôt » commence au tiers de la
+//                            fréquence quand c’est moins de 30 jours (delaiAlerte de lot21.js; ex. fréquence 30 → 10 j).
 //   Propriétaire             à qui appartient l’objet : une fiche de Parties prenantes (personne, équipe ou compagnie),
 //                            avec la date « depuis ». Changer de propriétaire ajoute l’ancien à l’historique (déclencheur
 //                            prive.registre_objet_passation, table registre_proprietaires_historique; migration 20261202).
@@ -23,7 +25,7 @@
 // Où ça s’affiche : module « Registre » (Repères), Réglages › Registre, recherche globale (Ctrl K).
 import { etatValidite, dateLongue, RENOUVELER_AVANT_JOURS, telechargerTxt, imprimerHtml, aujourdhuiISO } from './lot15.js';
 // Lot 21 : tags NFC et vérifications (migration 20261206). Sans la migration, rien de ce lot n’apparaît.
-import { installerLot21 } from './lot21.js';
+import { installerLot21, frequenceDe, delaiAlerte } from './lot21.js';
 
 // ⚠ Garder identique à la contrainte registre_objets_etat de la migration.
 export const ETATS = [
@@ -138,7 +140,13 @@ export function installerLot17(c) {
 
   /* ---------- Échéances (mécanique des fiches personnes) ---------- */
   // etatValidite(du, au) attend une période : l’échéance d’un objet est une date seule, on la passe aux deux bouts.
-  const echeance = o => o?.date_echeance ? etatValidite(o.date_echeance, o.date_echeance) : null;
+  // Délai « bientôt » propre à l’objet : 30 j, ou le tiers de la fréquence de vérification de sa famille si c’est moins.
+  const delaiObjet = o => delaiAlerte(frequenceDe(S.regFamilles, o?.famille_id), RENOUVELER_AVANT_JOURS);
+  const echeance = o => {
+    const e = o?.date_echeance ? etatValidite(o.date_echeance, o.date_echeance) : null; if (!e) return null;
+    const delai = delaiObjet(o);
+    return { ...e, delai, statut: e.jours < 0 ? 'expiree' : e.jours <= delai ? 'bientot' : 'valide' };
+  };
   const alerte = o => { if (o.etat === 'archive') return null; const e = echeance(o); return e && e.statut !== 'valide' ? e : null; };
   function pastilleEch(o) {
     const e = echeance(o); if (!e) return '';
@@ -258,7 +266,7 @@ export function installerLot17(c) {
 
   function vueEcheances(z, alertes) {
     const l = alertes.slice().sort((a, b) => a.date_echeance.localeCompare(b.date_echeance));
-    z.innerHTML = `<p class="aide">Toutes familles confondues : échéances dépassées (« Expirée ») et échéances dans ${RENOUVELER_AVANT_JOURS} jours ou moins (« Bientôt »), triées par date. Les objets archivés n’y figurent pas.</p>
+    z.innerHTML = `<p class="aide">Toutes familles confondues : échéances dépassées (« Expirée ») et échéances dans ${RENOUVELER_AVANT_JOURS} jours ou moins, ou dans le tiers de la fréquence de vérification de la famille si c’est plus court (« Bientôt »), triées par date. Les objets archivés n’y figurent pas.</p>
       <section class="bloc"><header><h2>Échéances <span class="nb">${l.length}</span></h2></header>
       ${l.length ? `<table class="tableau tableau-registre">${entetesTableau()}<tbody>${l.map(ligneObjet).join('')}</tbody></table>` : '<div class="vide">Aucune échéance dépassée ni proche.</div>'}</section>`;
     brancherLignes(z);
@@ -630,7 +638,7 @@ export function installerLot17(c) {
         <label class="champ"><span>Référence externe</span><input name="libelle_reference" maxlength="40" value="${esc(f.libelle_reference || '')}" placeholder="${esc(pa?.libelle_reference || 'Référence externe')} (ex. N° de série)"></label>
         <label class="champ"><span>Dernière vérification</span><input name="libelle_verification" maxlength="40" value="${esc(f.libelle_verification || '')}" placeholder="${esc(pa?.libelle_verification || 'Dernière vérification')}"></label>
         <label class="champ"><span>Échéance</span><input name="libelle_echeance" maxlength="40" value="${esc(f.libelle_echeance || '')}" placeholder="${esc(pa?.libelle_echeance || 'Échéance')} (ex. Prochaine inspection)"></label>
-        <p class="aide champ">Vide = libellé de la famille parente, sinon le libellé générique. L’échéance alimente les alertes « bientôt » (≤ ${RENOUVELER_AVANT_JOURS} j) et « expirée ».</p>
+        <p class="aide champ">Vide = libellé de la famille parente, sinon le libellé générique. L’échéance alimente les alertes « bientôt » (≤ ${RENOUVELER_AVANT_JOURS} j, ou le tiers de la fréquence de vérification si c’est moins) et « expirée ».</p>
         ${T.champFrequence(f, pa)}
         <fieldset class="champ large reg-champs"><legend>Champs spécifiques</legend>
           ${pa && (pa.champs_specifiques || []).length ? `<p class="aide">Hérités de ${esc(pa.nom)} : ${pa.champs_specifiques.map(ch => esc(ch.libelle)).join(', ')}.</p>` : ''}

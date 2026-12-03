@@ -50,6 +50,12 @@ export function frequenceDe(familles, famille_id) {
   return f.frequence_verification_jours || p?.frequence_verification_jours || null;
 }
 
+// Délai d’alerte « Bientôt » d’une échéance : 30 jours par défaut (RENOUVELER_AVANT_JOURS de lot15.js), ramené au tiers de
+// la fréquence de vérification quand elle est plus courte (arrondi au jour supérieur, au moins 1 jour). Sans ça, un objet
+// vérifié tous les 30 jours serait « Bientôt » dès sa vérification. Ex. : fréquence 30 → 10 j; 7 → 3 j; 90 ou plus → 30 j.
+export const DELAI_ALERTE_DEFAUT = 30;
+export const delaiAlerte = (freq, defaut = DELAI_ALERTE_DEFAUT) => freq ? Math.min(defaut, Math.max(1, Math.ceil(freq / 3))) : defaut;
+
 // Action d’ORBITE créée pour un problème signalé. Elle arrive dans « À trier » (sans domaine) pour être classée.
 export function ligneActionProbleme(o, commentaire, source) {
   return {
@@ -289,7 +295,7 @@ export function installerLot21(c) {
     if (!actif()) return '';
     const herite = pa?.frequence_verification_jours;
     return `<label class="champ"><span>Fréquence de vérification (jours)</span><input type="number" name="frequence_verification_jours" min="1" max="3650" step="1" inputmode="numeric" value="${esc(f.frequence_verification_jours ?? '')}" placeholder="${herite ? `${herite} (hérité de ${esc(pa.nom)})` : 'Aucune'}">
-      <small class="aide">Ex. 30 = vérifier tous les 30 jours. Une vérification conforme met l’échéance à sa date + ce nombre de jours. ${pa ? 'Vide = celle de la famille parente.' : 'Vide = pas d’échéance automatique.'}</small></label>`;
+      <small class="aide">Ex. 30 = vérifier tous les 30 jours. Une vérification conforme met l’échéance à sa date + ce nombre de jours. L’alerte « Bientôt » commence au tiers de la fréquence avant l’échéance (30 → 10 j avant), au plus ${DELAI_ALERTE_DEFAUT} j. ${pa ? 'Vide = celle de la famille parente.' : 'Vide = pas d’échéance automatique.'}</small></label>`;
   }
   function lireFrequence(fd) {
     if (!actif()) return {};

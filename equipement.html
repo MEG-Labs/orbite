@@ -4,205 +4,223 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#23201c">
+<meta name="theme-color" content="#0B1F2A">
 <title>Étiquette d’identification</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <!--
   ORBITE · Lot 21 : page ouverte par le tap sur un tag NFC (adresse écrite sur le tag : equipement.html?n=NUMÉRO).
-  - Le tag ne contient AUCUN secret. Cette page réutilise la connexion ORBITE de l’appareil (même site, même session
-    Supabase dans le navigateur); la base ne montre l’objet qu’au compte propriétaire (RLS « proprio tout »).
-  - Sans connexion : on n’affiche que le numéro tapé et un bouton pour se connecter à ORBITE (puis la fiche s’y ouvre).
+  - Apparence : les MÊMES feuilles de style qu’ORBITE (styles.css + thèmes) et le même choix de thème (réglage
+    « orbite-theme » de l’appareil). Les composants sont ceux d’ORBITE (.bloc, .btn, .pastille, .reg-num, .aide) :
+    chaque thème (Ardoise & laiton, Opérations, Cyberpunk, Registre 40…) s’applique tout seul, sans copie de couleurs ici.
+  - Le tag ne contient AUCUN secret. La page réutilise la connexion ORBITE de l’appareil (même site, même session
+    Supabase); la base ne montre l’objet qu’au compte propriétaire (RLS « proprio tout »).
+  - Sans connexion (ex. un inconnu qui scanne le tag) : message générique sans nom d’application, aucune requête à la base.
   - ✓ Conforme / ⚠ Problème : une ligne dans registre_verifications (source « tag »). La base met à jour la dernière
     vérification, l’échéance (fréquence de la famille) et l’état. ⚠ Problème crée aussi une Action d’ORBITE.
+  - Jamais de « Chargement… » sans fin : si la page ne répond pas en 15 s, ou si un fichier ne se charge pas, un message
+    l’explique avec un bouton « Réessayer ».
   - ?n=DEMO : aperçu avec des données fictives, sans connexion ni écriture.
   Fonctions partagées avec ORBITE : lot21.js.
 -->
-<style>
-  :root {
-    --fond: #23201c; --carte: #2e2a24; --carte2: #26221d; --or: #c9a227; --or-doux: #e8c96a;
-    --creme: #f2ead9; --creme-doux: #cbbfa5; --ligne: #4a4335; --champ: #1e1b17;
-    --vert: #7fd08a; --vert-fond: #26382a; --rouge: #ff8a7a; --rouge-fond: #3d2622; --jaune: #f0c94f; --jaune-fond: #3a3220;
-  }
-  :root[data-clair] {
-    --fond: #efe8da; --carte: #fbf7ef; --carte2: #f4eee2; --or: #8a6b10; --or-doux: #8a6b10;
-    --creme: #2a241c; --creme-doux: #625846; --ligne: #d6cbb5; --champ: #fff;
-    --vert: #2f7a3a; --vert-fond: #e3f2e5; --rouge: #a8352a; --rouge-fond: #f8e3df; --jaune: #8a6400; --jaune-fond: #f7edcf;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; background: var(--fond); }
-  body { margin: 0; min-height: 100vh; background: var(--fond); color: var(--creme);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 18px 14px 40px; line-height: 1.45; }
-  main { max-width: 560px; margin: 0 auto; }
-  .carte { background: linear-gradient(180deg, var(--carte), var(--carte2)); border: 2px solid var(--or); border-radius: 16px; padding: 24px 20px 22px; box-shadow: 0 10px 34px rgba(0,0,0,.35); }
-  [hidden] { display: none !important; }
-  .numero { margin: 0; text-align: center; color: var(--or); font-weight: 800; letter-spacing: .03em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: clamp(2.1rem, 10vw, 3.2rem); line-height: 1.1; word-break: break-word; }
-  .libelle { margin: 12px 0 0; text-align: center; font-size: clamp(1.35rem, 6vw, 1.8rem); font-weight: 700; line-height: 1.25; }
-  .sous-titre { margin: 6px 0 0; text-align: center; color: var(--creme-doux); font-size: 1.05rem; }
-  .pastilles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
-  .pastille { border: 1.5px solid var(--or); color: var(--or); border-radius: 999px; padding: 6px 16px; font-size: 1rem; font-weight: 700; }
-  .pastille.rouge { border-color: var(--rouge); color: var(--rouge); background: var(--rouge-fond); }
-  .pastille.jaune { border-color: var(--jaune); color: var(--jaune); background: var(--jaune-fond); }
-  .pastille.vert { border-color: var(--vert); color: var(--vert); background: var(--vert-fond); }
-  .message { margin: 18px 0 0; border-radius: 12px; padding: 14px 16px; font-size: 1.1rem; font-weight: 600; text-align: center; white-space: pre-line; }
-  .message.ok { background: var(--vert-fond); border: 1.5px solid var(--vert); color: var(--vert); }
-  .message.err { background: var(--rouge-fond); border: 1.5px solid var(--rouge); color: var(--rouge); }
-  .message.info { background: var(--jaune-fond); border: 1.5px solid var(--jaune); color: var(--jaune); }
-  .actions { margin-top: 22px; display: grid; gap: 12px; }
-  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 64px; border-radius: 14px; font: inherit; font-size: 1.25rem; font-weight: 800;
-    text-align: center; cursor: pointer; padding: 14px; text-decoration: none; border: 2px solid var(--ligne); background: transparent; color: var(--creme); }
-  .btn:disabled { opacity: .55; cursor: wait; }
-  .btn-conforme { background: var(--vert-fond); border-color: var(--vert); color: var(--vert); min-height: 76px; font-size: 1.45rem; }
-  .btn-probleme { background: var(--rouge-fond); border-color: var(--rouge); color: var(--rouge); }
-  .btn-or { background: var(--or); border-color: var(--or); color: #1e1a10; }
-  :root[data-clair] .btn-or { color: #fff; }
-  .btn-petit { min-height: 52px; font-size: 1.05rem; font-weight: 700; }
-  textarea { width: 100%; min-height: 110px; background: var(--champ); color: var(--creme); border: 2px solid var(--ligne); border-radius: 12px; padding: 12px; font: inherit; font-size: 1.15rem; }
-  textarea:focus { outline: none; border-color: var(--or); }
-  .etiquette-zone { display: block; font-weight: 700; font-size: 1.05rem; margin: 18px 0 8px; }
-  .lignes { margin-top: 22px; border-top: 1px solid var(--ligne); }
-  .ligne { display: flex; flex-direction: column; gap: 2px; padding: 11px 2px; border-bottom: 1px solid var(--ligne); }
-  .ligne .et { color: var(--creme-doux); font-size: .88rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-  .ligne .va { font-size: 1.2rem; font-weight: 600; word-break: break-word; }
-  .ligne .rel { font-weight: 500; font-size: 1.05rem; color: var(--creme-doux); }
-  .rel.ok { color: var(--vert); } .rel.bientot { color: var(--jaune); } .rel.depassee { color: var(--rouge); }
-  h2 { font-size: .95rem; text-transform: uppercase; letter-spacing: .08em; color: var(--or-doux); margin: 24px 0 8px; }
-  .verifs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .verifs li { border: 1px solid var(--ligne); border-radius: 10px; padding: 9px 12px; font-size: 1.02rem; }
-  .verifs li.probleme { border-color: var(--rouge); }
-  .verifs .com { display: block; color: var(--creme-doux); font-size: .97rem; margin-top: 2px; }
-  .notes { margin-top: 18px; border: 1px dashed var(--or); border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; font-size: 1.05rem; }
-  .centre { text-align: center; padding: 18px 4px 6px; }
-  .centre .gros { font-size: 1.6rem; font-weight: 800; margin: 0 0 10px; }
-  .centre p { font-size: 1.1rem; color: var(--creme-doux); margin: 8px 0; }
-  .pied { margin-top: 16px; text-align: center; color: var(--creme-doux); font-size: .92rem; }
-  .pied a { color: var(--or-doux); }
-  /* Barre du haut : toujours une sortie vers ORBITE (la page peut s’ouvrir dans la fenêtre de l’app installée, sans barre d’adresse ni bouton retour). */
-  .barre { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; justify-content: space-between; align-items: center;
-    max-width: 560px; margin: -18px auto 14px; padding: 10px 0; background: var(--fond); }
-  .barre a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--ligne);
-    color: var(--creme); text-decoration: none; font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
-  .barre a.principal { border-color: var(--or); color: var(--or-doux); }
-</style>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme-cyberpunk.css" id="themeCss" media="not all">
+<link rel="stylesheet" href="theme-ardoise.css">
+<link rel="stylesheet" href="theme-operations.css">
+<link rel="stylesheet" href="theme-registre40.css">
 <script>
-  // Même thème que dans ORBITE sur cet appareil (réglage « orbite-theme ») : variantes « -clair » en clair, sinon sombre.
-  try { if (/-clair$/.test(localStorage.getItem('orbite-theme') || '')) document.documentElement.dataset.clair = '';
-    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--fond').trim() || '#23201c'; } catch (e) {}
+// Même thème qu’ORBITE sur cet appareil (copie du démarrage d’index.html : garder les deux identiques).
+(function () { var t = 'ardoise'; try { t = localStorage.getItem('orbite-theme') || t; } catch (e) {}
+  document.documentElement.dataset.theme = t;
+  if (t === 'cyberpunk') { document.getElementById('themeCss').media = 'all';
+    document.querySelector('meta[name=theme-color]').content = '#07060D'; }
+  var barre = { ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90', registre40: '#1f1a14', 'registre40-clair': '#cdb88c' }[t];
+  if (barre) document.querySelector('meta[name=theme-color]').content = barre; })();
+
+// Filet de sécurité : une erreur (fichier introuvable, script en panne) s’affiche au lieu d’un chargement sans fin.
+window.__echecTag = function (msg) {
+  var c = document.getElementById('chargement'); if (!c || c.hidden) return;
+  c.hidden = true;
+  var p = document.getElementById('erreur-chargement'); p.hidden = false;
+  document.getElementById('erreur-detail').textContent = msg || '';
+};
+// Erreurs de script seulement (une police ou une image qui ne se charge pas n’empêche pas la fiche de s’afficher).
+window.addEventListener('error', function (e) { if (e instanceof ErrorEvent || (e.target && e.target.tagName === 'SCRIPT')) window.__echecTag('Détail technique : ' + (e.message || 'fichier introuvable')); }, true);
+window.addEventListener('unhandledrejection', function (e) { window.__echecTag('Détail technique : ' + ((e.reason && e.reason.message) || e.reason || '')); });
+setTimeout(function () { window.__echecTag('La page n’a pas répondu en 15 secondes (réseau lent, ou ORBITE occupé dans une autre fenêtre).'); }, 15000);
 </script>
+<style>
+  [hidden] { display: none !important; }
+  /* Mise en page propre à la page du tag. Couleurs et polices : uniquement les variables du thème actif. */
+  main.tap { padding: 10px 14px 40px; max-width: 560px; margin: 0 auto; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  #fiche { grid-template-columns: minmax(0, 1fr); }
+  .tap-barre { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px;
+    max-width: 560px; margin: 0 auto; background: var(--nuit); }
+  main.tap .tap-barre .btn, .tap-barre .btn { min-height: 46px; display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+  .tap-charge { text-align: center; padding: 40px 0; font-size: 16px; }
+  .tap-tete { padding: 18px 16px 16px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+  .tap-sur { margin: 0; font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--brume); }
+  main.tap h1.tap-numero { margin: 0; font-size: clamp(30px, 9vw, 44px); line-height: 1.1; letter-spacing: .04em; color: var(--craie); word-break: break-word; white-space: normal; max-width: 100%; }
+  .tap-libelle { margin: 0; font: 400 20px/1.3 var(--sans); color: var(--craie); }
+  .tap-pastilles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  main.tap .tap-pastilles .pastille { font-size: 13px; padding: 2px 10px; }
+  .tap-corps { padding: 14px 16px 16px; display: grid; gap: 10px; }
+  main.tap .btn.tap-gros { width: 100%; min-height: 62px; font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  main.tap .btn.tap-moyen { width: 100%; min-height: 50px; font-size: 15px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .tap-corps textarea { width: 100%; min-height: 110px; font-size: 17px; padding: 10px; }
+  .tap-corps label { font: 700 14px/1.4 var(--mono); color: var(--craie); }
+  .tap-message { padding: 12px 14px; border: 1.5px solid var(--acier); background: var(--coque); color: var(--craie); font-size: 16px; white-space: pre-line; text-align: center; }
+  .tap-message.ok { border-color: var(--vert); color: var(--vert); background: color-mix(in srgb, var(--vert) 10%, var(--coque)); }
+  .tap-message.err { border-color: var(--rouge); color: var(--rouge); background: color-mix(in srgb, var(--rouge) 10%, var(--coque)); }
+  .tap-message.info { border-color: var(--jaune); color: var(--jaune); background: color-mix(in srgb, var(--jaune) 10%, var(--coque)); }
+  .tap-lignes { margin: 0; padding: 4px 16px 8px; }
+  .tap-lignes > div { padding: 10px 0; border-bottom: 1px solid var(--acier); }
+  html[data-theme^="registre40"] .tap-lignes > div { border-bottom: 1px dotted var(--trait-fort, var(--acier)); }
+  .tap-lignes > div:last-child { border-bottom: 0; }
+  .tap-lignes dt { font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--brume); }
+  .tap-lignes dd { margin: 2px 0 0; font: 400 17px/1.4 var(--sans); color: var(--craie); word-break: break-word; }
+  .tap-lignes dd .rel { color: var(--brume); font-size: 15px; }
+  .tap-lignes dd .rel.bientot { color: var(--jaune); } .tap-lignes dd .rel.depassee { color: var(--rouge); } .tap-lignes dd .rel.ok { color: var(--vert); }
+  .tap-notes { margin: 0 16px 14px; padding: 10px 12px; border: 1px dashed var(--acier); font: 400 16px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
+  .tap-verifs { list-style: none; margin: 0; padding: 10px 16px 14px; display: grid; gap: 6px; }
+  .tap-verifs li { padding: 7px 10px; border: 1px solid var(--acier); border-left: 4px solid var(--vert); font-size: 15px; }
+  .tap-verifs li.probleme { border-left-color: var(--rouge); }
+  .tap-verifs .res { font-weight: 700; } .tap-verifs li.conforme .res { color: var(--vert); } .tap-verifs li.probleme .res { color: var(--rouge); }
+  .tap-verifs .com { display: block; margin-top: 2px; font-family: var(--sans); color: var(--brume); white-space: pre-wrap; }
+  .tap-panneau { padding: 22px 16px; text-align: center; display: grid; gap: 10px; }
+  .tap-panneau p { margin: 0; }
+  .tap-panneau .titre { font: 700 20px/1.3 var(--mono); color: var(--craie); }
+  .tap-panneau .num { font-size: 28px; font-weight: 700; color: var(--craie); }
+  .tap-panneau .texte { font-size: 16px; color: var(--brume); }
+  .tap-pied { text-align: center; }
+</style>
 </head>
 <body>
-<nav class="barre" aria-label="Navigation">
-  <a class="principal" id="barre-retour" href="./">← ORBITE</a>
-  <a id="barre-fiche" href="./" hidden>Fiche complète ↗</a>
+<nav class="tap-barre" id="barre" aria-label="Navigation">
+  <a class="btn primaire" href="./">← ORBITE</a>
+  <a class="btn" id="barre-fiche" href="./" hidden>Fiche complète ↗</a>
 </nav>
-<main>
-  <div class="carte">
-    <p class="centre" id="chargement">Chargement de la fiche…</p>
+<main class="tap">
+  <p class="aide tap-charge" id="chargement">Chargement de la fiche…</p>
 
-    <!-- Fiche de l’objet -->
-    <section id="fiche" hidden>
-      <h1 class="numero" id="f-numero"></h1>
-      <p class="libelle" id="f-libelle"></p>
-      <p class="sous-titre" id="f-sous-titre"></p>
-      <div class="pastilles" id="f-pastilles"></div>
+  <!-- Chargement impossible : jamais d’attente sans fin -->
+  <section class="bloc" id="erreur-chargement" hidden>
+    <div class="tap-panneau">
+      <p class="titre">La fiche ne se charge pas</p>
+      <p class="texte">Vérifie le réseau du téléphone, puis réessaie. Si ORBITE est ouvert dans une autre fenêtre, ferme-la puis réessaie.</p>
+      <p class="aide" id="erreur-detail"></p>
+      <a class="btn primaire tap-moyen" href="" onclick="location.reload(); return false;">Réessayer</a>
+    </div>
+  </section>
 
-      <div class="message" id="message" role="status" aria-live="polite" hidden></div>
+  <!-- Fiche de l’objet -->
+  <div id="fiche" hidden style="display:none;gap:14px">
+    <section class="bloc tap-tete">
+      <p class="tap-sur" id="f-sur"></p>
+      <h1 class="reg-num tap-numero" id="f-numero"></h1>
+      <p class="tap-libelle" id="f-libelle"></p>
+      <div class="tap-pastilles" id="f-pastilles"></div>
+    </section>
 
-      <div class="actions" id="zone-verif">
-        <button type="button" class="btn btn-conforme" id="btn-conforme">✓ Conforme</button>
-        <button type="button" class="btn btn-probleme" id="btn-probleme">⚠ Signaler un problème</button>
+    <div class="tap-message" id="message" role="status" aria-live="polite" hidden></div>
+
+    <section class="bloc" id="bloc-verif">
+      <header><h2>Vérification</h2></header>
+      <div class="tap-corps" id="zone-verif">
+        <button type="button" class="btn primaire tap-gros" id="btn-conforme">✓ Conforme</button>
+        <button type="button" class="btn danger tap-gros" id="btn-probleme">⚠ Signaler un problème</button>
       </div>
-      <div id="zone-probleme" hidden>
-        <label class="etiquette-zone" for="probleme-texte">Qu’est-ce qui ne va pas ? (obligatoire)</label>
+      <div class="tap-corps" id="zone-probleme" hidden>
+        <label for="probleme-texte">Qu’est-ce qui ne va pas ? (obligatoire)</label>
         <textarea id="probleme-texte" maxlength="1000" placeholder="Ex. : anse fissurée, ne ferme plus."></textarea>
-        <div class="actions">
-          <button type="button" class="btn btn-probleme" id="btn-probleme-envoyer">Enregistrer le problème</button>
-          <button type="button" class="btn btn-petit" id="btn-probleme-annuler">Annuler</button>
-        </div>
-        <p class="pied">L’objet passera « En réparation » et une Action sera créée dans ORBITE.</p>
-      </div>
-
-      <div class="lignes" id="f-lignes"></div>
-      <div class="notes" id="f-notes" hidden></div>
-
-      <div id="f-historique" hidden>
-        <h2>Dernières vérifications</h2>
-        <ul class="verifs" id="f-verifs"></ul>
-      </div>
-
-      <div class="actions">
-        <a class="btn btn-petit" id="lien-orbite" href="./">Ouvrir la fiche dans ORBITE</a>
-        <a class="btn btn-petit" href="./">← Retour à ORBITE (accueil)</a>
+        <button type="button" class="btn danger tap-gros" id="btn-probleme-envoyer">Enregistrer le problème</button>
+        <button type="button" class="btn tap-moyen" id="btn-probleme-annuler">Annuler</button>
+        <p class="aide">L’objet passera « En réparation » et une Action sera créée dans ORBITE.</p>
       </div>
     </section>
 
-    <!-- Connexion, numéro inconnu, erreurs -->
-    <section id="panneau" hidden>
-      <div class="centre">
-        <p class="gros" id="p-titre"></p>
-        <p id="p-texte"></p>
-        <p id="p-aide"></p>
-      </div>
-      <div class="actions"><a class="btn btn-or btn-petit" id="p-lien" href="./">Ouvrir ORBITE</a></div>
+    <section class="bloc">
+      <header><h2>Fiche</h2></header>
+      <dl class="tap-lignes" id="f-lignes"></dl>
+      <div class="tap-notes" id="f-notes" hidden></div>
     </section>
+
+    <section class="bloc" id="f-historique" hidden>
+      <header><h2>Dernières vérifications</h2></header>
+      <ul class="tap-verifs" id="f-verifs"></ul>
+    </section>
+
+    <a class="btn tap-moyen" id="lien-orbite" href="./">Ouvrir la fiche complète dans ORBITE</a>
   </div>
-  <p class="pied" id="pied"></p>
+
+  <!-- Inconnu, numéro introuvable, réseau -->
+  <section class="bloc" id="panneau" hidden>
+    <div class="tap-panneau">
+      <p class="titre" id="p-titre"></p>
+      <p class="num reg-num" id="p-num"></p>
+      <p class="texte" id="p-texte"></p>
+      <a class="btn tap-moyen" id="p-lien" href="./"></a>
+    </div>
+  </section>
+  <p class="aide tap-pied" id="pied"></p>
 </main>
 
-<script type="module">
+<script type="module" onerror="window.__echecTag('Un fichier de la page est introuvable.')">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { enregistrerVerification, urlOrbiteObjet, frequenceDe, delaiAlerte, dateFr, heureFr, ecartJours, plusJoursISO, aujourdhuiMtl, RESULTATS, SOURCES, ETATS_LIB } from './lot21.js';
 
 const $ = id => document.getElementById(id);
-const brut = new URLSearchParams(location.search).get('n') || '';
-const numero = brut.trim().toUpperCase();
+const numero = (new URLSearchParams(location.search).get('n') || '').trim().toUpperCase();
 const DEMO = numero === 'DEMO';
 let sb = null, objet = null, familles = [], famille = null, parentFam = null, division = null, proprio = null, verifs = [];
 
+// État de l’objet → tampon d’ORBITE (mêmes couleurs que les statuts des tâches, dans chaque thème).
+const TAMPON_ETAT = { en_service: 'Terminé', en_reserve: 'À traiter', en_reparation: 'Bloqué', prete: 'En attente', archive: 'En pause' };
+const pastille = (texte, st) => { const s = document.createElement('span'); s.className = 'pastille' + (st && !/\s/.test(st) ? ' st-' + st : ''); if (st) s.dataset.st = st; s.textContent = texte; return s; };
+
 /* ---------- Affichage ---------- */
-function panneau(titre, texte, aide, lien, libLien) {
-  $('chargement').hidden = true; $('fiche').hidden = true; $('panneau').hidden = false;
-  $('p-titre').textContent = titre; $('p-texte').textContent = texte || ''; $('p-aide').textContent = aide || '';
-  $('p-lien').href = lien || './'; $('p-lien').textContent = libLien || 'Ouvrir ORBITE';
+function montrer(id) {
+  for (const x of ['chargement', 'erreur-chargement', 'fiche', 'panneau']) $(x).hidden = x !== id;
+  $('fiche').style.display = id === 'fiche' ? 'grid' : 'none';
 }
-function message(type, texte) { const m = $('message'); m.hidden = !texte; m.className = 'message ' + type; m.textContent = texte || ''; }
+function panneau({ titre, num = '', texte = '', lien = './', libLien = 'Ouvrir ORBITE', discret = false }) {
+  montrer('panneau');
+  $('p-titre').textContent = titre; $('p-num').textContent = num; $('p-num').hidden = !num; $('p-texte').textContent = texte;
+  $('p-lien').href = lien; $('p-lien').textContent = libLien; $('p-lien').className = 'btn tap-moyen' + (discret ? ' discret' : ' primaire');
+}
+function message(type, texte) { const m = $('message'); m.hidden = !texte; m.className = 'tap-message ' + (type || ''); m.textContent = texte || ''; }
 function ligne(et, va, rel, cls) {
-  const d = document.createElement('div'); d.className = 'ligne';
-  const e = document.createElement('span'); e.className = 'et'; e.textContent = et;
-  const v = document.createElement('span'); v.className = 'va'; v.textContent = va;
+  const d = document.createElement('div');
+  const t = document.createElement('dt'); t.textContent = et;
+  const v = document.createElement('dd'); v.textContent = va;
   if (rel) { const r = document.createElement('span'); r.className = 'rel ' + (cls || ''); r.textContent = ' — ' + rel; v.appendChild(r); }
-  d.append(e, v); $('f-lignes').appendChild(d);
+  d.append(t, v); $('f-lignes').appendChild(d);
 }
 const lib = (k, def) => famille?.[k] || parentFam?.[k] || def;
 
 function afficher() {
   const o = objet;
   document.title = `${o.numero_enregistrement} — ORBITE`;
-  $('chargement').hidden = true; $('panneau').hidden = true; $('fiche').hidden = false;
+  montrer('fiche');
+  const nomFam = famille ? (parentFam ? `${parentFam.nom} › ${famille.nom}` : famille.nom) : '';
+  $('f-sur').textContent = ['Registre', nomFam, division ? `${division.code} — ${division.nom}` : ''].filter(Boolean).join(' · ');
   $('f-numero').textContent = o.numero_enregistrement;
   $('f-libelle').textContent = o.libelle;
-  const nomFam = famille ? (parentFam ? `${parentFam.nom} › ${famille.nom}` : famille.nom) : '';
-  $('f-sous-titre').textContent = [nomFam, division ? `${division.code} — ${division.nom}` : ''].filter(Boolean).join(' · ');
 
-  // Pastilles : état + échéance.
+  // Tampons : état + échéance (délai « bientôt » = 30 j, ou le tiers de la fréquence si c’est moins, comme dans ORBITE).
+  const freq = DEMO ? 30 : frequenceDe(familles, o.famille_id), delai = delaiAlerte(freq);
+  const e = ecartJours(o.date_echeance), archive = o.etat === 'archive';
   const p = $('f-pastilles'); p.innerHTML = '';
-  const pastille = (t, c) => { const s = document.createElement('span'); s.className = 'pastille ' + (c || ''); s.textContent = t; p.appendChild(s); };
-  pastille(ETATS_LIB[o.etat] || o.etat, o.etat === 'en_reparation' ? 'rouge' : o.etat === 'archive' ? 'jaune' : '');
-  const e = ecartJours(o.date_echeance);
-  const freq = DEMO ? 30 : frequenceDe(familles, o.famille_id);
-  const delai = delaiAlerte(freq); // « bientôt » : 30 j, ou le tiers de la fréquence si c’est moins (comme dans ORBITE)
-  if (o.etat !== 'archive' && e !== null) {
-    if (e < 0) pastille(`Échéance dépassée de ${-e} j`, 'rouge');
-    else if (e <= delai) pastille(e === 0 ? 'Échéance aujourd’hui' : `Échéance dans ${e} j`, 'jaune');
+  p.appendChild(pastille(ETATS_LIB[o.etat] || o.etat, TAMPON_ETAT[o.etat]));
+  if (!archive && e !== null) {
+    if (e < 0) p.appendChild(pastille(`Échéance dépassée · ${-e} j`, 'Bloqué'));
+    else if (e <= delai) p.appendChild(pastille(e === 0 ? 'Échéance aujourd’hui' : `Échéance dans ${e} j`, 'En attente'));
   }
 
-  // Vérification : impossible sur un objet archivé.
-  const archive = o.etat === 'archive';
-  $('zone-verif').hidden = archive; if (archive) $('zone-probleme').hidden = true;
+  // Vérification impossible sur un objet archivé.
+  $('bloc-verif').hidden = archive;
   if (archive) message('info', 'Objet retiré / archivé : il ne se vérifie plus.');
 
-  // Lignes de la fiche.
   $('f-lignes').innerHTML = '';
   if (o.localisation) ligne('Localisation', o.localisation);
   if (proprio) ligne('Propriétaire', proprio.nom);
@@ -213,7 +231,6 @@ function afficher() {
   if (o.date_echeance) ligne(lib('libelle_echeance', 'Échéance'), dateFr(o.date_echeance),
     e < 0 ? `dépassée de ${-e} j` : e === 0 ? 'aujourd’hui' : `dans ${e} j`, e < 0 ? 'depassee' : e <= delai ? 'bientot' : 'ok');
   if (freq && !archive) ligne('Fréquence de vérification', `tous les ${freq} jours`, `conforme aujourd’hui → échéance le ${dateFr(plusJoursISO(aujourdhuiMtl(), freq))}`);
-  // Champs de la famille, avec leurs vrais libellés (famille parente d’abord, puis sous-famille).
   const champs = [...(parentFam?.champs_specifiques || []), ...(famille?.champs_specifiques || [])];
   const donnees = o.donnees_specifiques || {};
   for (const ch of champs) {
@@ -222,17 +239,29 @@ function afficher() {
   }
   $('f-notes').hidden = !o.notes; $('f-notes').textContent = o.notes || '';
 
-  // Historique.
   $('f-historique').hidden = !verifs.length;
   $('f-verifs').innerHTML = '';
   verifs.slice(0, 5).forEach(v => {
     const li = document.createElement('li'); li.className = v.resultat;
-    li.textContent = `${RESULTATS[v.resultat] || v.resultat} · ${dateFr(v.date_verification)}${v.cree_le ? ' à ' + heureFr(v.cree_le) : ''} (${SOURCES[v.source] || v.source})`;
+    const r = document.createElement('span'); r.className = 'res'; r.textContent = RESULTATS[v.resultat] || v.resultat;
+    li.append(r, ` · ${dateFr(v.date_verification)}${v.cree_le ? ' à ' + heureFr(v.cree_le) : ''} (${SOURCES[v.source] || v.source})`);
     if (v.commentaire) { const c = document.createElement('span'); c.className = 'com'; c.textContent = v.commentaire; li.appendChild(c); }
     $('f-verifs').appendChild(li);
   });
-  $('lien-orbite').href = urlOrbiteObjet(o.numero_enregistrement);
-  $('barre-fiche').href = urlOrbiteObjet(o.numero_enregistrement); $('barre-fiche').hidden = DEMO;
+  const lien = urlOrbiteObjet(o.numero_enregistrement);
+  $('lien-orbite').href = lien; $('barre-fiche').href = lien; $('barre-fiche').hidden = DEMO;
+}
+
+/* ---------- Connexion : verrou avec délai ---------- */
+// supabase-js protège la session par un verrou du navigateur partagé avec ORBITE. Si ORBITE est ouvert dans une autre
+// fenêtre (mise en veille par Android), ce verrou peut rester pris : sans délai, la page attendrait pour toujours.
+// Ici, après 3 s d’attente, la page continue sans le verrou.
+async function verrou(nom, _delai, fn) {
+  if (!navigator.locks?.request) return fn();
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 3000);
+  try { return await navigator.locks.request(nom, { signal: ac.signal }, async () => { clearTimeout(t); return fn(); }); }
+  catch (e) { if (e?.name === 'AbortError') return fn(); throw e; }
+  finally { clearTimeout(t); }
 }
 
 /* ---------- Données ---------- */
@@ -251,9 +280,8 @@ async function charger() {
   famille = familles.find(f => f.id === objet.famille_id) || null;
   parentFam = famille?.parent_id ? familles.find(f => f.id === famille.parent_id) : null;
   division = rd.data || null; proprio = rp.data || null;
-  if (rv.error) { verifs = []; message('err', 'La migration 20261206_registre_tags_verifications.sql n’a pas encore été exécutée dans Supabase : la vérification au tap n’est pas disponible.'); $('zone-verif').hidden = true; return 'sans-verifs'; }
-  verifs = rv.data || [];
-  return true;
+  verifs = rv.error ? [] : (rv.data || []);
+  return rv.error ? 'sans-verifs' : true;
 }
 
 /* ---------- Vérifications ---------- */
@@ -263,31 +291,26 @@ async function verifier(resultat) {
   const boutons = [$('btn-conforme'), $('btn-probleme'), $('btn-probleme-envoyer')];
   boutons.forEach(b => b.disabled = true);
   message('info', 'Enregistrement…');
+  let r;
   if (DEMO) {
-    await new Promise(r => setTimeout(r, 400));
-    verifs.unshift({ resultat, date_verification: aujourdhuiMtl(), cree_le: new Date().toISOString(), source: 'tag', commentaire: texte || null });
+    await new Promise(ok => setTimeout(ok, 400));
     objet.date_derniere_verification = aujourdhuiMtl();
     if (resultat === 'conforme') { objet.date_echeance = plusJoursISO(aujourdhuiMtl(), 30); if (objet.etat === 'en_reparation') objet.etat = 'en_service'; }
     else objet.etat = 'en_reparation';
-    finir(resultat, { action: resultat === 'probleme' ? { ref: 'démo' } : null });
-    boutons.forEach(b => b.disabled = false);
-    return;
+    r = { verif: { resultat, date_verification: aujourdhuiMtl(), cree_le: new Date().toISOString(), source: 'tag', commentaire: texte || null }, action: resultat === 'probleme' ? {} : null };
+  } else {
+    r = await enregistrerVerification(sb, objet, { resultat, commentaire: texte, source: 'tag' });
+    if (r.objet) objet = r.objet;
   }
-  const r = await enregistrerVerification(sb, objet, { resultat, commentaire: texte, source: 'tag' });
   boutons.forEach(b => b.disabled = false);
   if (r.erreur) { message('err', r.erreur); return; }
-  if (r.objet) objet = r.objet;
   verifs.unshift(r.verif);
-  finir(resultat, r);
-}
-function finir(resultat, r) {
-  $('zone-probleme').hidden = true; $('probleme-texte').value = ''; $('zone-verif').hidden = objet.etat === 'archive';
+  $('zone-probleme').hidden = true; $('zone-verif').hidden = false; $('probleme-texte').value = '';
   afficher();
   if (resultat === 'conforme') message('ok', `✓ Vérification enregistrée. Merci!${objet.date_echeance ? `\nProchaine échéance : ${dateFr(objet.date_echeance)}.` : ''}`);
   else message(r.avertissement ? 'err' : 'ok', `⚠ Problème enregistré.\nL’objet est « En réparation »${r.action ? ` et l’Action${r.action.ref ? ' #' + r.action.ref : ''} est créée dans ORBITE` : ''}.${r.avertissement ? '\n' + r.avertissement : ''}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-
 $('btn-conforme').onclick = () => verifier('conforme');
 $('btn-probleme').onclick = () => { $('zone-verif').hidden = true; $('zone-probleme').hidden = false; message('', ''); $('probleme-texte').focus(); };
 $('btn-probleme-annuler').onclick = () => { $('zone-probleme').hidden = true; $('zone-verif').hidden = false; };
@@ -296,8 +319,7 @@ $('btn-probleme-envoyer').onclick = () => verifier('probleme');
 /* ---------- Démarrage ---------- */
 async function demarrer() {
   if (!numero) {
-    panneau('Numéro manquant', 'Cette page s’ouvre normalement au tap sur un tag : l’adresse doit se terminer par ?n= suivi du numéro (ex. ?n=CAD-999-001).',
-      'Les tags s’écrivent depuis la fiche de l’objet dans ORBITE › Registre, section « Tag NFC ».', './', 'Ouvrir ORBITE');
+    panneau({ titre: 'Numéro manquant', texte: 'L’adresse doit se terminer par ?n= suivi du numéro (ex. ?n=CAD-999-001). Les tags s’écrivent depuis la fiche de l’objet dans ORBITE › Registre, section « Tag NFC ».' });
     const a = document.createElement('a'); a.href = '?n=DEMO'; a.textContent = 'Voir un exemple de fiche →'; $('pied').appendChild(a);
     return;
   }
@@ -311,29 +333,29 @@ async function demarrer() {
     $('pied').textContent = 'Aperçu de démonstration — données fictives, rien n’est enregistré.';
     afficher(); return;
   }
-  sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: verrou } });
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
-    document.querySelector('.barre').hidden = true; // quelqu’un sans connexion ORBITE : on n’affiche que le strict minimum
     // Personne sans connexion (ex. quelqu’un qui scanne le tag par curiosité) : message générique, sans nom d’application.
-    // Le propriétaire garde un petit lien discret pour se connecter (la fiche s’ouvre ensuite dans ORBITE).
+    // Le propriétaire garde un lien discret pour se connecter (la fiche s’ouvre ensuite dans ORBITE).
     document.title = `Étiquette ${numero}`;
-    panneau('Étiquette d’identification', numero, 'Cet objet est identifié et suivi. Aucune action n’est requise.', urlOrbiteObjet(numero), 'Connexion propriétaire');
-    $('p-texte').style.cssText = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.6rem;font-weight:800;color:var(--or)';
-    $('p-lien').className = 'btn btn-petit'; $('p-lien').style.cssText = 'min-height:44px;font-size:.95rem;font-weight:600;opacity:.75';
+    $('barre').hidden = true;
+    panneau({ titre: 'Étiquette d’identification', num: numero, texte: 'Cet objet est identifié et suivi. Aucune action n’est requise.',
+      lien: urlOrbiteObjet(numero), libLien: 'Connexion propriétaire', discret: true });
     return;
   }
   document.title = `${numero} — ORBITE`;
   try {
     const ok = await charger();
-    if (!ok) { panneau(numero, 'Aucun objet ne porte ce numéro dans le registre.', 'Vérifie le tag : il a peut-être été écrit avec une faute, ou l’objet n’est pas encore créé.', './#registre', 'Ouvrir le registre'); return; }
+    if (!ok) { panneau({ titre: 'Numéro inconnu', num: numero, texte: 'Aucun objet ne porte ce numéro dans le registre. Le tag a peut-être été écrit avec une faute, ou l’objet n’est pas encore créé.', lien: './#registre', libLien: 'Ouvrir le registre' }); return; }
     afficher();
+    if (ok === 'sans-verifs') { $('bloc-verif').hidden = true; message('err', 'La migration 20261206_registre_tags_verifications.sql n’a pas encore été exécutée dans Supabase : la vérification au tap n’est pas disponible.'); }
   } catch (e) {
     const reseau = !navigator.onLine || /fetch|network|load failed/i.test(e?.message || '');
-    panneau(numero, reseau ? 'Pas de réseau : la fiche ne peut pas être chargée.' : 'Erreur : ' + (e?.message || e), reseau ? 'Réessaie dès que le téléphone a du réseau (Wi-Fi ou données).' : '', location.href, 'Réessayer');
+    panneau({ titre: reseau ? 'Pas de réseau' : 'Erreur', num: numero, texte: reseau ? 'La fiche ne peut pas être chargée. Réessaie dès que le téléphone a du réseau (Wi-Fi ou données).' : 'Erreur : ' + (e?.message || e), lien: location.href, libLien: 'Réessayer' });
   }
 }
-demarrer();
+demarrer().catch(e => window.__echecTag('Détail technique : ' + (e?.message || e)));
 </script>
 </body>
 </html>
