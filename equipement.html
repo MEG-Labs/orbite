@@ -167,6 +167,7 @@ setTimeout(function () { window.__echecTag('La page n’a pas répondu en 15 sec
 <script type="module" onerror="window.__echecTag('Un fichier de la page est introuvable.')">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { numero as numeroTicket } from './tickets.js';
 import { enregistrerVerification, urlOrbiteObjet, frequenceDe, delaiAlerte, dateFr, heureFr, ecartJours, plusJoursISO, aujourdhuiMtl, RESULTATS, SOURCES, ETATS_LIB } from './lot21.js';
 
 const $ = id => document.getElementById(id);
@@ -308,7 +309,7 @@ async function verifier(resultat) {
   $('zone-probleme').hidden = true; $('zone-verif').hidden = false; $('probleme-texte').value = '';
   afficher();
   if (resultat === 'conforme') message('ok', `✓ Vérification enregistrée. Merci!${objet.date_echeance ? `\nProchaine échéance : ${dateFr(objet.date_echeance)}.` : ''}`);
-  else message(r.avertissement ? 'err' : 'ok', `⚠ Problème enregistré.\nL’objet est « En réparation »${r.action ? ` et l’Action${r.action.ref ? ' #' + r.action.ref : ''} est créée dans ORBITE` : ''}.${r.avertissement ? '\n' + r.avertissement : ''}`);
+  else message(r.avertissement ? 'err' : 'ok', `⚠ Problème enregistré.\nL’objet est « En réparation »${r.action ? ` et l’Action${numeroTicket('actions', r.action) ? ' ' + numeroTicket('actions', r.action) : ''} est créée dans ORBITE` : ''}.${r.avertissement ? '\n' + r.avertissement : ''}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 $('btn-conforme').onclick = () => verifier('conforme');

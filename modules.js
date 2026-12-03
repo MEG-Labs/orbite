@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // Modules ORBITE : véhicules, achats, abonnements, transports, bibliothèque, carnet, routines, revue, organigramme.
 export function installerModules(c) {
   const { sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, fmtHeure, versLocal, depuisLocal, dialogue, rafraichir, liste, ouvert, enRetard, manquants } = c;
@@ -75,7 +76,7 @@ export function installerModules(c) {
   function fiche({ titre, table, champs, ligne = {}, apres, avant, pied = '', supprimable = true }) {
     const nouveau = !ligne.id;
     const d = dialogue(`<form>
-      <div class="tete-d"><h2>${esc(titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="tete-d"><h2>${ligne.id ? tk(table, ligne) : ''}${esc(titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">${champs.map(f => f.section ? `<p class="section-fiche">${esc(f.section)}</p>` : champHTML(f, ligne[f.k])).join('')}${pied}</div>
       <div class="pied">${nouveau || !supprimable ? '' : '<button type="button" class="btn danger gauche" data-suppr>Supprimer</button>'}
         <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
@@ -156,7 +157,7 @@ export function installerModules(c) {
         <div class="colonne">
           ${bloc('Ce qui demande mon attention', attention.length, attention.length ? `<ul class="lignes">${attention.map(([e]) => ligneEntretien(e)).join('')}</ul>` : vide('Tout est à jour pour la période en cours.'))}
           ${bloc('Interventions et factures', S.interventions.length, S.interventions.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Intervention</th><th class="opt">Véhicule</th><th class="opt">Km</th><th>Coût</th></tr></thead><tbody>
-            ${S.interventions.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(i => `<tr data-inter="${i.id}"><td>${i.date ? esc(jourDate(i.date)) : '—'}</td><td>${esc(i.titre)}${i.statut !== 'Terminée' ? ' ' + pastille(i.statut) : ''}</td><td class="opt">${esc(parId(S.vehicules, i.vehicule_id)?.nom)}</td><td class="opt">${i.kilometrage ? i.kilometrage.toLocaleString('fr-CA') : ''}</td><td>${fmtArgent(i.cout_cad)}</td></tr>`).join('')}
+            ${S.interventions.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(i => `<tr data-inter="${i.id}"><td>${i.date ? esc(jourDate(i.date)) : '—'}</td><td>${tk('interventions', i)}${esc(i.titre)}${i.statut !== 'Terminée' ? ' ' + pastille(i.statut) : ''}</td><td class="opt">${esc(parId(S.vehicules, i.vehicule_id)?.nom)}</td><td class="opt">${i.kilometrage ? i.kilometrage.toLocaleString('fr-CA') : ''}</td><td>${fmtArgent(i.cout_cad)}</td></tr>`).join('')}
           </tbody></table>` : vide('Aucune intervention enregistrée.'))}
         </div>
         <div class="colonne">
@@ -239,9 +240,9 @@ export function installerModules(c) {
     const fait = a.statut === 'Reçu';
     return `<li class="ligne ${['Reçu', 'Annulé'].includes(a.statut) ? 'ferme' : ''}" data-achat="${a.id}" role="button" tabindex="0">
       <button class="coche ${fait ? 'fait' : ''}" data-recu="${a.id}" aria-label="${fait ? 'Remettre à acheter' : 'Marquer reçu'} : ${esc(a.item)}"></button>
-      <div><div class="titre">${esc(a.item)}</div><div class="meta">
+      <div><div class="titre">${tk('achats', a)}${esc(a.item)}</div><div class="meta">
         ${a.quantite ? `<span>${esc(a.quantite)} ${esc(a.unite || '')}</span>` : '<span class="retard">Quantité à préciser</span>'}
-        ${a.departement ? `<span>${esc(a.departement)}</span>` : ''}${p ? `<span>${esc(p.titre)}</span>` : ''}
+        ${a.departement ? `<span>${esc(a.departement)}</span>` : ''}${p ? `<span>${tk('projets', p)}${esc(p.titre)}</span>` : ''}
         ${a.priorite ? `<span class="retard">${esc(a.priorite)}</span>` : ''}${a.besoin_pour ? `<span>Pour le ${esc(jourDate(a.besoin_pour))}</span>` : ''}
         ${!['À acheter', 'Reçu'].includes(a.statut) ? pastille(a.statut) : ''}${a.budget_ligne_id ? '<span>budget</span>' : ''}${a.facture_chemin ? '<span>facture</span>' : ''}</div></div>
       <div class="droite">${fmtArgent(total)}</div></li>`;
@@ -335,12 +336,12 @@ export function installerModules(c) {
       </section>
       ${bientot.length ? bloc('Dans les 14 prochains jours', bientot.length, `<ul class="lignes">${bientot.map(a => {
         const da = deciderAvant(a);
-        return `<li class="ligne" data-abo="${a.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${esc(a.nom)}</div><div class="meta">
+        return `<li class="ligne" data-abo="${a.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${tk('abonnements', a)}${esc(a.nom)}</div><div class="meta">
           ${a.prochaine_facturation ? `<span>Facturation ${esc(jourDate(a.prochaine_facturation))}</span>` : ''}${a.fin_essai ? `<span class="retard">Fin d’essai ${esc(jourDate(a.fin_essai))}</span>` : ''}
           ${da && a.decision && a.decision !== 'Garder' ? `<span class="retard">Décider avant le ${esc(jourDate(da))}</span>` : ''}${a.decision ? pastille(a.decision, a.decision === 'Garder' ? 'st-Terminé' : 'st-À traiter') : ''}</div></div>
           <div class="droite">${fmtArgent(a.montant)}</div></li>`; }).join('')}</ul>`, '', 'signal') : ''}
       ${bloc('Tous mes abonnements', S.abonnements.length, `<table class="tableau"><thead><tr><th>Service</th><th>Montant</th><th class="opt">Fréquence</th><th>Prochaine</th><th class="opt">Statut</th><th class="opt">Décision</th></tr></thead><tbody>
-        ${lignes.map(a => `<tr data-abo="${a.id}"><td>${esc(a.nom)}${a.tarif_verifie ? '' : ' <span class="aide">tarif à vérifier</span>'}</td><td>${fmtArgent(a.montant) || '<span class="aide">À renseigner</span>'}</td>
+        ${lignes.map(a => `<tr data-abo="${a.id}"><td>${tk('abonnements', a)}${esc(a.nom)}${a.tarif_verifie ? '' : ' <span class="aide">tarif à vérifier</span>'}</td><td>${fmtArgent(a.montant) || '<span class="aide">À renseigner</span>'}</td>
           <td class="opt">${esc(a.frequence) || '<span class="aide">À renseigner</span>'}</td><td>${a.prochaine_facturation ? esc(jourDate(a.prochaine_facturation)) : a.date_fin ? 'Fin ' + esc(jourDate(a.date_fin)) : '—'}</td>
           <td class="opt">${esc(a.statut)}</td><td class="opt">${esc(a.decision || '')}</td></tr>`).join('')}</tbody></table>`)}`;
     $('#ajAbo').onclick = () => ficheAbonnement({ statut: 'Actif', devise: 'CAD', frequence: 'Mensuel', renouvellement: 'Automatique' });
@@ -377,10 +378,10 @@ export function installerModules(c) {
   function ligneTrajet(t) {
     return `<li class="ligne trajet ${t.statut === 'Annulé' ? 'ferme' : ''}" data-trajet="${t.id}">
       <div class="heure">${t.date_heure ? esc(fmtHeure.format(new Date(t.date_heure))) : '—'}</div>
-      <div><div class="titre">${esc(t.titre.split(' • ').pop())}</div><div class="meta">${t.enfants ? `<span>${esc(t.enfants)}</span>` : ''}${t.depart || t.destination ? `<span>${esc(t.depart || '?')} → ${esc(t.destination || '?')}</span>` : ''}${(() => { const e = c.conflitDe(t); return e ? `<span class="retard">${t.responsable ? 'Conflit' : 'Tu es pris'} : ${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>` : ''; })()}${(() => {
+      <div><div class="titre">${tk('trajets', t)}${esc(t.titre.split(' • ').pop())}</div><div class="meta">${t.enfants ? `<span>${esc(t.enfants)}</span>` : ''}${t.depart || t.destination ? `<span>${esc(t.depart || '?')} → ${esc(t.destination || '?')}</span>` : ''}${(() => { const e = c.conflitDe(t); return e ? `<span class="retard">${t.responsable ? 'Conflit' : 'Tu es pris'} : ${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>` : ''; })()}${(() => {
         // Événement de l’agenda qui correspond à ce trajet : rappel neutre, et attribution en un geste si personne n’est inscrit.
         const e = c.agendaDe(t); if (!e) return '';
-        return `<span class="a-agenda">À l’agenda : ${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>${!t.responsable && !['Fait', 'Annulé'].includes(t.statut) ? `<button class="btn discret btn-moi" data-moi="${t.id}">C’est moi</button>` : ''}`;
+        return `<span class="a-agenda">À l’agenda : ${tk('actions', e)}${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>${!t.responsable && !['Fait', 'Annulé'].includes(t.statut) ? `<button class="btn discret btn-moi" data-moi="${t.id}">C’est moi</button>` : ''}`;
       })()}</div></div>
       <div class="selecteurs">
         <select data-resp="${t.id}" aria-label="Responsable">${['', ...responsables()].map(r => `<option value="${esc(r)}" ${r === (t.responsable || '') ? 'selected' : ''}>${r ? esc(r) : 'Qui?'}</option>`).join('')}</select>
@@ -465,7 +466,7 @@ export function installerModules(c) {
   function carteLivre(l) {
     const pct = l.longueur && l.position ? Math.min(100, Math.round(100 * l.position / l.longueur)) : 0;
     return `<div class="projet" data-livre="${l.id}" role="button" tabindex="0">
-      <div class="tete"><span class="nom">${esc(l.titre)}</span>${l.note ? `<span class="etoiles" aria-label="${l.note} sur 5">${'★'.repeat(l.note)}${'☆'.repeat(5 - l.note)}</span>` : ''}</div>
+      <div class="tete"><span class="nom">${tk('livres', l)}${esc(l.titre)}</span>${l.note ? `<span class="etoiles" aria-label="${l.note} sur 5">${'★'.repeat(l.note)}${'☆'.repeat(5 - l.note)}</span>` : ''}</div>
       <div class="prochaine">${[l.auteur, l.format, l.disponibilite].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
       ${l.statut === 'En lecture' ? `<div class="chiffres"><span>${l.position || 0} / ${l.longueur || '?'} ${esc((l.unite || 'pages').toLowerCase())}</span>${l.commence_le ? `<span>Depuis le ${esc(jourDate(l.commence_le))}</span>` : ''}</div>
         <div class="jauge" aria-hidden="true"><i style="width:${pct}%"></i></div>${l.repere ? `<div class="geste">▸ ${esc(l.repere)}</div>` : ''}
@@ -496,7 +497,7 @@ export function installerModules(c) {
     brancher(v, '[data-livre]', el => ficheLivre(parId(S.livres, el.dataset.livre)));
   }
   function avancerLivre(l) {
-    c.dialogue(`<form><div class="tete-d"><h2>${esc(l.titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
+    c.dialogue(`<form><div class="tete-d"><h2>${tk('livres', l)}${esc(l.titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps"><label class="champ"><span>Où j’en suis (${esc((l.unite || 'pages').toLowerCase())})</span><input type="number" name="position" value="${l.position ?? ''}" min="0" autofocus></label>
       <label class="champ"><span>Sur</span><input type="number" name="longueur" value="${l.longueur ?? ''}" min="0"></label>
       <label class="champ large"><span>Repère de reprise</span><input name="repere" value="${esc(l.repere)}" placeholder="Reprendre au chapitre 8"></label>
@@ -534,8 +535,8 @@ export function installerModules(c) {
   const COULEURS_CAHIER = [['Orange', '#F26B21'], ['Bleu', '#3E8ED0'], ['Vert', '#4FB286'], ['Jaune', '#E8B23A'], ['Violet', '#9B7BE0'], ['Rose', '#E0679B'], ['Gris', '#8FA8B8']];
   const cahiersActifs = () => (S.cahiers || []).filter(x => !x.archive).sort((a, b) => a.titre.localeCompare(b.titre));
   const notesDuCahier = id => S.notes.filter(n => n.cahier_id === id && !n.archivee);
-  const lienAction = id => { const a = id && parId(S.actions, id); return a ? `<span class="lien-obj">✓ ${esc(a.titre)}</span>` : ''; };
-  const lienProjet = id => { const p = id && parId(S.projets, id); return p ? `<span class="lien-obj">▸ ${esc(p.titre)}</span>` : ''; };
+  const lienAction = id => { const a = id && parId(S.actions, id); return a ? `<span class="lien-obj">✓ ${tk('actions', a)}${esc(a.titre)}</span>` : ''; };
+  const lienProjet = id => { const p = id && parId(S.projets, id); return p ? `<span class="lien-obj">▸ ${tk('projets', p)}${esc(p.titre)}</span>` : ''; };
   // Tâches proposées pour un lien : ouvertes, plus celle déjà liée.
   const actionsLiables = courant => S.actions.filter(a => a.id === courant || (['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué'].includes(a.statut) && a.type !== 'Routine'))
     .sort((a, b) => a.titre.localeCompare(b.titre));
@@ -543,8 +544,8 @@ export function installerModules(c) {
   function ligneNote(n, { cahier = true } = {}) {
     const p = parId(S.projets, n.projet_id), ch = cahier && n.cahier_id && parId(S.cahiers || [], n.cahier_id);
     const ext = (c.texteBrut ? c.texteBrut(n.contenu) : (n.contenu || '')).replace(/\s+/g, ' ').trim().slice(0, 160);
-    return `<li class="ligne" data-note="${n.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${esc(n.titre)}</div>
-      <div class="meta">${pastille(n.type)}${ch ? `<span class="pastille pastille-cahier" style="--cahier:${esc(ch.couleur || '#8FA8B8')}">${esc(ch.titre)}</span>` : ''}${p ? `<span>${esc(p.titre)}</span>` : ''}${lienAction(n.action_id)}${(n.mots_cles || []).map(m => `<span>#${esc(m)}</span>`).join('')}</div>${ext ? `<div class="geste extrait">${esc(ext)}${n.contenu.length > 160 ? '…' : ''}</div>` : ''}</div>
+    return `<li class="ligne" data-note="${n.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${tk('notes', n)}${esc(n.titre)}</div>
+      <div class="meta">${pastille(n.type)}${ch ? `<span class="pastille pastille-cahier" style="--cahier:${esc(ch.couleur || '#8FA8B8')}">${esc(ch.titre)}</span>` : ''}${p ? `<span>${tk('projets', p)}${esc(p.titre)}</span>` : ''}${lienAction(n.action_id)}${(n.mots_cles || []).map(m => `<span>#${esc(m)}</span>`).join('')}</div>${ext ? `<div class="geste extrait">${esc(ext)}${n.contenu.length > 160 ? '…' : ''}</div>` : ''}</div>
       <div class="droite">${n.date ? esc(jourDate(n.date)) : ''}</div></li>`;
   }
   function carteCahier(ch) {
@@ -607,7 +608,7 @@ export function installerModules(c) {
       <div class="outils outils-classement">
         <label class="choix-groupe"><span>Classer par</span><select id="classerNotes">${[['date', 'Date (sans regrouper)'], ['domaine', 'Domaine'], ['projet', 'Projet'], ['domaine-projet', 'Domaine, puis projet']].map(([k, l]) => `<option value="${k}" ${k === classer ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <select id="domNote" aria-label="Domaine"><option value="">Tous les domaines</option><option value="aucun" ${domF === 'aucun' ? 'selected' : ''}>Sans domaine</option>${S.domaines.map(d => `<option value="${d.id}" ${d.id === domF ? 'selected' : ''}>${esc(d.nom)}</option>`).join('')}</select>
-        <select id="projNote" aria-label="Projet"><option value="">Tous les projets</option><option value="aucun" ${projF === 'aucun' ? 'selected' : ''}>Sans projet</option>${S.projets.filter(p => S.notes.some(n => n.projet_id === p.id)).sort((a, b) => a.titre.localeCompare(b.titre, 'fr')).map(p => `<option value="${p.id}" ${p.id === projF ? 'selected' : ''}>${esc(p.titre)}</option>`).join('')}</select></div>
+        <select id="projNote" aria-label="Projet"><option value="">Tous les projets</option><option value="aucun" ${projF === 'aucun' ? 'selected' : ''}>Sans projet</option>${S.projets.filter(p => S.notes.some(n => n.projet_id === p.id)).sort((a, b) => a.titre.localeCompare(b.titre, 'fr')).map(p => `<option value="${p.id}" ${p.id === projF ? 'selected' : ''}>${esc(avecNumero('projets', p, p.titre))}</option>`).join('')}</select></div>
       ${items.length ? notesClassees(items, classer, !ch) : bloc('0 note', null, vide(q || type || domF || projF ? 'Aucune note pour ces filtres.' : ch ? 'Ce cahier est vide.' : 'Le carnet est vide.'))}`;
     const qn = $('#qn');
     qn.oninput = () => { clearTimeout(vueCarnet.t); vueCarnet.t = setTimeout(() => { S.filtres.qn = qn.value; const p = qn.selectionStart; c.rendre(); const n = $('#qn'); n.focus(); n.setSelectionRange(p, p); }, 200); };
@@ -644,7 +645,7 @@ export function installerModules(c) {
     const evt = n.action_id ? parId(S.actions, n.action_id) : null;
     const issues = n.id ? S.actions.filter(a => a.note_id === n.id) : [];
     const pied = n.id ? `<div class="champ large pied-note">
-      ${evt && evt.type === 'Événement' ? `<span class="aide">Événement : ${esc(evt.titre)}${evt.planifie_debut ? ' · ' + esc(jourDate(cleJour(evt.planifie_debut))) : ''}</span>` : ''}
+      ${evt && evt.type === 'Événement' ? `<span class="aide">Événement : ${tk('actions', evt)}${esc(evt.titre)}${evt.planifie_debut ? ' · ' + esc(jourDate(cleJour(evt.planifie_debut))) : ''}</span>` : ''}
       ${issues.length ? `<span class="aide">${issues.length} tâche${issues.length > 1 ? 's' : ''} créée${issues.length > 1 ? 's' : ''} depuis cette note</span>` : ''}
       <button type="button" class="btn" data-creer-actions>Créer les tâches « - [ ] »</button></div>` : '';
     const d = fiche({ titre: n.id ? n.titre : 'Nouvelle note', table: 'notes', ligne: n, pied, champs: [
@@ -833,7 +834,7 @@ export function installerModules(c) {
           ${bloc('2. Traiter les retards et les blocages', retards.length, liste(retards, 'Aucun retard ni blocage.'))}
           ${bloc('3. Donner une suite aux projets', sansSuite.length, sansSuite.length ? sansSuite.map(c.carteProjet).join('') : vide('Chaque projet actif a une prochaine action.'))}
           ${bloc('4. Vérifier la charge des 14 prochains jours', charge.length, `<div class="vide" style="color:var(--craie)">${charge.length} élément(s) planifié(s), environ ${Math.round(minutes / 60)} h réservées.</div>${liste(charge.sort((a, b) => a.planifie_debut.localeCompare(b.planifie_debut)), '')}`)}
-          ${abos.length ? bloc('5. Abonnements à décider', abos.length, `<ul class="lignes">${abos.map(a => `<li class="ligne" style="grid-template-columns:minmax(0,1fr) auto" data-aller="abonnements"><div><div class="titre">${esc(a.nom)}</div><div class="meta"><span>${esc(jourDate(a.fin_essai || a.prochaine_facturation))}</span>${a.decision ? `<span>${esc(a.decision)}</span>` : ''}</div></div><div class="droite">${fmtArgent(a.montant)}</div></li>`).join('')}</ul>`) : ''}
+          ${abos.length ? bloc('5. Abonnements à décider', abos.length, `<ul class="lignes">${abos.map(a => `<li class="ligne" style="grid-template-columns:minmax(0,1fr) auto" data-aller="abonnements"><div><div class="titre">${tk('abonnements', a)}${esc(a.nom)}</div><div class="meta"><span>${esc(jourDate(a.fin_essai || a.prochaine_facturation))}</span>${a.decision ? `<span>${esc(a.decision)}</span>` : ''}</div></div><div class="droite">${fmtArgent(a.montant)}</div></li>`).join('')}</ul>`) : ''}
           ${aCompleter.length ? bloc('Fiches à corriger', aCompleter.length, liste(aCompleter, '')) : ''}
         </div>
         <div class="colonne">${c.blocBienEtre ? c.blocBienEtre() : ''}${bloc('Ma checklist', `${coches.length}/${CHECKLIST.length}`, `<ul class="lignes">${CHECKLIST.map((t, i) => `<li class="ligne ${coches.includes(i) ? 'ferme' : ''}" style="grid-template-columns:22px minmax(0,1fr)"><button class="coche ${coches.includes(i) ? 'fait' : ''}" data-check="${i}" aria-label="${esc(t)}"></button><div class="titre" style="font-weight:400">${esc(t)}</div></li>`).join('')}</ul>
@@ -1160,7 +1161,7 @@ export function installerModules(c) {
     return bloc('Transports du jour', traj.length, traj.length ? `<ul class="lignes">${traj.map(t => {
         // Fait (statut) ou heure passée : crochet et ligne atténuée.
         const fait = t.statut === 'Fait' || new Date(t.date_heure) < new Date();
-        return `<li class="ligne trajet-jour${fait ? ' trajet-fait' : ''}" style="grid-template-columns:52px minmax(0,1fr) auto" data-aller="transports" ${fait ? 'title="Fait"' : ''}><div class="heure">${fait ? '<span class="crochet-fait" aria-label="Fait">✓</span>' : ''}${esc(fmtHeure.format(new Date(t.date_heure)))}</div><div><div class="titre">${esc(t.titre.split(' • ').pop())}</div><div class="meta"><span>${esc(t.enfants || '')}</span></div></div><div>${t.responsable ? pastille(t.responsable, 'st-Terminé') : pastille('À attribuer', 'st-Bloqué')}</div></li>`; }).join('')}</ul>` : vide('Aucun transport aujourd’hui.'), '<button class="btn discret" data-aller="transports">Semaine</button>');
+        return `<li class="ligne trajet-jour${fait ? ' trajet-fait' : ''}" style="grid-template-columns:52px minmax(0,1fr) auto" data-aller="transports" ${fait ? 'title="Fait"' : ''}><div class="heure">${fait ? '<span class="crochet-fait" aria-label="Fait">✓</span>' : ''}${esc(fmtHeure.format(new Date(t.date_heure)))}</div><div><div class="titre">${tk('trajets', t)}${esc(t.titre.split(' • ').pop())}</div><div class="meta"><span>${esc(t.enfants || '')}</span></div></div><div>${t.responsable ? pastille(t.responsable, 'st-Terminé') : pastille('À attribuer', 'st-Bloqué')}</div></li>`; }).join('')}</ul>` : vide('Aucun transport aujourd’hui.'), '<button class="btn discret" data-aller="transports">Semaine</button>');
   }
   function encartSurveiller() {
     const entretiens = S.entretiens.filter(e => e.actif).map(e => [e, statutEntretien(e)]).filter(([, s]) => ['retard', 'mois'].includes(s.cle));

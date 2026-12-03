@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 11 (migration supabase/migrations/20261124_bacs_plancher_feuille.sql)
 // 1. Bacs à sable : à qui appartient chaque processus de l’équipe (avec l’historique des propriétaires),
 //    et un avertissement quand le titre d’une tâche ou d’un projet touche au processus de quelqu’un d’autre.
@@ -74,7 +75,7 @@ export function installerLot11(c) {
     const cles = [...groupes.keys()].sort((a, b) => (b === m?.id) - (a === m?.id) || (!a) - (!b) || (parId(S.personnes, a)?.nom || '').localeCompare(parId(S.personnes, b)?.nom || '', 'fr'));
     const proprios = [...new Set(S.bacs.map(b => b.proprietaire_id).filter(Boolean))].map(id => parId(S.personnes, id)).filter(Boolean).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     const carte = b => `<li class="ligne bac${b.actif === false ? ' ferme' : ''}" data-bac="${b.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto">
-      <div><div class="titre">${esc(b.nom)}${b.actif === false ? ' <span class="pastille">Inactif</span>' : ''}</div>
+      <div><div class="titre">${tk('bacs_sable', b)}${esc(b.nom)}${b.actif === false ? ' <span class="pastille">Inactif</span>' : ''}</div>
         ${b.description ? `<div class="geste" style="opacity:1">${esc(b.description)}</div>` : ''}
         ${(b.mots_cles || []).length ? `<div class="meta">${b.mots_cles.map(k => `<span class="pastille">${esc(k)}</span>`).join('')}</div>` : ''}</div>
       <div class="droite">depuis ${esc(c.jourDate(b.depuis))}${S.bacsHist.some(h => h.bac_id === b.id) ? '<br>↺ passation' : ''}</div></li>`;
@@ -101,7 +102,7 @@ export function installerLot11(c) {
     const nouveau = !b.id;
     const hist = S.bacsHist.filter(h => h.bac_id === b.id);
     const d = dialogue(`<form>
-      <div class="tete-d"><h2>${nouveau ? 'Nouveau bac à sable' : esc(b.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="tete-d"><h2>${nouveau ? 'Nouveau bac à sable' : tk('bacs_sable', b) + esc(b.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">
         <label class="champ large"><span>Processus</span><input name="nom" required autocomplete="off" value="${esc(b.nom || '')}" placeholder="Ex. Amélioration continue"></label>
         <label class="champ"><span>Propriétaire</span><select name="proprietaire_id"><option value="">— Sans propriétaire</option>${personnesTriees().map(p => `<option value="${p.id}" ${p.id === b.proprietaire_id ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label>
@@ -153,7 +154,7 @@ export function installerLot11(c) {
     const p = plancher(); if (!p) return '';
     const restees = enMarche();
     return `<div class="bandeau-plancher" role="status"><div><b>🚶 Sur le plancher</b> depuis ${esc(heure(p.depuis))} · <span data-plancher-min>${esc(dureeTxt(minutesEntre(p.depuis, new Date())))}</span>${p.note ? ` · <i>${esc(p.note)}</i>` : ''}
-      ${restees.length ? `<span class="aide-plancher">Chrono qui continue : ${restees.map(a => esc(a.titre)).join(', ')}</span>` : ''}</div>
+      ${restees.length ? `<span class="aide-plancher">Chrono qui continue : ${restees.map(a => esc(avecNumero('actions', a, a.titre))).join(', ')}</span>` : ''}</div>
       <button class="btn primaire" data-plancher>De retour</button></div>`;
   }
   function brancherPlancher(racine = document) {
@@ -168,7 +169,7 @@ export function installerLot11(c) {
       <div class="corps">
         ${taches.length ? `<div class="champ large"><span>Mettre en pause ces tâches en cours?</span>
           <p class="aide" style="margin:0 0 6px">Décoche une tâche si c’est elle que tu vas faire sur le plancher (ou ailleurs) : son chrono continue.</p>
-          <ul class="choix-plancher">${taches.map(a => `<li><label class="champ case"><input type="checkbox" name="pause" value="${a.id}" checked><span>${esc(a.titre)}${a.chrono_debut ? ` <small class="aide">· chrono depuis ${esc(heure(a.chrono_debut))}</small>` : ''}</span></label></li>`).join('')}</ul></div>`
+          <ul class="choix-plancher">${taches.map(a => `<li><label class="champ case"><input type="checkbox" name="pause" value="${a.id}" checked><span>${tk('actions', a)}${esc(a.titre)}${a.chrono_debut ? ` <small class="aide">· chrono depuis ${esc(heure(a.chrono_debut))}</small>` : ''}</span></label></li>`).join('')}</ul></div>`
           : '<p class="champ large aide" style="margin:0">Aucune tâche en cours : rien à mettre en pause. Le temps sur le plancher sera noté dans ta feuille de temps.</p>'}
         <label class="champ large"><span>Où / pourquoi (facultatif)</span><input name="note" autocomplete="off" placeholder="Ex. Réception, quai 4 : problème de RF"></label>
       </div>
@@ -199,7 +200,7 @@ export function installerLot11(c) {
       <div class="tete-d"><h2>De retour au bureau</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">
         <p class="champ large" style="margin:0">Sur le plancher de <b>${esc(heure(p.depuis))}</b> à <b>${esc(heure(fin))}</b> · <b>${esc(dureeTxt(min))}</b>${p.note ? ` · ${esc(p.note)}` : ''}.${min > 0 ? ' Noté dans ta feuille de temps.' : ' Moins d’une minute : rien à noter.'}</p>
-        ${pausees.length ? `<div class="champ large"><span>Relancer les tâches mises en pause au départ?</span><ul class="choix-plancher">${pausees.map(a => `<li><label class="champ case"><input type="checkbox" name="relancer" value="${a.id}" checked><span>${esc(a.titre)}</span></label></li>`).join('')}</ul></div>` : ''}
+        ${pausees.length ? `<div class="champ large"><span>Relancer les tâches mises en pause au départ?</span><ul class="choix-plancher">${pausees.map(a => `<li><label class="champ case"><input type="checkbox" name="relancer" value="${a.id}" checked><span>${tk('actions', a)}${esc(a.titre)}</span></label></li>`).join('')}</ul></div>` : ''}
       </div>
       <div class="pied"><button type="button" class="btn danger gauche" id="oublierPlancher" title="Ne rien noter dans la feuille de temps">Oublier cette sortie</button><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Je suis de retour</button></div>
     </form>`, async fd => {
@@ -273,7 +274,7 @@ export function installerLot11(c) {
     if (cur) tot += cur[1] - cur[0];
     return Math.round(tot / 6e4);
   }
-  const titreEl = e => e.type === 'plancher' ? (e.note ? `Sur le plancher · ${e.note}` : 'Sur le plancher') : e.a?.titre || (e.type === 'chrono' ? 'Tâche supprimée' : '—');
+  const titreEl = e => e.type === 'plancher' ? (e.note ? `Sur le plancher · ${e.note}` : 'Sur le plancher') : (e.a ? avecNumero('actions', e.a, e.a.titre) : '') || (e.type === 'chrono' ? 'Tâche supprimée' : '—');
   const projetEl = e => (e.a && parId(S.projets, e.a.projet_id)?.titre) || '';
   const hm = t => fmtHeure.format(new Date(t));
 
@@ -322,9 +323,9 @@ export function installerLot11(c) {
       <div class="grille">
         <div class="colonne">${bloc('Chronologie', el.length, el.length ? `<ul class="lignes">${el.map(ligneChrono).join('')}</ul>` : vide('Rien de consigné ce jour-là. Les séances ▶ ⏸ apparaissent ici dès la migration faite.'))}</div>
         <div class="colonne">${bloc('Par tâche', lignesTache.length, lignesTache.length ? `<ul class="lignes">${lignesTache.map(x => `<li class="ligne" data-ft-tache="${x.a?.id || ''}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto">
-            <div><div class="titre">${esc(x.a?.titre || 'Tâche supprimée')}</div><div class="meta">${x.a && parId(S.projets, x.a.projet_id) ? `<span>${esc(parId(S.projets, x.a.projet_id).titre)}</span>` : ''}<span>${x.sansHeure ? 'durée saisie, sans heure' : `${x.n} séance${x.n > 1 ? 's' : ''}`}</span>${x.enCours ? '<span class="pastille" data-st="En cours">en cours</span>' : ''}${x.a?.duree_min ? `<span>prévu ${esc(dureeTxt(x.a.duree_min))}</span>` : ''}</div></div>
+            <div><div class="titre">${x.a ? tk('actions', x.a) : ''}${esc(x.a?.titre || 'Tâche supprimée')}</div><div class="meta">${x.a && parId(S.projets, x.a.projet_id) ? `<span>${esc(parId(S.projets, x.a.projet_id).titre)}</span>` : ''}<span>${x.sansHeure ? 'durée saisie, sans heure' : `${x.n} séance${x.n > 1 ? 's' : ''}`}</span>${x.enCours ? '<span class="pastille" data-st="En cours">en cours</span>' : ''}${x.a?.duree_min ? `<span>prévu ${esc(dureeTxt(x.a.duree_min))}</span>` : ''}</div></div>
             <div class="droite">${esc(dureeTxt(x.min))}</div></li>`).join('')}</ul>` : vide('Aucune tâche chronométrée.'))}
-          ${journees.length ? bloc('Toute la journée', journees.length, `<ul class="lignes">${journees.map(a => `<li class="ligne" style="grid-template-columns:minmax(0,1fr)"><div class="titre">📅 ${esc(a.titre)}</div></li>`).join('')}</ul>`) : ''}</div>
+          ${journees.length ? bloc('Toute la journée', journees.length, `<ul class="lignes">${journees.map(a => `<li class="ligne" style="grid-template-columns:minmax(0,1fr)"><div class="titre">📅 ${tk('actions', a)}${esc(a.titre)}</div></li>`).join('')}</ul>`) : ''}</div>
       </div>`;
     v.querySelectorAll('[data-jour]').forEach(b => b.onclick = () => { S.filtres.jour = b.dataset.jour; rendre(); });
     v.querySelector('#ftJour').onchange = e => { if (e.target.value) { S.filtres.jour = e.target.value > aujourdhui() ? aujourdhui() : e.target.value; rendre(); } };
@@ -332,7 +333,7 @@ export function installerLot11(c) {
     v.querySelectorAll('[data-ft-tache]').forEach(li => li.onclick = () => { const a = parId(S.actions, li.dataset.ftTache); if (a) ouvrirAction(a); });
     const lignes = () => [['Date', 'Début', 'Fin', 'Minutes', 'Type', 'Titre', 'Projet', 'Détail'],
       ...el.filter(e => !e.aVenir).map(e => [jour, hm(e.d0), e.enCours ? '' : hm(e.d1), e.min, TYPES[e.type].lib, titreEl(e), projetEl(e), e.a?.interruption ? [e.a.interruption_dept, e.a.interruption_type, e.a.demandeur].filter(Boolean).join(' · ') : '']),
-      ...sansHeure.map(a => [jour, '', '', a.duree_reelle_min, 'Tâche (sans heure)', a.titre, parId(S.projets, a.projet_id)?.titre || '', ''])];
+      ...sansHeure.map(a => [jour, '', '', a.duree_reelle_min, 'Tâche (sans heure)', avecNumero('actions', a, a.titre), parId(S.projets, a.projet_id)?.titre || '', ''])];
     v.querySelector('#ftCopier').onclick = async () => {
       const tsv = lignes().map(l => l.map(x => String(x ?? '').replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
       try { await navigator.clipboard.writeText(tsv); toast('Copié : colle dans Excel (Ctrl+V)'); } catch { toast('Copie refusée par le navigateur'); }

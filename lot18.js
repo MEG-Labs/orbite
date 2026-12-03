@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 18 : Point projets du lundi (migration supabase/migrations/20261203_point_projets.sql).
 // Chaque semaine, un pop-up passe en revue tous les projets actifs, un projet par écran (environ 1 minute chacun) :
 //   1. Météo (🟢 sur la bonne voie · 🟡 à surveiller · 🔴 en difficulté), pré-remplie avec la santé calculée (sante()).
@@ -125,7 +126,7 @@ export function installerLot18(c) {
     const reste = n - i;
     const pourquoi = s === 'ko' ? 'tâche en retard ou cible dépassée' : s === 'risque' ? (p.nb_bloquees ? `${p.nb_bloquees} tâche${p.nb_bloquees > 1 ? 's' : ''} bloquée${p.nb_bloquees > 1 ? 's' : ''} ou en attente` : 'pas de prochaine action') : s === 'ok' ? 'tâches à jour' : 'aucune tâche liée';
     return `<div class="pp-prog"><span>Projet ${i + 1} / ${n}</span><div class="pp-barre"><i style="width:${Math.round(i / n * 100)}%"></i></div><span>≈ ${reste} min restante${reste > 1 ? 's' : ''}</span></div>
-      <div class="pp-proj"><div><h3>${esc(p.titre)}</h3><div class="meta">
+      <div class="pp-proj"><div><h3>${tk('projets', p)}${esc(p.titre)}</h3><div class="meta">
           ${parId(S.domaines, p.domaine_id) ? `<span>${esc(parId(S.domaines, p.domaine_id).nom)}</span>` : ''}
           <span>Cible : ${p.cible ? esc(court(p.cible) + ' ' + p.cible.slice(0, 4)) : 'aucune'}</span>
           <span>Tâches : ${p.nb_terminees || 0} / ${p.nb_taches || 0} terminées</span>${p.priorite ? `<span>Priorité ${esc(PRIOS[p.priorite] || p.priorite)}</span>` : ''}</div></div>
@@ -135,7 +136,7 @@ export function installerLot18(c) {
         ${seg('meteo', METEOS.map(([v, e, l]) => [v, `${e} ${l}`]), meteo, { large: true, req: true })}</div>
 
       <div class="pp-q"><b>2. Qu’est-ce qui a avancé depuis lundi dernier ?</b>
-        ${faites.length ? `<ul class="pp-faites">${faites.map(a => `<li>${esc(a.titre)} <span class="aide">(${esc(fmtJourSem.format(new Date(a.realisee_le)))})</span></li>`).join('')}</ul>` : '<span class="aide">Aucune tâche de ce projet terminée depuis lundi dernier.</span>'}
+        ${faites.length ? `<ul class="pp-faites">${faites.map(a => `<li>${tk('actions', a)}${esc(a.titre)} <span class="aide">(${esc(fmtJourSem.format(new Date(a.realisee_le)))})</span></li>`).join('')}</ul>` : '<span class="aide">Aucune tâche de ce projet terminée depuis lundi dernier.</span>'}
         <input name="avance" maxlength="300" placeholder="Autre chose à noter? (facultatif)" value="${esc(ex?.avance || '')}"></div>
 
       <div class="pp-q"><b>3. Prochaine action concrète <small>${p.prochaine_action ? 'pré-remplie : prochaine tâche ouverte du projet' : 'aucune tâche ouverte pour l’instant'}</small></b>
@@ -304,7 +305,7 @@ export function installerLot18(c) {
     if (!ps.length) return '';
     return `<section class="bloc pp-priorites"><header><h2>🎯 Priorités de la semaine</h2><button class="btn discret" data-pp-ouvrir title="Revoir le point projets">Point projets</button></header>
       <ul class="lignes">${ps.map(p => `<li class="ligne" data-pp-projet="${p.id}" role="button" tabindex="0" style="grid-template-columns:28px minmax(0,1fr)">
-        <span aria-hidden="true">${emoji(point(sem, p.id)?.meteo)}</span><div><div class="titre">${esc(p.titre)}</div>
+        <span aria-hidden="true">${emoji(point(sem, p.id)?.meteo)}</span><div><div class="titre">${tk('projets', p)}${esc(p.titre)}</div>
         <div class="meta">${p.prochaine_action ? `<span>▸ ${esc(p.prochaine_action)}</span>` : '<span>Aucune prochaine action</span>'}${p.cible ? `<span>Cible ${esc(court(p.cible))}</span>` : ''}</div></div></li>`).join('')}</ul></section>`;
   }
   function brancher(v) {

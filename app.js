@@ -18,6 +18,7 @@ import { installerLot17 } from './lot17.js';
 import { installerLot18 } from './lot18.js';
 import { installerLot19 } from './lot19.js';
 import { installerLot20 } from './lot20.js';
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -488,7 +489,7 @@ function ligne(a, { montrerProjet = true, heureSeule = false, montrerPromis = tr
   const chrono = chronoHtml(a); if (chrono) meta.push(chrono);
   if (evt && a.presence_requise === false) meta.push('<span class="pastille facultatif" title="Ma présence n’est pas requise : pas comptée comme occupée">Facultatif</span>');
   if (a.priorite && a.priorite <= 2) meta.push(`<span class="pastille prio-${a.priorite}">P${a.priorite}</span>`);
-  if (montrerProjet && p) meta.push(`<span>${esc(p.titre)}</span>`);
+  if (montrerProjet && p) meta.push(`<span>${tk('projets', p)}${esc(p.titre)}</span>`);
   if (a.echeance) meta.push(`<span class="${enRetard(a) ? 'retard' : ''}">Échéance ${esc(jourDate(a.echeance))}${enRetard(a) ? ' · en retard' : ''}</span>`);
   if (a.relance) meta.push(`<span>Relance ${esc(jourDate(a.relance))}</span>`);
   const deleg = parId(S.personnes, a.delegue_a_id); if (deleg) meta.push(`<span>Délégué à ${esc(deleg.nom)}</span>`);
@@ -511,7 +512,7 @@ function ligne(a, { montrerProjet = true, heureSeule = false, montrerPromis = tr
   return `<li class="ligne ${ferme ? 'ferme' : ''}${passe ? ' passe' : ''}" data-id="${a.id}">
     ${evt ? `<span class="puce-evt" aria-hidden="true"${cal ? ` style="background:${esc(cal.couleur)}"` : ''}></span>` : `<button class="coche ${a.statut === 'Terminé' ? 'fait' : ''}" data-coche="${a.id}" aria-label="${a.statut === 'Terminé' ? 'Rouvrir' : 'Marquer terminé'} : ${esc(a.titre)}"></button>`}
     <div>
-      <div class="titre">${esc(a.titre)}${m.length ? `<span class="incomplet" title="À compléter : ${esc(m.join(', '))}"></span>` : ''}</div>
+      <div class="titre">${tk('actions', a)}${esc(a.titre)}${m.length ? `<span class="incomplet" title="À compléter : ${esc(m.join(', '))}"></span>` : ''}</div>
       ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
       ${a.prochain_geste && ouvert(a) ? `<div class="geste">▸ ${esc(a.prochain_geste)}</div>` : ''}
     </div>
@@ -892,7 +893,7 @@ function carteProjet(p) {
   const s = sante(p);
   const libSante = { ok: 'En santé', risque: 'À surveiller', ko: 'En retard', neutre: 'Sans tâches' }[s];
   return `<div class="projet" data-projet="${p.id}" role="button" tabindex="0">
-    <div class="tete"><span class="nom">${esc(p.titre)}</span><span class="sante ${s}" title="${libSante}" aria-label="${libSante}"></span></div>
+    <div class="tete"><span class="nom">${tk('projets', p)}${esc(p.titre)}</span><span class="sante ${s}" title="${libSante}" aria-label="${libSante}"></span></div>
     <div class="prochaine">${p.prochaine_action ? '▸ ' + esc(p.prochaine_action) : (p.nb_taches ? 'Aucune prochaine action définie' : 'Aucune tâche liée')}</div>
     <div class="chiffres"><span>${p.nb_terminees}/${p.nb_taches} terminées</span>${!p.domaine_id ? '<span class="rouge">Domaine à compléter</span>' : ''}${p.nb_retards ? `<span class="rouge">${p.nb_retards} en retard</span>` : ''}${p.cible ? `<span>Cible ${esc(jourDate(p.cible))}</span>` : ''}</div>
     <div class="jauge" aria-hidden="true"><i style="width:${pct}%"></i></div>
@@ -958,7 +959,7 @@ function vueProjet(v) {
   v.innerHTML = `
     <div class="outils"><button class="btn discret" id="retour">‹ Projets</button></div>
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:start;flex-wrap:wrap">
-      <div><h1>${esc(p.titre)}</h1><p class="sous-titre">${det.map(([k, val]) => `${k} : ${esc(val)}`).join(' · ')}</p></div>
+      <div><h1>${tk('projets', p)}${esc(p.titre)}</h1><p class="sous-titre">${det.map(([k, val]) => `${k} : ${esc(val)}`).join(' · ')}</p></div>
       <div style="display:flex;gap:8px"><button class="btn" id="modifierProjet">Modifier</button><button class="btn primaire" id="ajoutAction">Ajouter une action</button></div>
     </div>
     <div class="grille">
@@ -997,7 +998,7 @@ function vueActions(v) {
   else if (f.type === 'recurrentes') items = items.filter(a => a.recurrence?.type && ouvert(a));
   else if (f.type) items = items.filter(a => a.type === f.type);
   if (f.projet) items = items.filter(a => f.projet === 'aucun' ? !a.projet_id : a.projet_id === f.projet);
-  if (q) items = items.filter(a => [a.titre, a.prochain_geste, a.notes, a.reference_externe].some(x => (x || '').toLowerCase().includes(q)));
+  if (q) items = items.filter(a => [numero('actions', a), a.titre, a.prochain_geste, a.notes, a.reference_externe].some(x => (x || '').toLowerCase().includes(q)));
   if (f.type === 'fly' || f.type === 'interruption') items.sort((a, b) => (b.realisee_le || b.cree_le).localeCompare(a.realisee_le || a.cree_le));
   else if (f.type === 'recurrentes') items.sort((a, b) => (dateRef(a) || '9').localeCompare(dateRef(b) || '9'));
   else items.sort((a, b) => (ouvert(b) - ouvert(a)) || (b.planifie_debut || b.cree_le).localeCompare(a.planifie_debut || a.cree_le));
@@ -1008,7 +1009,7 @@ function vueActions(v) {
       <input type="search" id="q" placeholder="Chercher" value="${esc(f.q || '')}" aria-label="Chercher">
       <select id="fStatut" aria-label="Statut"><option value="">Tous les statuts</option><option value="ouverts" ${f.statut === 'ouverts' ? 'selected' : ''}>Ouverts</option>${STATUTS.map(s => `<option ${f.statut === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <select id="fType" aria-label="Type"><option value="">Tous les types</option>${TYPES.map(s => `<option ${f.type === s ? 'selected' : ''}>${s}</option>`).join('')}<option value="fly" ${f.type === 'fly' ? 'selected' : ''}>⚡ Faites sur le fly</option><option value="interruption" ${f.type === 'interruption' ? 'selected' : ''}>🚨 Interruptions</option><option value="recurrentes" ${f.type === 'recurrentes' ? 'selected' : ''}>🔁 Récurrentes (occurrence en cours)</option></select>
-      <select id="fProjet" aria-label="Projet"><option value="">Tous les projets</option><option value="aucun" ${f.projet === 'aucun' ? 'selected' : ''}>Sans projet</option>${S.projets.map(p => `<option value="${p.id}" ${f.projet === p.id ? 'selected' : ''}>${esc(p.titre)}</option>`).join('')}</select>
+      <select id="fProjet" aria-label="Projet"><option value="">Tous les projets</option><option value="aucun" ${f.projet === 'aucun' ? 'selected' : ''}>Sans projet</option>${S.projets.map(p => `<option value="${p.id}" ${f.projet === p.id ? 'selected' : ''}>${esc(avecNumero('projets', p, p.titre))}</option>`).join('')}</select>
     </div>
     <section class="bloc"><header><h2>${items.length} élément${items.length > 1 ? 's' : ''}</h2>
       ${f.special === 'passes' && items.length ? '<button class="btn" id="fermerTout">Marquer terminés</button>' : ''}</header>
@@ -1054,7 +1055,9 @@ function vueReperes(v) {
 
 /* ================= Formulaires ================= */
 const opts = (liste, val, { vide = '—', cle = 'id', lib = 'nom' } = {}) =>
-  `<option value="">${vide}</option>` + liste.map(x => `<option value="${esc(x[cle])}" ${x[cle] === val ? 'selected' : ''}>${esc(x[lib])}</option>`).join('');
+  `<option value="">${vide}</option>` + liste.map(x => `<option value="${esc(x[cle])}" ${x[cle] === val ? 'selected' : ''}>${esc(typeof lib === 'function' ? lib(x) : x[lib])}</option>`).join('');
+// Lot 22 : libellé « PRJ-0012 · Titre » pour les listes de projets.
+const libProjet = p => avecNumero('projets', p, p.titre);
 const optsTexte = (liste, val) => liste.map(s => `<option ${s === val ? 'selected' : ''}>${esc(s)}</option>`).join('');
 
 function versLocal(iso) { // timestamptz -> valeur datetime-local dans le fuseau
@@ -1165,7 +1168,7 @@ function ouvrirCapture() {
       <label class="champ" ${T('Note')}><span>Cahier</span><select name="cahier_id">${opts(S.cahiers || [], null, { vide: 'Aucun', lib: 'titre' })}</select></label>
 
       <!-- Communs -->
-      <label class="champ" ${T('Tâche', 'Événement', 'Jalon', 'Achat', 'Note')}><span data-lib-projet>Projet</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Aucun pour l’instant', lib: 'titre' })}</select></label>
+      <label class="champ" ${T('Tâche', 'Événement', 'Jalon', 'Achat', 'Note')}><span data-lib-projet>Projet</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Aucun pour l’instant', lib: libProjet })}</select></label>
       <label class="champ large" ${T('Événement', 'Jalon', 'Rappel')}><span>Notes</span><textarea name="notes" rows="2"></textarea></label>
       <label class="champ large" ${T('Note')}><span>Texte</span><textarea name="contenu" rows="5" placeholder="Premier jet : il se complète ensuite dans le Carnet"></textarea></label>
       <p class="champ large erreur cap-erreur" role="alert" hidden></p>
@@ -1355,7 +1358,7 @@ function ouvrirSurLeFly({ interruption = false } = {}) {
       <div class="champ large champ-duree"><span>Temps passé</span><div class="types-rapides" role="radiogroup" aria-label="Temps passé">${DUREES.map(d => `<label><input type="radio" name="duree" value="${d}" ${d === dureeDefaut ? 'checked' : ''}><span>${esc(L10.libDuree(d))}</span></label>`).join('')}<label><input type="radio" name="duree" value="autre"><span>Autre</span></label></div>
         <input type="number" name="duree_autre" min="1" step="1" placeholder="Minutes" class="duree-autre" aria-label="Autre durée en minutes"></div>
       <label class="champ domaine-fly"><span>Domaine</span><select name="domaine_id">${domaines.map(d => `<option value="${d.id}" ${d.id === defaut ? 'selected' : ''}>${esc(d.nom)}</option>`).join('')}</select></label>
-      <label class="champ"><span>Projet (facultatif)</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Hors projet', lib: 'titre' })}</select></label>
+      <label class="champ"><span>Projet (facultatif)</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Hors projet', lib: libProjet })}</select></label>
       <label class="champ champ-quand"><span>Terminé à</span><input type="datetime-local" name="quand" value="${esc(maintenant)}"></label>
       <label class="champ large"><span id="libNotesFly">Pour qui / notes (facultatif)</span><input name="notes" autocomplete="off" placeholder="Ex. demande de Rémi"></label>
     </div>
@@ -1640,7 +1643,7 @@ function champsAction(a, { page = false } = {}) {
       ${a.uid_externe ? '' : champsRecurrence(a)}
 
       <fieldset><legend>Relier</legend>
-        <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets, a.projet_id, { lib: 'titre' })}</select></label>
+        <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets, a.projet_id, { lib: libProjet })}</select></label>
         <label class="champ domaine-tache"><span>Domaine</span><select name="domaine_id">${opts(S.domaines, a.domaine_id)}</select></label>
         <p class="aide domaine-herite" hidden></p>
         <label class="champ case"><input type="checkbox" name="hors_projet" ${a.hors_projet ? 'checked' : ''}><span>Hors projet (volontairement)</span></label>
@@ -1732,7 +1735,7 @@ function ouvrirAction(a) {
   const nouveau = !a.id;
   let modifie = false;
   const d = dialogueAvert(`<form>
-    <div class="tete-d"><h2>${nouveau ? 'Nouvelle action' : 'Action #' + a.ref}</h2><div class="boutons-tete-d"><button type="button" class="btn discret" id="pleinePage" title="Ouvrir en pleine page, dans son onglet, pour documenter (${nouveau ? 'enregistre d’abord' : 'enregistre d’abord si tu as modifié quelque chose'})" aria-label="Ouvrir en pleine page">⤢ Pleine page</button><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div></div>
+    <div class="tete-d"><h2>${nouveau ? 'Nouvelle action' : esc(numero('actions', a) || 'Action #' + a.ref)}</h2><div class="boutons-tete-d"><button type="button" class="btn discret" id="pleinePage" title="Ouvrir en pleine page, dans son onglet, pour documenter (${nouveau ? 'enregistre d’abord' : 'enregistre d’abord si tu as modifié quelque chose'})" aria-label="Ouvrir en pleine page">⤢ Pleine page</button><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div></div>
     <div class="corps">
       <label class="champ large"><span>Titre</span><input name="titre" class="titre-saisie" required value="${esc(a.titre)}" ${nouveau ? 'autofocus' : ''}></label>
       ${champsAction(a)}
@@ -1799,7 +1802,7 @@ function ouvrirProjet(p) {
       <label class="champ"><span>Cible</span><input type="date" name="cible" value="${p.cible || ''}"></label>
       <label class="champ"><span>Domaine</span><select name="domaine_id" required>${opts(S.domaines, p.domaine_id)}</select></label>
       <label class="champ"><span>Responsable</span><select name="responsable_id">${opts(S.personnes, p.responsable_id)}</select></label>
-      <label class="champ"><span>Projet parent</span><select name="parent_id">${opts(S.projets.filter(x => x.id !== p.id), p.parent_id, { lib: 'titre' })}</select></label>
+      <label class="champ"><span>Projet parent</span><select name="parent_id">${opts(S.projets.filter(x => x.id !== p.id), p.parent_id, { lib: libProjet })}</select></label>
       <label class="champ"><span>Budget prévu ($)</span><input type="number" step="0.01" name="budget_prevu" value="${p.budget_prevu ?? ''}"></label>
       <label class="champ large"><span>Résultat attendu</span><textarea name="resultat_attendu" placeholder="Quel changement concret doit être obtenu?">${esc(p.resultat_attendu)}</textarea></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>

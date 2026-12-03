@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 9
 // 1. Onglets comme dans un navigateur (barre sous l’en-tête, Ctrl+clic ou clic du milieu pour ouvrir en arrière-plan).
 // 2. Notes en pleine page, chacune dans son onglet, avec un éditeur visuel (gras, listes, cases, titres, séparateurs…).
@@ -112,9 +113,9 @@ export function installerLot9(c) {
     if (k && (MODULES.some(m => m.k === k))) { S.vue = k; S.filtres = hash === 'organigramme' ? { sous: 'organigramme' } : {}; }
   }
   function titreOnglet(t) {
-    if (t.vue === 'projet') return parId(S.projets, t.projetId)?.titre || 'Projet';
-    if (t.vue === 'note') return (brouillons[t.noteId]?.titre || parId(S.notes, t.noteId)?.titre || '').trim() || 'Nouvelle note';
-    if (t.vue === 'tache') return c.titreTache?.(t.actionId) || parId(S.actions, t.actionId)?.titre || 'Tâche';
+    if (t.vue === 'projet') { const p = parId(S.projets, t.projetId); return p ? avecNumero('projets', p, p.titre) : 'Projet'; }
+    if (t.vue === 'note') { const n = parId(S.notes, t.noteId), ti = (brouillons[t.noteId]?.titre || n?.titre || '').trim() || 'Nouvelle note'; return n ? avecNumero('notes', n, ti) : ti; }
+    if (t.vue === 'tache') { const a = parId(S.actions, t.actionId), ti = c.titreTache?.(t.actionId) || a?.titre || 'Tâche'; return a ? avecNumero('actions', a, ti) : ti; }
     if (t.vue === 'plus') return 'Plus';
     if (t.vue === 'parties' && t.filtres?.compagnieId && !['personnes', 'organigramme'].includes(t.filtres.sous)) return parId(S.unites, t.filtres.compagnieId)?.nom || 'Compagnie';
     return MODULES.find(m => m.k === (ALIAS[t.vue] || t.vue))?.l || 'Accueil';
@@ -366,7 +367,7 @@ export function installerLot9(c) {
     const evt = n.action_id && parId(S.actions, n.action_id);
     const issues = !estNouvelle(id) ? S.actions.filter(a => a.note_id === id).length : 0;
     const p = parId(S.projets, n.projet_id);
-    const resume = [n.type, n.date ? jourDate(n.date) : '', p?.titre, parId(S.cahiers || [], n.cahier_id)?.titre].filter(Boolean).map(esc).join(' · ');
+    const resume = tk('notes', n) + [n.type, n.date ? jourDate(n.date) : '', p ? avecNumero('projets', p, p.titre) : '', parId(S.cahiers || [], n.cahier_id)?.titre].filter(Boolean).map(esc).join(' · ');
     v.innerHTML = `<article class="page-note">
       <div class="barre-note">
         <button type="button" class="btn discret" data-retour-carnet>← Carnet</button>
@@ -383,7 +384,7 @@ export function installerLot9(c) {
           <label class="champ"><span>Type</span><select name="type">${TYPES_NOTE.map(t => `<option ${t === n.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="champ"><span>Date</span><input type="date" name="date" value="${esc(n.date || '')}"></label>
           <label class="champ"><span>Cahier</span><select name="cahier_id">${opts((S.cahiers || []).filter(x => !x.archive || x.id === n.cahier_id).sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), n.cahier_id, { lib: 'titre' })}</select></label>
-          <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets.slice().sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), n.projet_id, { lib: 'titre' })}</select></label>
+          <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets.slice().sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), n.projet_id, { lib: p => avecNumero('projets', p, p.titre) })}</select></label>
           <label class="champ"><span>Domaine</span><select name="domaine_id">${opts(S.domaines, n.domaine_id)}</select></label>
           <label class="champ"><span>Tâche ou événement lié</span><select name="action_id">${opts(actionsLiables(n.action_id), n.action_id, { lib: 'titre' })}</select></label>
           <div class="champ large"><span>Mots-clés</span><div class="types-rapides">${MOTS.map(m => `<label><input type="checkbox" name="mots_cles" value="${m}" ${(n.mots_cles || []).includes(m) ? 'checked' : ''}><span>${m}</span></label>`).join('')}

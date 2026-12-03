@@ -6,6 +6,12 @@ import webpush from 'npm:web-push@3.6.7';
 import { admin, secret, reglage, autorise, cors, json, cleJour, heureLocale, fmtHeure, plusJours, argent } from './commun.ts';
 
 const OUVERTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué'];
+// Lot 22 : numéros de tickets, même format que tickets.js (TCH-0386, EVT-0382, TRJ-0045). Vide si pas de numéro.
+const PREF: Record<string, string> = { 'Tâche': 'TCH', 'Événement': 'EVT', 'Jalon': 'JAL', 'Rappel': 'RAP' };
+const num = (prefixe: string | undefined, ref?: number | null) => prefixe && ref != null ? `${prefixe}-${String(ref).padStart(4, '0')}` : '';
+const numA = (a: { type?: string; ref?: number | null }) => num(PREF[a.type || ''], a.ref);
+const avecNum = (n: string, titre: string) => n ? `${n} ${titre}` : titre;
+const prefixeNum = (n: string) => n ? `${n} · ` : ''; // titre de notification qui commence par le numéro
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -29,7 +35,7 @@ Deno.serve(async req => {
   if (corps.mode === 'rdv') return json(await rappelsRdv(sb, abos));
 
   const [{ data: actions }, { data: trajets }, { data: abonnements }] = await Promise.all([
-    sb.from('actions').select('titre,statut,type,planifie_debut,planifie_fin,journee_entiere,echeance,relance,plan_du_jour,realisee_le'),
+    sb.from('actions').select('ref,titre,statut,type,planifie_debut,planifie_fin,journee_entiere,echeance,relance,plan_du_jour,realisee_le'),
     sb.from('trajets').select('titre,enfants,date_heure,responsable,statut').gte('date_heure', plusJours(auj, -1)).lte('date_heure', plusJours(auj, 3)),
     sb.from('abonnements').select('nom,montant,prochaine_facturation,fin_essai,statut'),
   ]);
@@ -45,9 +51,9 @@ Deno.serve(async req => {
     const sansResp = tAuj.filter(t => !t.responsable);
     const factu = (abonnements || []).filter(x => ['Actif', 'Essai'].includes(x.statut) && (x.prochaine_facturation === auj || x.fin_essai === auj || x.fin_essai === demain));
     const l: string[] = [];
-    if (evts.length) l.push(`${evts.length} à l’agenda : ` + evts.slice(0, 3).map(a => (a.journee_entiere ? '' : fmtHeure(a.planifie_debut) + ' ') + a.titre).join(', '));
-    if (plan.length) l.push('Ton plan : ' + plan.map(a => a.titre).join(', '));
-    if (echeances.length) l.push(`Échéance aujourd’hui : ${echeances.map(a => a.titre).join(', ')}`);
+    if (evts.length) l.push(`${evts.length} à l’agenda : ` + evts.slice(0, 3).map(a => (a.journee_entiere ? '' : fmtHeure(a.planifie_debut) + ' ') + avecNum(numA(a), a.titre)).join(', '));
+    if (plan.length) l.push('Ton plan : ' + plan.map(a => avecNum(numA(a), a.titre)).join(', '));
+    if (echeances.length) l.push(`Échéance aujourd’hui : ${echeances.map(a => avecNum(numA(a), a.titre)).join(', ')}`);
     if (retards.length) l.push(`${retards.length} tâche${retards.length > 1 ? 's' : ''} en retard`);
     if (relances.length) l.push(`${relances.length} relance${relances.length > 1 ? 's' : ''} à faire`);
     if (sansResp.length) l.push(`${sansResp.length} trajet${sansResp.length > 1 ? 's' : ''} sans responsable aujourd’hui`);
@@ -67,7 +73,7 @@ Deno.serve(async req => {
     const conflitAvec = (t: { date_heure: string; enfants?: string | null }) => evts.find(e => chevauche(t.date_heure, e) && !correspond(t, e));
     const conflits = tDemain.filter(t => t.responsable === moi).filter(t => conflitAvec(t));
     if (conflits.length) l.push(`Conflit : ` + conflits.map(t => `trajet ${fmtHeure(t.date_heure)} pendant « ${conflitAvec(t)!.titre} »`).join(', '));
-    if (evts.length) l.push(`Demain : ` + evts.slice(0, 3).map(a => (a.journee_entiere ? '' : fmtHeure(a.planifie_debut) + ' ') + a.titre).join(', '));
+    if (evts.length) l.push(`Demain : ` + evts.slice(0, 3).map(a => (a.journee_entiere ? '' : fmtHeure(a.planifie_debut) + ' ') + avecNum(numA(a), a.titre)).join(', '));
     if (l.length) messages.push({ title: 'Pour demain', body: l.join('\n'), url: sansResp.length || l.some(x => x.startsWith('Conflit')) ? './#transports' : './#agenda', tag: 'soir-' + auj });
   }
 
@@ -127,9 +133,9 @@ async function rappelsRdv(sb: ReturnType<typeof admin>, abos: Abo[]) {
   const de = new Date(maintenant + 10 * 6e4).toISOString(), a = new Date(maintenant + 20 * 6e4).toISOString();
   const moi = String(await reglage(sb, 'moi_transport') ?? 'Papa');
   const [{ data: evts }, { data: trajets }, { data: autour }] = await Promise.all([
-    sb.from('actions').select('id,titre,statut,planifie_debut,planifie_fin,lieu,source_externe').eq('type', 'Événement').eq('journee_entiere', false)
+    sb.from('actions').select('id,ref,titre,statut,planifie_debut,planifie_fin,lieu,source_externe').eq('type', 'Événement').eq('journee_entiere', false)
       .in('statut', OUVERTS).gte('planifie_debut', de).lt('planifie_debut', a),
-    sb.from('trajets').select('id,titre,date_heure,enfants,depart,destination,responsable,statut').gte('date_heure', de).lt('date_heure', a).neq('statut', 'Annulé'),
+    sb.from('trajets').select('id,ref,titre,date_heure,enfants,depart,destination,responsable,statut').gte('date_heure', de).lt('date_heure', a).neq('statut', 'Annulé'),
     // Événements autour des trajets : un trajet déjà à l’agenda n’a pas besoin d’un second rappel.
     sb.from('actions').select('titre,planifie_debut,planifie_fin,journee_entiere').eq('type', 'Événement').eq('journee_entiere', false).neq('statut', 'Annulé')
       .gte('planifie_debut', new Date(maintenant - 60 * 6e4).toISOString()).lt('planifie_debut', new Date(maintenant + 80 * 6e4).toISOString()),
@@ -137,11 +143,11 @@ async function rappelsRdv(sb: ReturnType<typeof admin>, abos: Abo[]) {
   const candidats: (Msg & { cle: string })[] = [];
   for (const e of evts || []) {
     const lignes = [e.planifie_fin ? `Jusqu’à ${fmtHeure(e.planifie_fin)}` : '', e.lieu ? `📍 ${e.lieu}` : '', e.source_externe || ''].filter(Boolean);
-    candidats.push({ cle: `rdv|${e.id}|${e.planifie_debut}`, title: `Dans 15 min · ${fmtHeure(e.planifie_debut)} ${e.titre}`, body: lignes.join('\n') || 'Commence bientôt.', url: './#agenda', tag: 'rdv-' + e.id });
+    candidats.push({ cle: `rdv|${e.id}|${e.planifie_debut}`, title: `${prefixeNum(num('EVT', e.ref))}Dans 15 min · ${fmtHeure(e.planifie_debut)} ${e.titre}`, body: lignes.join('\n') || 'Commence bientôt.', url: './#agenda', tag: 'rdv-' + e.id });
   }
   for (const t of (trajets || []).filter(t => (!t.responsable || t.responsable === moi) && !(autour || []).some(e => correspond(t, e)))) {
     const trajet = [t.enfants, [t.depart, t.destination].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
-    candidats.push({ cle: `trajet|${t.id}|${t.date_heure}`, title: `${t.responsable ? 'Ton trajet' : 'Trajet sans responsable'} · ${fmtHeure(t.date_heure)}`, body: trajet || t.titre || '', url: './#transports', tag: 'trajet-' + t.id });
+    candidats.push({ cle: `trajet|${t.id}|${t.date_heure}`, title: `${prefixeNum(num('TRJ', t.ref))}${t.responsable ? 'Ton trajet' : 'Trajet sans responsable'} · ${fmtHeure(t.date_heure)}`, body: trajet || t.titre || '', url: './#transports', tag: 'trajet-' + t.id });
   }
   const messages: Msg[] = [];
   for (const c of candidats) {

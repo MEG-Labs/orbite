@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 12 : mode présentation (tableau de bord plein écran).
 // Bouton ⛶ dans l’en-tête ou touche D; Échap, D ou ✕ pour sortir. Vrai plein écran du navigateur quand il est permis.
 // Un seul écran en tuiles lisibles de loin : tâche en cours en grand (chrono qui défile), ma journée (prochain événement,
@@ -25,8 +26,8 @@ export function installerLot12(c) {
     const actuel = evts.find(a => new Date(a.planifie_debut).getTime() <= maint && fin(a) > maint);
     const prochain = evts.find(a => new Date(a.planifie_debut).getTime() > maint);
     const parts = [];
-    if (actuel) parts.push(`<span class="pr-compte-actuel">En cours : <b>${esc(actuel.titre)}</b> · finit dans ${esc(avant(fin(actuel) - maint))}</span>`);
-    if (prochain) parts.push(`<span>Prochain : <b>${esc(prochain.titre)}</b> à ${esc(hm(prochain.planifie_debut))} · dans <em class="${new Date(prochain.planifie_debut) - maint < 10 * 6e4 ? 'bientot' : ''}">${esc(avant(new Date(prochain.planifie_debut) - maint))}</em></span>`);
+    if (actuel) parts.push(`<span class="pr-compte-actuel">En cours : <b>${tk('actions', actuel)}${esc(actuel.titre)}</b> · finit dans ${esc(avant(fin(actuel) - maint))}</span>`);
+    if (prochain) parts.push(`<span>Prochain : <b>${tk('actions', prochain)}${esc(prochain.titre)}</b> à ${esc(hm(prochain.planifie_debut))} · dans <em class="${new Date(prochain.planifie_debut) - maint < 10 * 6e4 ? 'bientot' : ''}">${esc(avant(new Date(prochain.planifie_debut) - maint))}</em></span>`);
     if (!parts.length) parts.push('<span>Plus rien à l’agenda aujourd’hui</span>');
     return parts.join('');
   }
@@ -119,8 +120,8 @@ export function installerLot12(c) {
     const pct = prevu ? Math.min(100, Math.round(s / prevu * 100)) : 0;
     const autres = enCours.filter(x => x.id !== a.id);
     return tuile('Tâche en cours', `
-      <div class="pr-titre-tache">${esc(a.titre)}</div>
-      <div class="pr-sous-tache">${p ? esc(p.titre) : 'Hors projet'}${a.echeance ? ` · échéance ${esc(jourDate(a.echeance))}` : ''}</div>
+      <div class="pr-titre-tache">${tk('actions', a)}${esc(a.titre)}</div>
+      <div class="pr-sous-tache">${p ? tk('projets', p) + esc(p.titre) : 'Hors projet'}${a.echeance ? ` · échéance ${esc(jourDate(a.echeance))}` : ''}</div>
       <div class="pr-chrono${a.chrono_debut ? ' tourne' : ''}${prevu && s > prevu ? ' depasse' : ''}" data-pr-chrono="${a.id}">${hms(s)}</div>
       ${prevu ? `<div class="pr-jauge" title="Réel contre prévu"><i style="width:${pct}%"></i></div><div class="pr-prevu">${esc(dureeTxt(Math.floor(s / 60)))} sur ${esc(dureeTxt(a.duree_min))} prévues</div>` : '<div class="pr-prevu">Aucune durée prévue</div>'}
       ${a.prochain_geste ? `<div class="pr-geste">▸ ${esc(a.prochain_geste)}</div>` : ''}
@@ -143,10 +144,10 @@ export function installerLot12(c) {
     const pl = c.plancher?.();
     return tuile('Ma journée', `
       ${pl ? `<div class="pr-plancher">🚶 Sur le plancher depuis ${esc(hm(pl.depuis))} <button class="btn" data-plancher>De retour</button></div>` : ''}
-      ${actuel ? `<div class="pr-evt actuel"><span>Maintenant · jusqu’à ${esc(hm(actuel.planifie_fin || actuel.planifie_debut))}</span><b>${esc(actuel.titre)}</b></div>` : ''}
-      ${prochain ? `<div class="pr-evt"><span>Prochain · ${esc(hm(prochain.planifie_debut))} · <em data-pr-compte="${esc(prochain.planifie_debut)}">${esc(dans(prochain.planifie_debut))}</em></span><b>${esc(prochain.titre)}</b>${prochain.lieu ? `<small>${esc(prochain.lieu)}</small>` : ''}</div>`
+      ${actuel ? `<div class="pr-evt actuel"><span>Maintenant · jusqu’à ${esc(hm(actuel.planifie_fin || actuel.planifie_debut))}</span><b>${tk('actions', actuel)}${esc(actuel.titre)}</b></div>` : ''}
+      ${prochain ? `<div class="pr-evt"><span>Prochain · ${esc(hm(prochain.planifie_debut))} · <em data-pr-compte="${esc(prochain.planifie_debut)}">${esc(dans(prochain.planifie_debut))}</em></span><b>${tk('actions', prochain)}${esc(prochain.titre)}</b>${prochain.lieu ? `<small>${esc(prochain.lieu)}</small>` : ''}</div>`
         : !actuel ? '<div class="pr-evt libre"><span>Agenda</span><b>Plus rien à l’agenda aujourd’hui</b></div>' : ''}
-      ${avenir.length > 1 ? `<div class="pr-suite">${avenir.filter(a => a !== prochain).slice(0, 4).map(a => `<span>${esc(hm(a.planifie_debut))} ${esc(a.titre)}</span>`).join('')}</div>` : ''}
+      ${avenir.length > 1 ? `<div class="pr-suite">${avenir.filter(a => a !== prochain).slice(0, 4).map(a => `<span>${esc(hm(a.planifie_debut))} ${tk('actions', a)}${esc(a.titre)}</span>`).join('')}</div>` : ''}
       ${c.blocCharge ? c.blocCharge() : ''}
       <h3 class="pr-sous">Aujourd’hui, je fais ${plan.length ? `<span class="nb">${faits}/${plan.length}</span>` : ''}</h3>
       ${plan.length ? liste(plan, '') : vide('Aucune action choisie pour aujourd’hui.')}`, 'pr-journee');
@@ -184,7 +185,7 @@ export function installerLot12(c) {
       </div>
       ${r?.parTache.length ? `<ul class="pr-barres">${(() => { const max = Math.max(...r.parTache.map(x => x.min), 1); return r.parTache.slice(0, 6).map(x => `<li><span class="pr-barre-lib">${esc(x.a?.titre || 'Tâche supprimée')}${x.enCours ? ' ●' : ''}</span><span class="pr-barre"><i style="width:${Math.max(2, x.min / max * 100)}%"></i></span><b>${esc(dureeTxt(x.min))}</b></li>`).join(''); })()}</ul>`
         : vide(S.lot11 ? 'Aucune séance de chrono aujourd’hui.' : 'La feuille de temps demande la migration du lot 11.')}
-      ${victoires.length ? `<div class="pr-victoires">${victoires.slice(-6).reverse().map(a => `<span>✓ ${esc(a.titre)}</span>`).join('')}</div>` : ''}`, 'pr-chiffres-jour');
+      ${victoires.length ? `<div class="pr-victoires">${victoires.slice(-6).reverse().map(a => `<span>✓ ${tk('actions', a)}${esc(a.titre)}</span>`).join('')}</div>` : ''}`, 'pr-chiffres-jour');
   }
 
   function dessiner() {

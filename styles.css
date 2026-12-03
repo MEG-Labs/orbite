@@ -1638,3 +1638,10 @@ div.deco-blocage p { margin: 0; }
 .reg-verif.conforme .reg-verif-res { color: var(--vert); }
 .reg-verif.probleme .reg-verif-res { color: var(--rouge); }
 .reg-verif-com { flex: 1 1 100%; color: var(--brume); white-space: pre-wrap; }
+
+/* ---------- Lot 22 : numéros de tickets (TCH-0386, PRJ-0012…) devant les titres ---------- */
+.tk { display: inline-block; margin-right: 7px; padding: 0 5px; font: 600 11.5px/1.55 var(--mono); letter-spacing: .03em; color: var(--brume);
+  border: 1px solid var(--acier); border-radius: var(--r); white-space: nowrap; vertical-align: 1px; font-variant-numeric: tabular-nums; }
+h1 .tk, h2 .tk, h3 .tk, .tete-d .tk { font-size: .62em; vertical-align: .25em; }
+.ferme .tk, .passe .tk { opacity: .7; }
+html[data-theme^="registre40"] .tk { font-family: var(--sans); font-weight: 400; border-style: dotted; text-transform: none; }

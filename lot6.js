@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE : rituel de fermeture, journal des victoires, météo intérieure, mode hors travail,
 // plans « quand » (placer ses trois actions dans la journée), estimé contre réel, limite des tâches en cours.
 export function installerLot6(c) {
@@ -102,12 +103,12 @@ export function installerLot6(c) {
     const d = dialogue(`<form><div class="tete-d"><h2>${fds ? 'Ma journée' : 'Fermer ma journée'}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps rituel" style="grid-template-columns:1fr">
         <section><h3>Tes victoires <span class="nb">${vict.length}</span></h3>
-          ${vict.length ? `<ul class="victoires">${vict.map(a => `<li class="${a.type === 'Événement' ? 'victoire-evt' : ''}"><span>${iconeVictoire(a)} ${esc(a.titre)}</span>${a.duree_min && a.type !== 'Événement' ? `<label class="reel"><input type="number" min="0" step="1" name="reel_${a.id}" value="${a.duree_reelle_min ?? ''}" placeholder="${a.duree_min}" aria-label="Durée réelle en minutes"><small>min réelles · prévu ${a.duree_min}</small></label>` : ''}</li>`).join('')}</ul>`
+          ${vict.length ? `<ul class="victoires">${vict.map(a => `<li class="${a.type === 'Événement' ? 'victoire-evt' : ''}"><span>${iconeVictoire(a)} ${tk('actions', a)}${esc(a.titre)}</span>${a.duree_min && a.type !== 'Événement' ? `<label class="reel"><input type="number" min="0" step="1" name="reel_${a.id}" value="${a.duree_reelle_min ?? ''}" placeholder="${a.duree_min}" aria-label="Durée réelle en minutes"><small>min réelles · prévu ${a.duree_min}</small></label>` : ''}</li>`).join('')}</ul>`
             : '<p class="aide">Rien de coché aujourd’hui. Avancer compte aussi : note-le plus bas.</p>'}
         </section>
         ${reste.length ? `<section><h3>Ce qui reste <span class="nb">${reste.length}</span></h3>
           <p class="aide">Un prochain geste précis pour chaque tâche inachevée : ta tête peut lâcher prise.</p>
-          ${reste.map(a => `<div class="reste"><b>${esc(a.titre)}</b>
+          ${reste.map(a => `<div class="reste"><b>${tk('actions', a)}${esc(a.titre)}</b>
             <input name="geste_${a.id}" value="${esc(a.prochain_geste)}" placeholder="Prochain geste (commence par un verbe)" aria-label="Prochain geste pour ${esc(a.titre)}">
             <select name="quand_${a.id}" aria-label="Quand"><option value="demain" ${a.plan_du_jour === auj ? 'selected' : ''}>Demain, dans mes trois</option><option value="garder" ${a.plan_du_jour !== auj ? 'selected' : ''}>Laisser tel quel</option><option value="backlog">Plus tard (backlog)</option></select></div>`).join('')}
         </section>` : ''}
@@ -179,7 +180,7 @@ export function installerLot6(c) {
     const d = dialogue(`<form><div class="tete-d"><h2>Placer mes actions</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps" style="grid-template-columns:1fr">
         <p class="aide" style="margin:0">Décider <b>quand</b> tu fais quelque chose rend le passage à l’action nettement plus probable. ${f ? `D’après tes ${facteurEstimation().n} dernières tâches, ${libFacteur(f)} : les durées proposées en tiennent compte.` : 'Note des durées prévues et réelles pour que les propositions s’ajustent à ton rythme.'}</p>
-        ${aPlacer ? plan.map(a => `<div class="placer"><b>${esc(a.titre)}</b>
+        ${aPlacer ? plan.map(a => `<div class="placer"><b>${tk('actions', a)}${esc(a.titre)}</b>
           <label class="champ"><span>À</span><select name="h_${a.id}"><option value="">Pas d’heure</option>${heuresDe(a).map(t => `<option value="${t}" ${propose[a.id] === t ? 'selected' : ''}>${hhmm(t)}${occupe.some(([x, y]) => t >= x && t < y) ? ' · occupé' : ''}</option>`).join('')}</select></label>
           <label class="champ"><span>Durée (min)</span><input type="number" name="d_${a.id}" min="5" step="1" value="${dureeDe(a)}"></label></div>`).join('')
           : '<p class="vide" style="padding:0">La plage de travail est terminée pour aujourd’hui. Garde ces actions pour demain matin.</p>'}

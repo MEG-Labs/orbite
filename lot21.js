@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 21 : tags NFC et vérifications des objets du registre (migration supabase/migrations/20261206_registre_tags_verifications.sql).
 //
 //   Tag NFC        Le tag contient seulement l’adresse equipement.html?n=<numéro d’enregistrement> : AUCUN secret.
@@ -224,7 +225,7 @@ export function installerLot21(c) {
       <span class="reg-verif-res">${RESULTATS[v.resultat] || esc(v.resultat)}</span>
       <span>${esc(dateFr(v.date_verification))} <span class="aide">· ${esc(SOURCES[v.source] || v.source)}${v.cree_le ? ` à ${esc(heureFr(v.cree_le))}` : ''}</span></span>
       ${v.commentaire ? `<span class="reg-verif-com">${esc(v.commentaire)}</span>` : ''}
-      ${act ? `<button type="button" class="btn discret" data-verif-action="${act.id}">Action${act.ref ? ` #${esc(act.ref)}` : ''} · ${esc(act.statut)} ↗</button>` : v.action_id ? '<span class="aide">Action supprimée</span>' : ''}</li>`;
+      ${act ? `<button type="button" class="btn discret" data-verif-action="${act.id}">${esc(numero('actions', act) || 'Action')} · ${esc(act.statut)} ↗</button>` : v.action_id ? '<span class="aide">Action supprimée</span>' : ''}</li>`;
   }
   function sectionVerifs(o, famille_id) {
     if (!actif() || !o.id) return '';
@@ -279,7 +280,7 @@ export function installerLot21(c) {
       const ech = o.date_echeance ? ` Échéance : ${esc(dateFr(o.date_echeance))}.` : '';
       statut(r.avertissement ? 'err' : 'ok', resultat === 'conforme'
         ? `✓ Vérification conforme enregistrée.${ech} État : ${esc(ETATS_LIB[o.etat] || o.etat)}.`
-        : `⚠ Problème enregistré. L’objet est « En réparation »${r.action ? ` et l’Action${r.action.ref ? ` #${esc(r.action.ref)}` : ''} est créée (dans « À trier »)` : ''}.${r.avertissement ? '<br>' + esc(r.avertissement) : ''}`);
+        : `⚠ Problème enregistré. L’objet est « En réparation »${r.action ? ` et l’Action${numero('actions', r.action) ? ' ' + esc(numero('actions', r.action)) : ''} est créée (dans « À trier »)` : ''}.${r.avertissement ? '<br>' + esc(r.avertissement) : ''}`);
       toast(resultat === 'conforme' ? 'Vérification enregistrée' : 'Problème enregistré');
     }));
   }

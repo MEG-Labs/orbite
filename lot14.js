@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 14 : tâche en pleine page, pour documenter.
 // Un clic sur une tâche ouvre toujours l’aperçu centré (fenêtre). Depuis l’aperçu, « ⤢ Pleine page » l’ouvre dans son
 // propre onglet; Ctrl+clic, Cmd+clic ou clic du milieu sur une tâche l’ouvre directement en pleine page, en arrière-plan.
@@ -61,7 +62,7 @@ export function installerLot14(c) {
         </div>
       </div>
       <form class="form-tache" novalidate autocomplete="off">
-        <div class="ref-tache">Action #${esc(a.ref ?? '')}</div>
+        <div class="ref-tache">${esc(numero('actions', a) || 'Action #' + (a.ref ?? ''))}</div>
         <input class="titre-note" name="titre" value="${esc(a.titre)}" placeholder="Titre de la tâche" aria-label="Titre de la tâche" required>
         <div class="colonnes-tache">
           <section class="doc-tache" aria-label="Documentation">

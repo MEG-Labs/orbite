@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero, lireNumero, correspondNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE : conflits de transport, charge du jour, comptes rendus, règles de classement,
 // ligne de temps des projets, pneus d'hiver selon la météo, recherche globale.
 export function installerLot5(c) {
@@ -108,7 +109,7 @@ export function installerLot5(c) {
     const texteLibre = finDeSemaine ? 'Fin de semaine' : fini ? 'Journée de travail terminée' : libres.length ? 'Libre : ' + libres.slice(0, 4).map(([d, f]) => `${hhmm(d)}–${hhmm(f)}`).join(' · ') : 'Aucune plage libre de 30 min d’ici 17 h';
     return `<div class="charge${finDeSemaine ? ' charge-fds' : ''}" title="${finDeSemaine ? 'Fin de semaine' : 'Plage de travail 8 h – 17 h'}">
       <div class="charge-texte"><b>${pris ? duree(pris) : '0 h'}</b> ${finDeSemaine ? 'd’événements (8 h–17 h)' : 'en rendez-vous (8 h–17 h)'} · <span>${esc(texteLibre)}</span>${blocs.length ? ` · <span class="leg-t">${blocs.length} tâche${blocs.length > 1 ? 's' : ''} placée${blocs.length > 1 ? 's' : ''}</span>` : ''}${facultatifs.length ? ` · <span class="leg-f">${facultatifs.length} facultatif${facultatifs.length > 1 ? 's' : ''}</span>` : ''}</div>
-      <div class="charge-barre" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 - 1 }, (_, k) => `<u style="left:${pct(JOUR_DE + (k + 1) * 60)}%"></u>`).join('')}${facultatifs.map(([d, f, e]) => `<i class="f" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Présence facultative · ${hhmm(d)}–${hhmm(f)} · ${esc(e.titre)}"></i>`).join('')}${blocs.map(([d, f, a]) => `<i class="t${a.statut === 'Terminé' ? ' fait' : ''}" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Tâche placée · ${hhmm(d)}–${hhmm(f)} · ${esc(a.titre)}"></i>`).join('')}${occ.map(([d, f]) => `<i style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="${hhmm(d)}–${hhmm(f)} · ${esc(evts.filter(([a, b]) => a < f && b > d).map(([, , e]) => e.titre).join(', '))}"></i>`).join('')}
+      <div class="charge-barre" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 - 1 }, (_, k) => `<u style="left:${pct(JOUR_DE + (k + 1) * 60)}%"></u>`).join('')}${facultatifs.map(([d, f, e]) => `<i class="f" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Présence facultative · ${hhmm(d)}–${hhmm(f)} · ${esc(avecNumero('actions', e, e.titre))}"></i>`).join('')}${blocs.map(([d, f, a]) => `<i class="t${a.statut === 'Terminé' ? ' fait' : ''}" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Tâche placée · ${hhmm(d)}–${hhmm(f)} · ${esc(a.titre)}"></i>`).join('')}${occ.map(([d, f]) => `<i style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="${hhmm(d)}–${hhmm(f)} · ${esc(evts.filter(([a, b]) => a < f && b > d).map(([, , e]) => e.titre).join(', '))}"></i>`).join('')}
         ${maintenant > JOUR_DE && maintenant < JOUR_A ? `<b style="left:${pct(maintenant)}%"></b>` : ''}</div>
       <div class="charge-graduations" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 + 1 }, (_, k) => `<span style="left:${pct(JOUR_DE + k * 60)}%">${JOUR_DE / 60 + k} h</span>`).join('')}</div></div>`;
   }
@@ -322,11 +323,11 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
     return bloc('Ligne de temps', jalons.length, `
       <div class="ligne-temps" role="img" aria-label="Du ${esc(jourDate(debut))} au ${esc(jourDate(fin))}, ${jalons.length} jalons">
         <div class="lt-axe"><div class="lt-ecoule" style="width:${avancement}%"></div>
-          ${jalons.filter(j => j.date).map((j, i) => `<span class="lt-jalon ${etat(j)}" style="left:${pos(j.date)}%" title="${esc(j.a.titre)} · ${esc(jourDate(j.date))}">${i + 1}</span>`).join('')}
+          ${jalons.filter(j => j.date).map((j, i) => `<span class="lt-jalon ${etat(j)}" style="left:${pos(j.date)}%" title="${esc(avecNumero('actions', j.a, j.a.titre))} · ${esc(jourDate(j.date))}">${i + 1}</span>`).join('')}
           ${auj > debut && auj < fin ? `<span class="lt-auj" style="left:${pos(auj)}%"><em>auj.</em></span>` : ''}</div>
         <div class="lt-bornes"><span>${p.debut ? 'Début ' : ''}${esc(jourDate(debut))}</span><span>${p.cible && fin === p.cible ? 'Cible ' : ''}${esc(jourDate(fin))}</span></div></div>
       <ul class="lignes">${jalons.map((j, i) => `<li class="ligne lt-ligne ${etat(j)}" data-ouvrir="${j.a.id}" role="button" tabindex="0"><span class="lt-num">${j.date ? i + 1 : '·'}</span>
-        <div><div class="titre">${esc(j.a.titre)}</div><div class="meta"><span>${j.date ? esc(jourDate(j.date)) : 'Date à fixer'}</span>${etat(j) === 'retard' ? '<span class="retard">en retard</span>' : ''}${etat(j) === 'fait' ? '<span>atteint</span>' : ''}</div></div></li>`).join('') || '<li class="ligne"><span class="aide">Aucun jalon. Un jalon marque une étape clé : livraison, décision, mise en service.</span></li>'}</ul>`, bouton, 'bloc-ligne-temps');
+        <div><div class="titre">${tk('actions', j.a)}${esc(j.a.titre)}</div><div class="meta"><span>${j.date ? esc(jourDate(j.date)) : 'Date à fixer'}</span>${etat(j) === 'retard' ? '<span class="retard">en retard</span>' : ''}${etat(j) === 'fait' ? '<span>atteint</span>' : ''}</div></div></li>`).join('') || '<li class="ligne"><span class="aide">Aucun jalon. Un jalon marque une étape clé : livraison, décision, mise en service.</span></li>'}</ul>`, bouton, 'bloc-ligne-temps');
   }
   function brancherLigneTemps(v, p) {
     v.querySelectorAll('[data-ajjalon]').forEach(b => b.onclick = () => c.ouvrirAction({ type: 'Jalon', statut: 'À faire', projet_id: p.id, domaine_id: p.domaine_id }));
@@ -363,28 +364,42 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   const norm = s => (s || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   function sources() {
     return [
-      ['Actions et événements', S.actions, a => [a.titre, a.notes, a.prochain_geste, a.reference_externe, a.lieu], a => a.titre, a => [a.type, a.planifie_debut ? jourDate(cleJour(a.planifie_debut)) : a.echeance ? 'Échéance ' + jourDate(a.echeance) : '', a.statut].filter(Boolean).join(' · '), a => c.ouvrirAction(a), a => ouvert(a) ? 0 : 1],
-      ['Projets', S.projets, p => [p.titre, p.resultat_attendu, p.notes], p => p.titre, p => p.statut, p => { S.vue = 'projet'; S.projetId = p.id; c.rendre(); }],
+      ['Actions et événements', S.actions, a => [numero('actions', a), a.titre, a.notes, a.prochain_geste, a.reference_externe, a.lieu], a => avecNumero('actions', a, a.titre), a => [a.type, a.planifie_debut ? jourDate(cleJour(a.planifie_debut)) : a.echeance ? 'Échéance ' + jourDate(a.echeance) : '', a.statut].filter(Boolean).join(' · '), a => c.ouvrirAction(a), a => ouvert(a) ? 0 : 1],
+      ['Projets', S.projets, p => [numero('projets', p), p.titre, p.resultat_attendu, p.notes], p => avecNumero('projets', p, p.titre), p => p.statut, p => { S.vue = 'projet'; S.projetId = p.id; c.rendre(); }],
       ['Personnes', S.personnes, p => [p.nom, p.courriel, p.fonction], p => p.nom, p => [p.fonction, p.courriel].filter(Boolean).join(' · '), p => c.ouvrirPersonne(p)],
-      ['Notes', S.notes, n => [n.titre, n.contenu], n => n.titre, n => [n.type, n.date && jourDate(n.date)].filter(Boolean).join(' · '), n => c.ficheNote(n)],
+      ['Notes', S.notes, n => [numero('notes', n), n.titre, n.contenu], n => avecNumero('notes', n, n.titre), n => [n.type, n.date && jourDate(n.date)].filter(Boolean).join(' · '), n => c.ficheNote(n)],
       ['Budget', S.budget, b => [b.poste, b.lot, b.fournisseur, b.notes], b => b.poste, b => [parId(S.projets, b.projet_id)?.titre, b.lot].filter(Boolean).join(' · '), b => { S.vue = 'projet'; S.projetId = b.projet_id; c.rendre(); }],
-      ['Achats', S.achats, a => [a.item, a.magasin, a.reference, a.notes], a => a.item, a => [a.statut, a.magasin].filter(Boolean).join(' · '), a => c.ficheAchat(a)],
-      ['Livres', S.livres, l => [l.titre, l.auteur], l => l.titre, l => [l.auteur, l.statut].filter(Boolean).join(' · '), () => aller('bibliotheque')],
-      ['Abonnements', S.abonnements, a => [a.nom, a.notes], a => a.nom, a => a.statut, () => aller('abonnements')],
+      ['Achats', S.achats, a => [numero('achats', a), a.item, a.magasin, a.reference, a.notes], a => avecNumero('achats', a, a.item), a => [a.statut, a.magasin].filter(Boolean).join(' · '), a => c.ficheAchat(a)],
+      ['Livres', S.livres, l => [numero('livres', l), l.titre, l.auteur], l => avecNumero('livres', l, l.titre), l => [l.auteur, l.statut].filter(Boolean).join(' · '), () => aller('bibliotheque')],
+      ['Abonnements', S.abonnements, a => [numero('abonnements', a), a.nom, a.notes], a => avecNumero('abonnements', a, a.nom), a => a.statut, () => aller('abonnements')],
       ['Véhicules', S.vehicules, v => [v.nom, v.marque, v.modele, v.immatriculation], v => v.nom, v => [v.marque, v.modele].filter(Boolean).join(' '), () => aller('vehicules')],
+      // Lot 22 : modules numérotés absents de la recherche jusqu’ici.
+      ['Trajets', S.trajets || [], t => [numero('trajets', t), t.titre, t.enfants, t.depart, t.destination, t.responsable], t => avecNumero('trajets', t, t.titre), t => [t.date_heure ? jourDate(cleJour(t.date_heure)) : '', t.statut].filter(Boolean).join(' · '), () => aller('transports')],
+      ['Interventions (véhicules)', S.interventions || [], i => [numero('interventions', i), i.titre, i.notes], i => avecNumero('interventions', i, i.titre), i => [i.date && jourDate(i.date), parId(S.vehicules || [], i.vehicule_id)?.nom].filter(Boolean).join(' · '), () => aller('vehicules')],
+      ['Bacs à sable', S.bacs || [], b => [numero('bacs_sable', b), b.nom, b.description, (b.mots_cles || []).join(' ')], b => avecNumero('bacs_sable', b, b.nom), b => parId(S.personnes, b.proprietaire_id)?.nom || 'Sans propriétaire', () => aller('bacs')],
       ...(c.sourcesRegistre ? c.sourcesRegistre() : []), // lot 17 : objets du registre (numéro, référence externe, libellé, champs)
     ];
   }
   function aller(vue) { S.vue = vue; S.filtres = {}; c.rendre(); }
+  // Lot 22 : table de chaque groupe de résultats, pour reconnaître un numéro de ticket tapé (386, #386, TCH-0386, prj 12).
+  const TABLE_GROUPE = { 'Actions et événements': 'actions', 'Projets': 'projets', 'Notes': 'notes', 'Achats': 'achats', 'Livres': 'livres',
+    'Abonnements': 'abonnements', 'Trajets': 'trajets', 'Interventions (véhicules)': 'interventions', 'Bacs à sable': 'bacs_sable' };
   function chercher(q) {
     const mots = norm(q).split(/\s+/).filter(Boolean);
     if (!mots.length) return [];
+    // Numéro de ticket tapé : la fiche qui porte ce numéro passe en tête de son groupe (Entrée l’ouvre directement).
+    const lu = lireNumero(q);
     return sources().map(([groupe, items, champs, titre, detail, ouvrir, rang]) => {
+      const table = TABLE_GROUPE[groupe];
+      if (lu && table) {
+        const exacts = items.filter(x => correspondNumero(table, x, lu));
+        if (exacts.length) return { groupe, total: exacts.length, res: exacts.map(x => ({ x, titre: titre(x), detail: detail(x), ouvrir, score: -10 })), numero: true };
+      }
       const res = items.filter(x => { const t = norm(champs(x).join(' ')); return mots.every(m => t.includes(m)); })
         .map(x => ({ x, titre: titre(x), detail: detail(x), ouvrir, score: (norm(titre(x)).startsWith(mots[0]) ? 0 : norm(titre(x)).includes(mots[0]) ? 1 : 2) + (rang ? rang(x) : 0) }))
         .sort((a, b) => a.score - b.score);
       return { groupe, total: res.length, res: res.slice(0, 6) };
-    }).filter(g => g.total);
+    }).filter(g => g.total).sort((a, b) => (b.numero ? 1 : 0) - (a.numero ? 1 : 0)); // groupes avec le numéro exact en premier
   }
   function surligner(txt, q) {
     let h = esc(txt);
@@ -397,7 +412,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   function ouvrirRecherche() {
     if (document.querySelector('dialog.recherche')) return;
     const d = dialogue(`<form class="form-recherche" role="search">
-      <div class="tete-d"><input type="search" name="q" id="rq" placeholder="Chercher partout : tâche, personne, note, poste, n° d’objet…" autocomplete="off" aria-label="Chercher partout" autofocus>
+      <div class="tete-d"><input type="search" name="q" id="rq" placeholder="Chercher partout : tâche, personne, note, n° de ticket (TCH-0386), n° d’objet…" autocomplete="off" aria-label="Chercher partout" autofocus>
         <button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps resultats" id="rres" role="listbox"><p class="aide">Tape au moins deux lettres. Entrée ouvre le premier résultat · Échap ferme.</p></div>
     </form>`, () => { const p = d.querySelector('[data-r]'); if (p) p.click(); return false; });

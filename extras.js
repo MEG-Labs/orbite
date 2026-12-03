@@ -1,5 +1,6 @@
 // Plan du jour, délégations, réglages (notifications, calendriers, sauvegardes, Jira), file hors ligne.
 import { SUPABASE_URL } from './config.js';
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 
 export function installerExtras(c) {
   const { sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL } = c;
@@ -34,7 +35,7 @@ export function installerExtras(c) {
     const d = dialogue(`<form><div class="tete-d"><h2>Aujourd’hui, je fais</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps" style="grid-template-columns:1fr"><p class="aide" style="margin:0">Au plus trois. Ce qui n’est pas fait retourne dans le backlog demain.</p>
       <div class="liste-choix">${candidats.map(a => { const p = parId(S.projets, a.projet_id); return `<label class="choix"><input type="checkbox" name="plan" value="${a.id}" ${a.plan_du_jour === auj ? 'checked' : ''}>
-        <span><b>${esc(a.titre)}</b><small>${[a.statut, p?.titre, a.echeance ? 'échéance ' + jourDate(a.echeance) : ''].filter(Boolean).map(esc).join(' · ')}</small></span></label>`; }).join('')}</div></div>
+        <span><b>${tk('actions', a)}${esc(a.titre)}</b><small>${[a.statut, p ? avecNumero('projets', p, p.titre) : '', a.echeance ? 'échéance ' + jourDate(a.echeance) : ''].filter(Boolean).map(esc).join(' · ')}</small></span></label>`; }).join('')}</div></div>
       <div class="pied"><span class="aide gauche" id="compte"></span><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`, async fd => {
       const ids = fd.getAll('plan');
       if (ids.length > 3) { toast('Trois actions au plus'); return false; }
@@ -49,7 +50,7 @@ export function installerExtras(c) {
 
   /* ================= Délégations ================= */
   function courriel(a, p) {
-    const sujet = `Suivi : ${a.titre}`;
+    const sujet = `Suivi : ${avecNumero('actions', a, a.titre)}`;
     const corps = `Bonjour ${p?.nom?.split(' ')[0] || ''},\n\nJe fais un suivi concernant « ${a.titre} »${a.echeance ? ` (échéance ${jourDate(a.echeance)})` : ''}.\nOù en es-tu? Y a-t-il quelque chose qui te bloque?\n\nMerci,\nMarc-Étienne`;
     return `mailto:${encodeURIComponent(p?.courriel || '')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
   }
@@ -65,7 +66,7 @@ export function installerExtras(c) {
         const p = parId(S.personnes, k);
         return bloc(esc(p?.nom || 'Personne non précisée'), parPers[k].length, `<ul class="lignes">${parPers[k].map(a => {
           const due = a.relance && a.relance <= auj;
-          return `<li class="ligne" data-id="${a.id}" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${esc(a.titre)}</div><div class="meta">
+          return `<li class="ligne" data-id="${a.id}" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="titre">${tk('actions', a)}${esc(a.titre)}</div><div class="meta">
             <span class="pastille st-${esc(a.statut)}">${esc(a.statut)}</span>${a.delegue_a_id === k ? '<span>Délégué</span>' : '<span>J’attends</span>'}
             ${a.echeance ? `<span class="${a.echeance < auj ? 'retard' : ''}">Échéance ${esc(jourDate(a.echeance))}</span>` : ''}
             ${a.relance ? `<span class="${due ? 'retard' : ''}">Relance ${esc(jourDate(a.relance))}</span>` : '<span>Aucune relance prévue</span>'}</div>

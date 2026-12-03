@@ -1,3 +1,4 @@
+import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
 // ORBITE · Lot 7 : ne plus perdre le fil.
 // 1. Engagements : ce que J’AI promis aux autres (colonne actions.promis_a_id), par personne.
 // 2. Reprise : à chaque interruption (touche I), noter où j’étais rendu avant de répondre; bandeau « ↩ Reprendre » ensuite.
@@ -106,7 +107,7 @@ export function installerLot7(c) {
       const p = parId(S.projets, d.n.projet_id);
       return `<li class="ligne decision" data-note-dec="${d.n.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto"><div>
         <div class="titre">${esc(d.texte.charAt(0).toUpperCase() + d.texte.slice(1))}</div>
-        <div class="meta">${p ? `<span>${esc(p.titre)}</span>` : ''}<span>${esc(d.n.type === 'Décision' ? 'Note de décision' : d.n.titre)}</span></div></div>
+        <div class="meta">${p ? `<span>${tk('projets', p)}${esc(p.titre)}</span>` : ''}<span>${tk('notes', d.n)}${esc(d.n.type === 'Décision' ? 'Note de décision' : d.n.titre)}</span></div></div>
         <div class="droite">${d.n.date ? esc(jourDate(d.n.date)) : ''}</div></li>`;
     }).join('');
     return `<div class="outils"><input type="search" id="qd" placeholder="Chercher une décision" value="${esc(f.qd || '')}" aria-label="Chercher une décision">
@@ -168,7 +169,7 @@ export function installerLot7(c) {
   }
   function bandeauReprise() {
     const a = aReprendre(); if (!a) return '';
-    return `<div class="bandeau-reprise" role="status"><div><b>↩ Reprendre</b> <span class="titre-reprise">${esc(a.titre)}</span>${a.prochain_geste ? `<span class="geste-reprise">▸ ${esc(a.prochain_geste)}</span>` : ''}</div>
+    return `<div class="bandeau-reprise" role="status"><div><b>↩ Reprendre</b> <span class="titre-reprise">${tk('actions', a)}${esc(a.titre)}</span>${a.prochain_geste ? `<span class="geste-reprise">▸ ${esc(a.prochain_geste)}</span>` : ''}</div>
       <div class="boutons-entete"><button class="btn discret" data-reprise-ouvrir>Ouvrir</button><button class="btn primaire" data-reprise-ok>C’est repris</button></div></div>`;
   }
   // Tâches proposées : en cours, puis plan du jour, puis le reste du backlog (les plus urgentes).
@@ -182,7 +183,7 @@ export function installerLot7(c) {
   }
   function htmlReprise() {
     const { enCours, plan, reste, defaut } = candidatsReprise();
-    const opt = a => `<option value="${a.id}" ${a === defaut ? 'selected' : ''}>${esc(a.titre)}</option>`;
+    const opt = a => `<option value="${a.id}" ${a === defaut ? 'selected' : ''}>${esc(avecNumero('actions', a, a.titre))}</option>`;
     const groupe = (lib, l) => l.length ? `<optgroup label="${lib}">${l.map(opt).join('')}</optgroup>` : '';
     return `<fieldset class="champ large bloc-reprise"><legend>Avant de répondre : tu étais rendu où?</legend>
       <label class="champ large"><span>Tâche en cours</span><select name="reprise_action"><option value="">Je n’étais sur rien</option>${groupe('En cours', enCours)}${groupe('Aujourd’hui, je fais', plan)}${groupe('Backlog', reste)}</select></label>
