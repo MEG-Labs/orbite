@@ -1,0 +1,322 @@
+/* ORBITE — thème « Registre 40 » (sombre et clair), choisi dans Plus → Thème ou Réglages → Thème.
+   Inspiré d'un registre administratif des années 1940 : papier jauni, couverture en carton, libellés imprimés,
+   données tapées à la machine et statuts posés au tampon encreur.
+   Toujours chargé, mais chaque règle est limitée à html[data-theme="registre40"] (Carton de nuit, sombre)
+   ou html[data-theme="registre40-clair"] (Papier, clair) : les autres thèmes ne sont pas touchés.
+   Principe « imprimé ou tapé » :
+   - --mono (titres, libellés, boutons, navigation : ce qu'ORBITE écrit d'avance) → Old Standard TT, « imprimé » ;
+   - --sans (contenu saisi : titres de tâches, notes, noms) → Special Elite, « tapé à la machine » ;
+   - heures, durées, numéros et codes passent aussi en « tapé ».
+   Encres : encre (texte), encre pâle (secondaire), tampons rouge / violet / bleu / vert réservés aux états.
+   Textures : SVG générés (grain, fibres, usure des tampons), en data: URI, sans fichier externe.
+   Polices : Google Fonts ; hors ligne, repli sur Times New Roman et Courier New.
+   Exceptions assumées : couleurs choisies par l'utilisateur (calendriers, cahiers, domaines) et rubans de décorations inchangés. */
+@import url("https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap");
+
+/* ================= Variables — Carton de nuit (sombre) ================= */
+html[data-theme="registre40"] {
+  --nuit: #2a241c;          /* fond de page : carton brun foncé */
+  --coque: #342c22;         /* fiches, surfaces */
+  --coque-2: #3d3326;       /* survol, élément actif */
+  --acier: #4a3e2e;         /* bordures (arête du carton) */
+  --craie: #e8dcbf;         /* encre (texte) */
+  --brume: #b3a587;         /* encre pâle (texte secondaire) */
+  --orange: #e8dcbf;        /* accent = encre : bouton principal, focus, actif */
+  --orange-pale: #e8dcbf;   /* textes d'accent (heures, compteurs) : encre */
+  --vert: #9fd0a9;          /* tampon vert : terminé */
+  --rouge: #ec8f7e;         /* tampon rouge : retard, bloqué, priorité */
+  --jaune: #c3abe3;         /* « en attente » : tampon violet */
+  --trait: #4a3e2e;
+  --trait-fort: #6b5a42;
+  --mono: "Old Standard TT", "Times New Roman", Georgia, serif;
+  --sans: "Special Elite", "Courier New", Courier, monospace;
+  --r40-papier: #2a241c; --r40-fiche: #342c22; --r40-carton: #1f1a14; --r40-encre: #e8dcbf; --r40-pale: #b3a587;
+  --r40-bleu: #9cbbe6; --r40-violet: #c3abe3; --r40-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95  0 0 0 0 .85  0 0 0 0 .65  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* ================= Variables — Papier (clair) ================= */
+html[data-theme="registre40-clair"] {
+  --nuit: #e9ddc0;          /* papier jauni */
+  --coque: #f2e9d3;         /* fiche posée sur le papier */
+  --coque-2: #e3d4b0;       /* zones en retrait, survol */
+  --acier: #bba674;         /* bordures */
+  --craie: #2b231a;         /* encre */
+  --brume: #5f523e;         /* encre pâle */
+  --orange: #2b231a;
+  --orange-pale: #2b231a;
+  --vert: #2f5a3a;
+  --rouge: #982c23;
+  --jaune: #553a78;
+  --trait: #bba674;
+  --trait-fort: #6e604a;
+  --mono: "Old Standard TT", "Times New Roman", Georgia, serif;
+  --sans: "Special Elite", "Courier New", Courier, monospace;
+  --r40-papier: #e9ddc0; --r40-fiche: #f2e9d3; --r40-carton: #cdb88c; --r40-encre: #2b231a; --r40-pale: #5f523e;
+  --r40-bleu: #24406b; --r40-violet: #553a78; --r40-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .25  0 0 0 0 .14  0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+/* Couverture (en-tête et navigation) : carton. En clair, le texte secondaire y passe en encre (contraste). */
+html[data-theme="registre40-clair"] .bandeau, html[data-theme="registre40-clair"] .nav { --nuit: #cdb88c; --coque: #d8c69d; --coque-2: #e9ddc0; --acier: #a8905f; --brume: #3d3224; --trait: #a8905f; }
+html[data-theme="registre40"] .bandeau, html[data-theme="registre40"] .nav { --nuit: #1f1a14; --coque: #2a241c; --coque-2: #2a241c; --acier: #4a3e2e; }
+
+/* ================= Couleurs codées en dur dans styles.css, converties (repris de la liste du thème Ardoise) ================= */
+/* — Carton de nuit — */
+:where(html[data-theme="registre40"]) .bandeau { background: #1f1a14; }
+:where(html[data-theme="registre40"]) .ligne { border-bottom: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .pastille.st-En\ cours { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.st-En\ cours { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.st-À\ traiter { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.st-Terminé { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.prio-2 { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .projet { border-bottom: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .jauge { background: #4a3e2e; }
+:where(html[data-theme="registre40"]) input { background: #1f1a14; }
+:where(html[data-theme="registre40"]) select { background: #1f1a14; }
+:where(html[data-theme="registre40"]) textarea { background: #1f1a14; }
+:where(html[data-theme="registre40"]) .btn.primaire { color: #2a241c; }
+:where(html[data-theme="registre40"]) .fab { color: #2a241c; }
+:where(html[data-theme="registre40"]) .fab { box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+:where(html[data-theme="registre40"]) .tableau td { border-bottom: 1px solid #4a3e2e; }
+@media (max-width: 760px) { :where(html[data-theme="registre40"]) .nav { background: #1f1a14; } }
+:where(html[data-theme="registre40"]) .fiche-faits > div { border-right: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .pied-bloc { border-top: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .bandeau-horsligne { background: #3d3326; }
+:where(html[data-theme="registre40"]) .choix { border-bottom: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .reglage code { background: #1f1a14; }
+:where(html[data-theme="registre40"]) a.lien-jira { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) a.lien-jira { border: 1px solid #e8dcbf; }
+:where(html[data-theme="registre40"]) .lt-jalon.fait { background: var(--vert, #e8dcbf); }
+:where(html[data-theme="registre40"]) .lt-jalon.fait { border-color: var(--vert, #e8dcbf); }
+:where(html[data-theme="registre40"]) .lt-ligne.fait .lt-num { background: var(--vert, #e8dcbf); }
+:where(html[data-theme="registre40"]) .lt-ligne.fait .lt-num { border-color: var(--vert, #e8dcbf); }
+:where(html[data-theme="registre40"]) .charge-barre { background: rgba(31, 26, 20, .8); }
+:where(html[data-theme="registre40"]) .kanban-col { border: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .kanban-col > h3 { border-bottom: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .btn-micro.ecoute { color: #2a241c; }
+:where(html[data-theme="registre40"]) .editeur-note li[data-case="x"]::before { color: #2a241c; }
+:where(html[data-theme="registre40"]) .editeur-note strong { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .editeur-note b { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .sous-groupe-notes { border-top: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .lect-pause { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .lect-pause { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .lect-pause:hover { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .ligne .meta .chrono.tourne { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .sous-titre-pause { border-top: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .note-chrono { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille[data-st="En cours"] { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille[data-st="En cours"] { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille[data-st="À traiter"] { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .btn-plancher.actif { background: #3d3326; }
+:where(html[data-theme="registre40"]) .bandeau-plancher { background: #3d3326; }
+:where(html[data-theme="registre40"]) .avert-bac { background: #3d3326; }
+:where(html[data-theme="registre40"]) .ft-rail { border-bottom: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .ft-tache { background: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.ft-tache { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.ft-tache { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pastille.ft-fly { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .ft-evt { background: #b3a587; }
+:where(html[data-theme="registre40"]) .pastille.ft-evt { color: #b3a587; }
+:where(html[data-theme="registre40"]) .pastille.ft-evt { border-color: #b3a587; }
+:where(html[data-theme="registre40"]) .ft-heure { background: #4a3e2e; }
+:where(html[data-theme="registre40"]) .pr-tuile > header { border-bottom: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .pr-vedette { border-top: 3px solid #e8dcbf; }
+:where(html[data-theme="registre40"]) .pr-chrono.tourne { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pr-jauge { background: #4a3e2e; }
+:where(html[data-theme="registre40"]) .pr-jauge i { background: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pr-ligne-vedette { border-top: 1px solid #4a3e2e; }
+:where(html[data-theme="registre40"]) .pr-evt { border-left: 3px solid #b3a587; }
+:where(html[data-theme="registre40"]) .pr-evt.actuel { background: rgba(232, 220, 191, .06); }
+:where(html[data-theme="registre40"]) .pr-plancher { background: #3d3326; }
+:where(html[data-theme="registre40"]) .pr-barre { background: #4a3e2e; }
+:where(html[data-theme="registre40"]) .pr-barre i { background: #e8dcbf; }
+:where(html[data-theme="registre40"]) .pr-min-jauge { background: #4a3e2e; }
+:where(html[data-theme="registre40"]) .og-classe.direction { border-color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .og-classe.direction > header b { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .og-rang { border-top: 1px solid rgba(232,220,191,.15); }
+:where(html[data-theme="registre40"]) .og-ligne { color: #e8dcbf; }
+:where(html[data-theme="registre40"]) .og-ligne::before { border-top: 2px dashed #e8dcbf; }
+:where(html[data-theme="registre40"]) .og-ligne::after { border-top: 2px dashed #e8dcbf; }
+/* — Papier — */
+:where(html[data-theme="registre40-clair"]) .bandeau { background: #cdb88c; }
+:where(html[data-theme="registre40-clair"]) .ligne { border-bottom: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .pastille.st-En\ cours { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.st-En\ cours { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.st-En\ attente { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.st-À\ traiter { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.st-Terminé { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.prio-2 { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .projet { border-bottom: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .jauge { background: #bba674; }
+:where(html[data-theme="registre40-clair"]) input { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) select { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) textarea { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) .btn.primaire { color: #e9ddc0; }
+:where(html[data-theme="registre40-clair"]) .fab { color: #e9ddc0; }
+:where(html[data-theme="registre40-clair"]) .fab { box-shadow: 0 6px 20px rgba(43, 35, 26, .25); }
+:where(html[data-theme="registre40-clair"]) .tableau td { border-bottom: 1px solid #bba674; }
+@media (max-width: 760px) { :where(html[data-theme="registre40-clair"]) .nav { background: #cdb88c; } }
+:where(html[data-theme="registre40-clair"]) .fiche-faits > div { border-right: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .pied-bloc { border-top: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .bandeau-horsligne { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) .choix { border-bottom: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .reglage code { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) a.lien-jira { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) a.lien-jira { border: 1px solid #2b231a; }
+:where(html[data-theme="registre40-clair"]) .lt-jalon.fait { background: var(--vert, #2b231a); }
+:where(html[data-theme="registre40-clair"]) .lt-jalon.fait { border-color: var(--vert, #2b231a); }
+:where(html[data-theme="registre40-clair"]) .lt-ligne.fait .lt-num { background: var(--vert, #2b231a); }
+:where(html[data-theme="registre40-clair"]) .lt-ligne.fait .lt-num { border-color: var(--vert, #2b231a); }
+:where(html[data-theme="registre40-clair"]) .charge-barre { background: rgba(227, 212, 176, .8); }
+:where(html[data-theme="registre40-clair"]) .kanban-col { border: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .kanban-col > h3 { border-bottom: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .btn-micro.ecoute { color: #e9ddc0; }
+:where(html[data-theme="registre40-clair"]) .editeur-note li[data-case="x"]::before { color: #e9ddc0; }
+:where(html[data-theme="registre40-clair"]) .editeur-note strong { color: #1f1d1b; }
+:where(html[data-theme="registre40-clair"]) .editeur-note b { color: #1f1d1b; }
+:where(html[data-theme="registre40-clair"]) .sous-groupe-notes { border-top: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .lect-pause { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .lect-pause { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .lect-pause:hover { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .ligne .meta .chrono.tourne { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .sous-titre-pause { border-top: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .note-chrono { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille[data-st="En cours"] { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille[data-st="En cours"] { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille[data-st="En attente"] { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille[data-st="À traiter"] { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .btn-plancher.actif { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) .bandeau-plancher { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) .avert-bac { border: 1px solid #2b231a; }
+:where(html[data-theme="registre40-clair"]) .avert-bac { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) .ft-rail { border-bottom: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .ft-tache { background: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.ft-tache { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.ft-tache { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pastille.ft-fly { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .ft-evt { background: #5f523e; }
+:where(html[data-theme="registre40-clair"]) .pastille.ft-evt { color: #5f523e; }
+:where(html[data-theme="registre40-clair"]) .pastille.ft-evt { border-color: #5f523e; }
+:where(html[data-theme="registre40-clair"]) .pastille.ft-plancher { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .ft-heure { background: #bba674; }
+:where(html[data-theme="registre40-clair"]) .pr-tuile > header { border-bottom: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .pr-vedette { border-top: 3px solid #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pr-chrono.tourne { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pr-jauge { background: #bba674; }
+:where(html[data-theme="registre40-clair"]) .pr-jauge i { background: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pr-ligne-vedette { border-top: 1px solid #bba674; }
+:where(html[data-theme="registre40-clair"]) .pr-evt { border-left: 3px solid #5f523e; }
+:where(html[data-theme="registre40-clair"]) .pr-evt.actuel { background: rgba(43, 35, 26, .06); }
+:where(html[data-theme="registre40-clair"]) .pr-plancher { background: #e3d4b0; }
+:where(html[data-theme="registre40-clair"]) .pr-barre { background: #bba674; }
+:where(html[data-theme="registre40-clair"]) .pr-barre i { background: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .pr-min-jauge { background: #bba674; }
+:where(html[data-theme="registre40-clair"]) .og-classe.direction { border-color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .og-classe.direction > header b { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .og-rang { border-top: 1px solid rgba(43,35,26,.15); }
+:where(html[data-theme="registre40-clair"]) .og-ligne { color: #2b231a; }
+:where(html[data-theme="registre40-clair"]) .og-ligne::before { border-top: 2px dashed #2b231a; }
+:where(html[data-theme="registre40-clair"]) .og-ligne::after { border-top: 2px dashed #2b231a; }
+
+/* ================= Matière : papier, carton, fiches ================= */
+html[data-theme^="registre40"] body { background-color: var(--r40-papier); background-image: radial-gradient(130% 110% at 50% 40%, rgba(0,0,0,0) 60%, rgba(120,88,40,.18) 100%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .16  0 0 0 .16 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"), var(--r40-grain); }
+html[data-theme="registre40"] body { background-image: radial-gradient(130% 110% at 50% 40%, rgba(0,0,0,0) 55%, rgba(0,0,0,.35) 100%), var(--r40-grain); }
+html[data-theme^="registre40"] .bandeau, html[data-theme^="registre40"] .nav { background-color: var(--r40-carton); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .16  0 0 0 .16 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"), var(--r40-grain); }
+html[data-theme="registre40"] .bandeau, html[data-theme="registre40"] .nav { background-image: var(--r40-grain); }
+html[data-theme^="registre40"] .bandeau { border-bottom: 2px solid var(--r40-encre); }
+html[data-theme^="registre40"] .nav { border-right: 1.5px solid var(--acier); }
+html[data-theme^="registre40"] .bloc, html[data-theme^="registre40"] .og-classe, html[data-theme^="registre40"] .kanban-col, html[data-theme^="registre40"] .tuile, html[data-theme^="registre40"] .pr-tuile { background-color: var(--r40-fiche); background-image: var(--r40-grain); border-color: var(--trait); }
+html[data-theme="registre40-clair"] .bloc, html[data-theme="registre40-clair"] .tuile, html[data-theme="registre40-clair"] .pr-tuile { box-shadow: 0 1px 0 #a8905f, 0 3px 8px rgba(90,62,25,.18); }
+html[data-theme="registre40"] .bloc, html[data-theme="registre40"] .tuile, html[data-theme="registre40"] .pr-tuile { box-shadow: 0 1px 0 #000, 0 4px 10px rgba(0,0,0,.45); }
+
+/* ================= Typographie : imprimé et tapé ================= */
+html[data-theme^="registre40"] h1 { text-transform: uppercase; letter-spacing: .1em; padding-bottom: 6px; border-bottom: 3px double var(--craie); }
+html[data-theme^="registre40"] h2 { text-transform: uppercase; letter-spacing: .12em; }
+html[data-theme^="registre40"] h2 .nb { font-family: var(--sans); letter-spacing: 0; text-transform: none; }
+html[data-theme^="registre40"] .bloc > header { border-bottom: 3px double var(--craie); }
+html[data-theme^="registre40"] .titre-section { text-transform: uppercase; letter-spacing: .12em; }
+html[data-theme^="registre40"] .marque { letter-spacing: .24em; }
+html[data-theme^="registre40"] .marque svg { filter: grayscale(1) sepia(.5) contrast(1.15); }
+html[data-theme^="registre40"] .devise, html[data-theme^="registre40"] .vide, html[data-theme^="registre40"] .aide, html[data-theme^="registre40"] .bloc > .vide { font-family: var(--mono); font-style: italic; }
+/* Heures, durées, numéros, codes : tapés à la machine */
+html[data-theme^="registre40"] :is(.horloge, .heure, .ligne .heure, .ligne .droite, .ligne .meta .chrono, .chrono, .reg-num, a.lien-jira, .note-chrono, .pr-chrono, .tuile-budget strong) { font-family: var(--sans); }
+html[data-theme^="registre40"] .horloge small { font-family: var(--mono); font-style: italic; }
+html[data-theme^="registre40"] a { color: var(--r40-bleu); }
+html[data-theme^="registre40"] .bandeau a, html[data-theme^="registre40"] .nav a { color: var(--craie); }
+
+/* ================= Navigation : répertoire et onglets de chemise ================= */
+html[data-theme^="registre40"] .nav button { color: var(--craie); border-left: 0; border: 1.5px solid transparent; }
+html[data-theme^="registre40"] .nav button:hover { color: var(--craie); background: var(--coque); }
+html[data-theme^="registre40"] .nav button[aria-current="page"] { color: var(--r40-encre); background-color: var(--r40-papier); background-image: var(--r40-grain); border: 1.5px solid var(--r40-encre); font-weight: 700; }
+html[data-theme^="registre40"] .nav button[aria-current="page"]::after { content: ""; margin-left: auto; width: 7px; height: 7px; flex: none; background: currentColor; transform: rotate(45deg); }
+html[data-theme^="registre40"] .onglet { border: 1.5px solid var(--acier); border-bottom: 0; color: var(--craie); letter-spacing: .04em; }
+html[data-theme^="registre40"] .onglet:hover { background: var(--coque); }
+html[data-theme^="registre40"] .onglet.actif { background-color: var(--r40-papier); background-image: var(--r40-grain); color: var(--r40-encre); border-color: var(--r40-encre); box-shadow: none; font-weight: 700; }
+html[data-theme^="registre40"] .onglets { border: 0; border-bottom: 2px solid var(--craie); gap: 4px; flex-wrap: wrap; }
+html[data-theme^="registre40"] .onglets button { border: 1.5px solid var(--trait-fort); border-bottom: 0; border-radius: 6px 6px 0 0; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--craie); }
+html[data-theme^="registre40"] .onglets button:last-child { border-right: 1.5px solid var(--trait-fort); }
+html[data-theme^="registre40"] .onglets button[aria-pressed="true"] { background-color: var(--r40-fiche); background-image: var(--r40-grain); border-color: var(--craie); box-shadow: none; font-weight: 700; color: var(--craie); }
+
+/* ================= Boutons : imprimés ================= */
+html[data-theme^="registre40"] .btn { background: transparent; border: 1.5px solid var(--craie); color: var(--craie); text-transform: uppercase; letter-spacing: .08em; font-size: 12.5px; font-weight: 700; }
+html[data-theme^="registre40"] .btn:hover { background: var(--coque-2); border-color: var(--craie); }
+html[data-theme^="registre40"] .btn.primaire { background: var(--craie); border-color: var(--craie); color: var(--r40-papier); box-shadow: inset 0 0 0 2px var(--craie), inset 0 0 0 3px var(--r40-papier); }
+html[data-theme^="registre40"] .btn.primaire:hover { background: var(--craie); color: var(--r40-papier); }
+html[data-theme^="registre40"] .btn.danger { color: var(--rouge); border-color: var(--rouge); }
+html[data-theme^="registre40"] .btn.discret { border-color: transparent; color: var(--craie); }
+html[data-theme^="registre40"] .fab { background: var(--craie); color: var(--r40-papier); border-radius: 2px; box-shadow: inset 0 0 0 2px var(--craie), inset 0 0 0 3px var(--r40-papier), 0 4px 12px rgba(0,0,0,.3); }
+html[data-theme^="registre40"] :focus-visible { outline-color: var(--r40-bleu); }
+
+/* ================= Champs : valeur tapée sur ligne pointillée ================= */
+html[data-theme^="registre40"] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select) { background: transparent; border: 0; border-bottom: 1.5px dotted var(--craie); border-radius: 0; font-family: var(--sans); }
+html[data-theme^="registre40"] textarea { background: transparent; border: 1px dotted var(--craie); border-radius: 0; font-family: var(--sans); }
+html[data-theme^="registre40"] :is(input, select, textarea):focus { border-color: var(--r40-bleu); border-bottom-style: solid; }
+html[data-theme^="registre40"] select option { background: var(--r40-fiche); color: var(--craie); }
+html[data-theme^="registre40"] input::placeholder, html[data-theme^="registre40"] textarea::placeholder { color: var(--brume); opacity: .85; }
+html[data-theme^="registre40"] :is(input[type=checkbox], input[type=radio]) { accent-color: var(--craie); }
+
+/* ================= Listes : filets pointillés ================= */
+html[data-theme^="registre40"] .ligne { border-bottom: 1px dotted var(--trait-fort); }
+html[data-theme^="registre40"] .ligne:hover { background: var(--coque-2); }
+html[data-theme^="registre40"] .tableau td { border-bottom: 1px dotted var(--trait-fort); }
+
+/* ================= Pastilles : coups de tampon ================= */
+html[data-theme^="registre40"] .pastille:not(.pastille-cal) { font-family: var(--sans); font-size: 11px; line-height: 1.7; text-transform: uppercase; letter-spacing: .12em;
+  background: transparent; color: var(--craie); border: 1.5px solid currentColor; border-radius: 3px; padding: 0 7px;
+  outline: 1px solid currentColor; outline-offset: -4px; padding: 1px 8px;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='u'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23u)'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='u'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23u)'/%3E%3C/svg%3E"); -webkit-mask-size: 160px; mask-size: 160px; transform: rotate(-1.5deg); }
+html[data-theme^="registre40"] .pastille:not(.pastille-cal):nth-of-type(2n) { transform: rotate(1.2deg); }
+html[data-theme^="registre40"] .pastille:not(.pastille-cal):nth-of-type(3n) { transform: rotate(-.6deg); }
+html[data-theme^="registre40"] :is(.pastille.st-À\ faire, .pastille[data-st="À faire"]) { color: var(--craie); border-color: var(--craie); background: transparent; }
+html[data-theme^="registre40"] :is(.pastille.st-En\ cours, .pastille[data-st="En cours"]) { color: var(--r40-bleu); border-color: var(--r40-bleu); background: transparent; }
+html[data-theme^="registre40"] :is(.pastille.st-Terminé, .pastille[data-st="Terminé"]) { color: var(--vert); border-color: var(--vert); background: transparent; }
+html[data-theme^="registre40"] :is(.pastille.st-En\ pause, .pastille[data-st="En pause"]) { color: var(--r40-violet); border: 1.5px dashed var(--r40-violet); outline-style: dashed; background: transparent; }
+html[data-theme^="registre40"] :is(.pastille.st-En\ attente, .pastille[data-st="En attente"]) { color: var(--r40-violet); border-color: var(--r40-violet); background: transparent; }
+html[data-theme^="registre40"] :is(.pastille.st-À\ traiter, .pastille[data-st="À traiter"]) { color: var(--brume); border-color: var(--brume); background: transparent; }
+html[data-theme^="registre40"] :is(.pastille.st-Bloqué, .pastille[data-st="Bloqué"]) { color: var(--rouge); border-color: var(--rouge); background: transparent; }
+html[data-theme^="registre40"] .pastille.prio-1 { background: var(--rouge); color: var(--r40-papier); border-color: var(--rouge); outline-color: var(--r40-papier); }
+html[data-theme^="registre40"] .pastille.prio-2 { color: var(--rouge); border-color: var(--rouge); background: transparent; }
+html[data-theme^="registre40"] .pastille.prio-3 { color: var(--craie); border-color: var(--craie); background: transparent; }
+html[data-theme^="registre40"] .pastille.prio-4 { color: var(--brume); border: 1.5px dashed var(--brume); outline-style: dashed; background: transparent; }
+
+/* ================= Organigramme / grades ================= */
+html[data-theme^="registre40"] .og-classe { border: 2px solid var(--craie); outline: 1px solid var(--craie); outline-offset: 3px; margin: 4px; }
+html[data-theme^="registre40"] .og-classe > header { border-bottom: 1.5px solid var(--craie); text-transform: uppercase; letter-spacing: .08em; }
+html[data-theme^="registre40"] .og-classe.direction, html[data-theme^="registre40"] .og-classe.direction > header b { border-color: var(--craie); color: var(--craie); }
+html[data-theme^="registre40"] .og-rang { border-top: 1px dotted var(--trait-fort); }
+html[data-theme^="registre40"] .og-titulaire { background-color: var(--r40-fiche); background-image: var(--r40-grain); border-color: var(--trait); }
+html[data-theme^="registre40"] .og-titulaire b { font-family: var(--sans); font-weight: 400; }
+/* Plaquettes de grade (géométrie inchangée) : recolorées à l'encre, sur fiche */
+html[data-theme^="registre40"] svg.plaquette [fill="#191b1d"] { fill: var(--r40-fiche); }
+html[data-theme^="registre40"] svg.plaquette [fill="#d8b45e"] { fill: var(--r40-encre); }
+html[data-theme^="registre40"] svg.plaquette [stroke="#d8b45e"] { stroke: var(--r40-encre); }
+html[data-theme^="registre40"] svg.plaquette [fill="#eceee9"] { fill: var(--r40-pale); }
+html[data-theme^="registre40"] svg.plaquette [stroke="#eceee9"] { stroke: var(--r40-pale); }
+html[data-theme^="registre40"] svg.plaquette [stroke="rgba(236,238,233,.30)"] { stroke: var(--trait-fort); }
+
+/* ================= Jauges : hachures à l'encre ================= */
+html[data-theme^="registre40"] :is(.jauge > i, .pr-jauge i, .pr-barre i, .ft-tache) { background: repeating-linear-gradient(45deg, var(--craie) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px var(--craie); }
+
+/* ================= Choix du thème ================= */
+html[data-theme^="registre40"] .theme { background: var(--coque); }
+html[data-theme^="registre40"] .theme.choisi { border-color: var(--craie); box-shadow: inset 0 0 0 1px var(--craie); }
