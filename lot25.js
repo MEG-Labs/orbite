@@ -89,7 +89,7 @@ export function installerLot25(c) {
   const sansAccent = s => (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const libJours = js => {
     const t = [...js].sort((a, b) => a - b);
-    const suite = t.length > 2 && t.every((x, i) => i === 0 || x === t[i - 1] + 1);
+    const suite = t.length >= 2 && t.every((x, i) => i === 0 || x === t[i - 1] + 1);
     return suite ? `${JOURS[t[0] - 1]}–${JOURS[t[t.length - 1] - 1]}` : t.map(x => JOURS[x - 1]).join(', ');
   };
   const dateCourte = j => jourDate(j);
@@ -227,16 +227,17 @@ export function installerLot25(c) {
     const f = S.filtres, onglet = ['semaine', 'aujourdhui', 'type', 'exceptions'].includes(f.horOnglet) ? f.horOnglet : 'semaine';
     const ong = (k, l, nb) => `<button role="tab" aria-pressed="${onglet === k}" aria-selected="${onglet === k}" data-hor-onglet="${k}">${l}${nb != null ? ` <span class="nb">${nb}</span>` : ''}</button>`;
     const aVenir = (S.horExceptions || []).filter(e => e.au >= aujourdhui()).length;
-    v.innerHTML = tete('<button class="btn" id="horNouvExc">＋ Exception</button><button class="btn primaire" id="horNouvLigne">＋ Ligne d’horaire</button>') + `
+    v.innerHTML = tete('<button class="btn" id="horNouvExc">＋ Exception</button><button class="btn" id="horParJour">Ma semaine par journée</button><button class="btn primaire" id="horNouvLigne">＋ Ligne d’horaire</button>') + `
       <div class="outils"><div class="onglets" role="tablist" aria-label="Vues des horaires">${ong('semaine', 'Semaine')}${ong('aujourdhui', 'Aujourd’hui')}${ong('type', 'Semaine type', (S.horLignes || []).length)}${ong('exceptions', 'Exceptions', aVenir)}</div></div>
       <div class="hor-zone"></div>`;
     const zone = v.querySelector('.hor-zone');
     if (!suivies().length) {
-      zone.innerHTML = `<section class="bloc"><div class="vide">Aucun horaire pour l’instant. Commence par ta semaine type : <b>＋ Ligne d’horaire</b>, choisis ta fiche, coche lundi à vendredi, puis tes heures et ton lieu. Une seule ligne suffit pour toute la semaine.${ecoleActive() ? '' : '<br><br>L’école des enfants se remplit automatiquement une fois le calendrier scolaire chargé (script SQL fourni à part, hors dépôt).'}</div></section>`;
+      zone.innerHTML = `<section class="bloc"><div class="vide">Aucun horaire pour l’instant. Commence par ta semaine type : <b>Ma semaine par journée</b>, puis, pour chaque jour, tes heures et ton lieu (ex. lundi à mercredi Au bureau, jeudi et vendredi Télétravail).${ecoleActive() ? '' : '<br><br>L’école des enfants se remplit automatiquement une fois le calendrier scolaire chargé (script SQL fourni à part, hors dépôt).'}</div></section>`;
     } else ({ semaine: vueSemaine, aujourdhui: vueAujourdhui, type: vueType, exceptions: vueExceptions })[onglet](zone);
     v.querySelectorAll('[data-hor-onglet]').forEach(b => b.onclick = () => { S.filtres = { ...S.filtres, horOnglet: b.dataset.horOnglet }; rendre(); });
     v.querySelector('#horNouvLigne').onclick = () => ouvrirLigne(null);
     v.querySelector('#horNouvExc').onclick = () => ouvrirException(null);
+    v.querySelector('#horParJour').onclick = () => ouvrirSemaine(moiId() || gens()[0]?.id);
     brancherBlocs(v);
   }
 
@@ -292,7 +293,7 @@ export function installerLot25(c) {
       const ecole = lignes.some(l => l.selon_calendrier_scolaire);
       const cours = ecole ? `<div class="hor-cycle-tableau"><div class="hor-cycle-tete"><b>Cours selon le jour du cycle</b><button class="btn discret" data-hor-cours="${p.id}">Modifier les cours</button></div>
         <div class="hor-cycle-grille">${Array.from({ length: 10 }, (_, i) => `<div><span class="aide">Jour ${i + 1}</span>${coursDe(p.id, i + 1).map(x => `<span class="hor-cours" style="--hor-c:${esc(couleurCours(p.id))}">${esc(x.cours)} · ${esc(hm(enMin(x.debut)))}</span>`).join('') || '<span class="aide">—</span>'}</div>`).join('')}</div></div>` : '';
-      return `<section class="bloc"><header><h2>${esc(p.nom)} <span class="nb">${lignes.length}</span></h2><button class="btn discret" data-hor-ajout="${p.id}">＋ Ligne</button></header>
+      return `<section class="bloc"><header><h2>${esc(p.nom)} <span class="nb">${lignes.length}</span></h2><div class="boutons"><button class="btn" data-hor-jours="${p.id}">Par journée</button><button class="btn discret" data-hor-ajout="${p.id}">＋ Ligne</button></div></header>
         <ul class="lignes">${lignes.map(l => `<li class="ligne hor-ligne-type" data-hor-ligne="${l.id}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto">
           <div><div class="titre">${esc(libJours(l.jours))} · ${esc(plage(enMin(l.debut), enMin(l.fin)))} · ${esc(l.lieu)}</div>
           <div class="meta">${l.domaine_id ? `<span><i class="hor-puce" style="background:${esc(couleurDom(l.domaine_id))}"></i>${esc(domaine(l.domaine_id)?.nom || '')}</span>` : ''}
@@ -302,6 +303,7 @@ export function installerLot25(c) {
           <div class="droite">Modifier</div></li>`).join('') || '<li class="vide">Aucune ligne : seulement des exceptions.</li>'}</ul>${cours}</section>`;
     }).join('');
     zone.querySelectorAll('[data-hor-ajout]').forEach(b => b.onclick = () => ouvrirLigne({ personne_id: b.dataset.horAjout }));
+    zone.querySelectorAll('[data-hor-jours]').forEach(b => b.onclick = () => ouvrirSemaine(b.dataset.horJours));
     zone.querySelectorAll('[data-hor-cours]').forEach(b => b.onclick = () => ouvrirCours(b.dataset.horCours));
     zone.querySelectorAll('li[data-hor-ligne]').forEach(el => el.onkeydown = e => { if (e.key === 'Enter') el.click(); });
   }
@@ -375,7 +377,7 @@ export function installerLot25(c) {
       <div class="corps">
         <label class="champ large"><span>Personne</span><select name="personne_id" required>${optPersonnes(pid)}</select><span class="aide">Toute personne des Parties prenantes.</span></label>
         <fieldset class="champ large hor-jours"><legend>Jours</legend>${JOURS.map((j, i) => `<label><input type="checkbox" name="jours" value="${i + 1}" ${jours.includes(i + 1) ? 'checked' : ''}><span>${j}</span></label>`).join('')}
-          <span class="aide">Une ligne peut couvrir plusieurs jours. Un jour avec d’autres heures : une autre ligne.</span></fieldset>
+          <span class="aide">Une ligne peut couvrir plusieurs jours. Des journées différentes (ex. jeudi et vendredi en télétravail) : plus simple avec « Par journée ».</span></fieldset>
         <label class="champ"><span>Domaine</span><select name="domaine_id"><option value="">—</option>${S.domaines.map(dm => `<option value="${dm.id}" ${dm.id === (x.domaine_id ?? (nouveau ? domTravail : null)) ? 'selected' : ''}>${esc(dm.nom)}</option>`).join('')}</select></label>
         <label class="champ"><span>Lieu</span><select name="lieu" required>${optLieux(x.lieu || lieux()[0]?.nom)}</select></label>
         <label class="champ"><span>De</span><input type="time" name="debut" required value="${esc(x.debut ? hm(enMin(x.debut)) : '08:00')}"></label>
@@ -468,6 +470,72 @@ export function installerLot25(c) {
       const { error } = await sb.from('horaires_exceptions').delete().eq('id', x.id);
       if (error) return toast('Échec : ' + error.message);
       S.horExceptions = S.horExceptions.filter(y => y.id !== x.id); d.close(); toast(`${x.numero} supprimée (son numéro n’est pas réutilisé)`); rendre();
+    };
+  }
+
+  // Semaine type d’une personne, jour par jour : une rangée par jour (présent ou non, heures, lieu, domaine).
+  // À l’enregistrement, les jours identiques sont regroupés en lignes (ex. Lun–Mer Au bureau, Jeu–Ven Télétravail).
+  // Ne touche pas aux lignes « jours de classe seulement », aux lignes datées (validité) ni aux jours en plusieurs blocs
+  // (deux lignes le même jour) : ces jours-là restent verrouillés ici et se modifient ligne par ligne.
+  function ouvrirSemaine(pid) {
+    if (!actif()) return toast('Migration 20261209_horaires.sql à exécuter d’abord.');
+    if (!pid) return toast('Aucune fiche personne : crée-la dans Parties prenantes.');
+    const moi = moiId(), simples = (S.horLignes || []).filter(l => l.personne_id === pid && !l.selon_calendrier_scolaire && !l.valide_du && !l.valide_au);
+    const parJour = j => simples.filter(l => l.jours.includes(j));
+    const verrou = new Set([1, 2, 3, 4, 5, 6, 7].filter(j => parJour(j).length > 1));
+    const gardees = simples.filter(l => l.jours.some(j => verrou.has(j))), modifiables = simples.filter(l => !gardees.includes(l));
+    const autres = (S.horLignes || []).filter(l => l.personne_id === pid && !simples.includes(l));
+    const domTravail = (reglage('domaines_travail', []) || [])[0] || '';
+    const rangee = j => {
+      const l = modifiables.find(x => x.jours.includes(j)), present = !!l;
+      if (verrou.has(j)) return `<tr class="hor-verrou"><th scope="row">${JOURS_LONGS[j - 1]}</th><td colspan="5" class="aide">Plusieurs blocs ce jour-là : ${parJour(j).map(x => esc(`${x.lieu} ${plage(enMin(x.debut), enMin(x.fin))}`)).join(' · ')} (à modifier ligne par ligne)</td></tr>`;
+      return `<tr data-jour="${j}"><th scope="row">${JOURS_LONGS[j - 1]}</th>
+        <td><input type="checkbox" data-c="present" ${present ? 'checked' : ''} aria-label="Horaire le ${JOURS_LONGS[j - 1]}"></td>
+        <td><input type="time" data-c="debut" value="${esc(l ? hm(enMin(l.debut)) : '08:00')}" aria-label="Début le ${JOURS_LONGS[j - 1]}"></td>
+        <td><input type="time" data-c="fin" value="${esc(l ? hm(enMin(l.fin)) : '16:00')}" aria-label="Fin le ${JOURS_LONGS[j - 1]}"></td>
+        <td><select name="lieu" data-c="lieu" aria-label="Lieu le ${JOURS_LONGS[j - 1]}">${optLieux(l?.lieu || lieux()[0]?.nom)}</select></td>
+        <td><select data-c="domaine" aria-label="Domaine le ${JOURS_LONGS[j - 1]}"><option value="">—</option>${S.domaines.map(dm => `<option value="${dm.id}" ${dm.id === (l ? l.domaine_id : domTravail) ? 'selected' : ''}>${esc(dm.nom)}</option>`).join('')}</select></td></tr>`;
+    };
+    const d = dialogue(`<form class="fiche-horaire fiche-semaine">
+      <div class="tete-d"><h2>Semaine type par journée</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="corps">
+        <label class="champ large"><span>Personne</span><select name="personne_id">${optPersonnes(pid)}</select></label>
+        <div class="champ large hor-semaine-boite"><table class="hor-semaine"><thead><tr><th scope="col">Jour</th><th scope="col">Horaire</th><th scope="col">De</th><th scope="col">À</th><th scope="col">Lieu</th><th scope="col">Domaine</th></tr></thead>
+          <tbody>${[1, 2, 3, 4, 5, 6, 7].map(rangee).join('')}</tbody></table></div>
+        <div class="champ large"><button type="button" class="btn discret" data-copier>Copier les heures du premier jour coché sur les autres jours cochés</button></div>
+        ${pid === moi ? `<label class="champ case large"><input type="checkbox" name="compte_travail" ${modifiables.length ? (modifiables.some(l => l.compte_travail) ? 'checked' : '') : 'checked'}><span>Ces journées comptent pour ma journée de travail : barre de charge, plages libres, mode hors travail et « Fermer ma journée »</span></label>` : ''}
+        <p class="aide champ large">Une case décochée : pas d’horaire ce jour-là (ex. la fin de semaine). Pour un seul jour différent (un mardi en télétravail exceptionnel), utilise plutôt une exception.${autres.length ? ` Pas touché ici : ${autres.length} ligne${autres.length > 1 ? 's' : ''} d’école ou datée${autres.length > 1 ? 's' : ''}.` : ''}</p>
+      </div>
+      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer la semaine</button></div>
+    </form>`, async fd => {
+      const rangs = [...d.querySelectorAll('tr[data-jour]')].map(tr => { const v = k => tr.querySelector(`[data-c=${k}]`); return { j: +tr.dataset.jour, present: v('present').checked, debut: v('debut').value, fin: v('fin').value, lieu: v('lieu').value, domaine_id: v('domaine').value || null }; })
+        .filter(r => r.present);
+      for (const r of rangs) {
+        if (!r.debut || !r.fin || enMin(r.fin) <= enMin(r.debut)) { toast(`${JOURS_LONGS[r.j - 1]} : l’heure de fin doit suivre l’heure de début.`); return false; }
+        if (!r.lieu || r.lieu === '__nouveau') { toast(`${JOURS_LONGS[r.j - 1]} : choisis un lieu.`); return false; }
+      }
+      const compte = pid === moi && !!fd.get('compte_travail');
+      // Regroupement : mêmes heures, même lieu, même domaine → une seule ligne pour tous ces jours.
+      const groupes = new Map();
+      for (const r of rangs) { const k = [r.debut, r.fin, r.lieu, r.domaine_id].join('|'); if (!groupes.has(k)) groupes.set(k, { ...r, jours: [] }); groupes.get(k).jours.push(r.j); }
+      const nouvelles = [...groupes.values()].map(g => ({ personne_id: pid, jours: g.jours, debut: g.debut, fin: g.fin, lieu: g.lieu, domaine_id: g.domaine_id, compte_travail: compte, selon_calendrier_scolaire: false }));
+      if (modifiables.length) { const del = await sb.from('horaires_lignes').delete().in('id', modifiables.map(l => l.id)); if (del.error) { toast('Échec : ' + del.error.message); return false; } }
+      const ins = nouvelles.length ? await sb.from('horaires_lignes').insert(nouvelles).select('*') : { data: [] };
+      S.horLignes = (S.horLignes || []).filter(l => !modifiables.includes(l));
+      if (ins.error) { toast('Échec : ' + ins.error.message + ' (l’ancienne semaine a été retirée : enregistre de nouveau)'); rendre(); return false; }
+      S.horLignes.push(...ins.data);
+      toast(nouvelles.length ? `Semaine type enregistrée (${nouvelles.map(g => libJours(g.jours) + ' ' + g.lieu).join(' · ')})` : 'Semaine type vidée'); rendre();
+    });
+    d.querySelector('[name=personne_id]').onchange = e => { d.close(); ouvrirSemaine(e.target.value); };
+    brancherNouveauLieu(d);
+    const majLigne = tr => tr.querySelectorAll('[data-c]:not([data-c=present])').forEach(x => { x.disabled = !tr.querySelector('[data-c=present]').checked; });
+    d.querySelectorAll('tr[data-jour]').forEach(tr => { majLigne(tr); tr.querySelector('[data-c=present]').onchange = () => majLigne(tr); });
+    d.querySelector('[data-copier]').onclick = () => {
+      const tr = [...d.querySelectorAll('tr[data-jour]')].filter(x => x.querySelector('[data-c=present]').checked);
+      if (tr.length < 2) return toast('Coche au moins deux jours.');
+      const src = k => tr[0].querySelector(`[data-c=${k}]`).value;
+      tr.slice(1).forEach(x => ['debut', 'fin'].forEach(k => { x.querySelector(`[data-c=${k}]`).value = src(k); }));
+      toast('Heures copiées (le lieu de chaque jour est gardé)');
     };
   }
 
@@ -565,5 +633,5 @@ export function installerLot25(c) {
   }
 
   return { actif, vues: { horaires: vueHoraires }, travailDu, blocsDu, etatDe, conflitTrajet, partirPlusTot, personneDuResponsable,
-    encartAccueil, brancherAccueil, complementReglages, sources, ouvrirException, ouvrirLigne, hm };
+    encartAccueil, brancherAccueil, complementReglages, sources, ouvrirException, ouvrirLigne, ouvrirSemaine, hm };
 }

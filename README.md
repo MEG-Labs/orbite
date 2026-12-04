@@ -249,6 +249,7 @@ Le code des fonctions est dans `supabase/functions/`. Les clés serveur sont dan
 
 
 **Horaires** (lot 25, `lot25.js`, migration `supabase/migrations/20261209_horaires.sql`) :
+- **Ma semaine par journée** : un tableau lundi à dimanche (horaire ou non, heures, lieu, domaine); les jours identiques sont regroupés en lignes (ex. Lun–Mer Au bureau, Jeu–Ven Télétravail). Les lignes d’école, les lignes datées et les jours en plusieurs blocs n’y sont pas touchés.
 - **Semaine type** (`horaires_lignes`) : une ligne = une personne des Parties prenantes, des jours (lundi à dimanche), des heures, un domaine, un lieu; période de validité facultative (horaire d’été). « Compte pour ma journée de travail » (ma fiche seulement). « Seulement les jours de classe » : la ligne ne vaut que les jours du calendrier scolaire qui ont un jour du cycle.
 - **Exceptions** (`horaires_exceptions`, numéro HOR-AAAA-NNN attribué par la base, jamais réutilisé) : vacances, congé, maladie (aucun horaire ces jours-là), horaire modifié, lieu modifié (heures et lieu facultatifs : ceux de la semaine type à défaut). Plusieurs personnes et plusieurs jours par exception; la plus récente gagne.
 - **Automatique** : jours fériés du Québec (la semaine type ne s’applique pas); calendrier scolaire (`calendrier_scolaire` : jour du cycle 1 à 10, pédagogique, congé, reprise si tempête, accueil) et cours selon le jour du cycle (`horaires_cours`). Ces données personnelles se chargent par un script SQL gardé **hors du dépôt**.

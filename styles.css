@@ -1753,3 +1753,14 @@ button.hor-raison { background: none; border: 1px dashed var(--orange); border-r
   .hor-periode { margin-left: 0; flex-basis: 100%; }
 }
 .hor-zone > .bloc, .hor-zone > details.bloc { margin-bottom: 16px; }
+/* Lot 25 · Semaine type par journée */
+.hor-semaine-boite { overflow-x: auto; }
+.hor-semaine { width: 100%; border-collapse: collapse; min-width: 560px; }
+.hor-semaine th, .hor-semaine td { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--acier); vertical-align: middle; }
+.hor-semaine thead th { font: 12px var(--mono); color: var(--brume); text-transform: uppercase; letter-spacing: .05em; }
+.hor-semaine tbody th { font-weight: 600; text-transform: capitalize; white-space: nowrap; }
+.hor-semaine input[type=checkbox] { width: 20px; height: 20px; }
+.hor-semaine select, .hor-semaine input[type=time] { width: 100%; min-width: 0; }
+.hor-semaine :disabled { opacity: .4; }
+.hor-verrou th { opacity: .7; }
+.bloc > header .boutons { display: flex; gap: 6px; flex-wrap: wrap; }
