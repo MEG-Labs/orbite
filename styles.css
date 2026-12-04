@@ -1768,6 +1768,7 @@ button.hor-raison { background: none; border: 1px dashed var(--orange); border-r
 /* ---------- Accueil · haut de page condensé ---------- */
 /* Encadrés de la zone du haut (Aujourd’hui, compteurs…) : moins d’air, titre et étiquettes d’un événement sur une seule ligne. */
 .zone-haut { gap: 12px; margin-bottom: 16px; }
+.zone-haut .bloc-evenements { margin-bottom: 0; }
 .zone-haut .bloc > header { padding: 7px 14px; }
 .zone-haut .charge { padding: 6px 14px 7px; }
 .zone-haut .charge-barre { margin-top: 5px; }
