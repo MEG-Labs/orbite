@@ -20,6 +20,7 @@ import { installerLot19 } from './lot19.js';
 import { installerLot20 } from './lot20.js';
 import { installerLot23 } from './lot23.js'; // lot 23 : décisions, dossiers, sceau
 import { installerLot24 } from './lot24.js'; // lot 24 : rapports du Centre
+import { installerLot25 } from './lot25.js'; // lot 25 : horaires (semaine type, exceptions, calendrier scolaire)
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -36,7 +37,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -48,6 +49,7 @@ const MODULES = [
   { k: 'revue', l: 'Revue hebdo', g: 'Pilotage' },
   { k: 'feuille', l: 'Feuille de temps', g: 'Pilotage' },
   { k: 'transports', l: 'Transports', g: 'Vie' },
+  { k: 'horaires', l: 'Horaires', g: 'Vie' }, // lot 25 : qui est où (semaine type, exceptions, école)
   { k: 'vehicules', l: 'Véhicules', g: 'Vie' },
   { k: 'achats', l: 'Achats', g: 'Vie' },
   { k: 'abonnements', l: 'Abonnements', g: 'Vie' },
@@ -136,6 +138,7 @@ const ICONES = {
   registre: '<path d="M3 12V3h9l9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.6" fill="currentColor"/><path d="M10 14l4-4M12.5 16.5l4-4" stroke="currentColor" stroke-width="1.6"/>',
   decisions: '<path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10h7M9 14h7M9 18h4" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="18" r="2.2" fill="currentColor"/>',
   rapports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  horaires: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   moins: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
@@ -194,6 +197,11 @@ async function charger() {
     decoAttributions: sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false }).then(r => r.error ? { data: null } : r),
     // Lot 19 v3 : insignes de fonction (aiguillettes). Table absente (migration 20261205 pas encore faite) → null.
     insignes: sb.from('insignes_fonction').select('*').order('date_debut', { ascending: false }).then(r => r.error ? { data: null } : r),
+    // Lot 25 : horaires. Tables absentes (migration 20261209 pas encore faite) → null : module en attente, le reste comme avant.
+    horLignes: sb.from('horaires_lignes').select('*').then(r => r.error ? { data: null } : r),
+    horExceptions: sb.from('horaires_exceptions').select('*').order('du').then(r => r.error ? { data: null } : r),
+    horCours: sb.from('horaires_cours').select('*').then(r => r.error ? { data: null } : r),
+    calScolaire: sb.from('calendrier_scolaire').select('*').order('date').then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
@@ -258,7 +266,7 @@ async function retirerSuivanteSiRouverte(a, statut) {
 // Les blocs sont déplacés tels quels : leurs boutons restent branchés.
 const ONGLETS_REGLAGES = [
   ['general', 'Général', ['Thème', 'Notifications', 'Domaines de vie']],
-  ['agenda', 'Agenda', ['Calendriers importés', 'ORBITE dans Outlook', 'Classement automatique', 'Patron de rencontre', 'Transports']],
+  ['agenda', 'Agenda', ['Calendriers importés', 'ORBITE dans Outlook', 'Classement automatique', 'Patron de rencontre', 'Transports', 'Horaires']],
   ['travail', 'Travail', ['Menu d’interruption', 'Registre']],
   ['connexions', 'Connexions', ['Jira', 'Spotify']],
   ['donnees', 'Données', ['Sauvegardes', 'Hors ligne']],
@@ -344,8 +352,8 @@ function rendre() {
   $('#deco').onclick = async () => { await sb.auth.signOut(); };
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues,
-    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
+  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: vueProjet, actions: vueActions, reperes: vueReperes, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues,
+    reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); L25.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
   if (rendu && typeof rendu.then === 'function') rendu.then(relacher, relacher); else relacher();
@@ -641,13 +649,13 @@ const triDate = (a, b) => (a.planifie_debut || '').localeCompare(b.planifie_debu
 // en haut (pleine largeur), dans la colonne de gauche ou de droite, ou en bas (pleine largeur, sous les colonnes).
 // Sur téléphone, tout s’empile dans cet ordre : haut, gauche, droite, bas. La disposition est gardée dans le réglage `disposition_accueil` et suit le compte.
 const ENCADRES = {
-  priorites: 'Priorités de la semaine (point projets)', evenements: 'Aujourd’hui (événements et charge)', conflits: 'Conflits famille et travail', compteurs: 'Compteurs',
+  priorites: 'Priorités de la semaine (point projets)', evenements: 'Aujourd’hui (événements et charge)', conflits: 'Conflits famille et travail', compteurs: 'Compteurs', horaires: 'Qui est où (horaires)',
   plan: 'Aujourd’hui, je fais', spotify: 'Spotify', habitudes: 'Habitudes du jour', 'en-cours': 'En cours', planifiees: 'Tâches planifiées · 7 jours',
   'a-completer': 'À compléter', backlog: 'Backlog et engagements', transports: 'Transports du jour', promesses: 'Promesses à tenir', surveiller: 'À surveiller',
   blocages: 'Blocages et relances', projets: 'Projets en mouvement (Kanban)' };
 const ZONES = { haut: 'Haut · pleine largeur', gauche: 'Colonne de gauche', droite: 'Colonne de droite', bas: 'Bas · pleine largeur' };
 const DISPO_DEFAUT = { haut: ['priorites', 'evenements', 'conflits', 'compteurs'], gauche: ['plan', 'spotify', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
-  droite: ['transports', 'promesses', 'surveiller', 'blocages'], bas: ['projets'] };
+  droite: ['horaires', 'transports', 'promesses', 'surveiller', 'blocages'], bas: ['projets'] };
 function dispositionAccueil() {
   const r = S.reglages.find(x => x.cle === 'disposition_accueil')?.valeur;
   const d = { haut: [], gauche: [], droite: [], bas: [] }, vus = new Set();
@@ -823,6 +831,7 @@ function vueAccueil(v) {
     'a-completer': aCompleter.length ? `<section class="bloc"><header><h2>À compléter <span class="nb">${aCompleter.length}</span></h2></header>${liste(aCompleter.slice(0, 8), '')}</section>` : '',
     backlog: `<section class="bloc"><header><h2>Backlog et engagements <span class="nb">${backlog.length}</span></h2></header>
       ${liste(backlog, 'Backlog vide.')}</section>`,
+    horaires: L25.encartAccueil(), // lot 25 : qui est où
     transports: M.encartTransports(),
     promesses: L7.encartPromesses(),
     surveiller: M.encartSurveiller(),
@@ -847,6 +856,7 @@ function vueAccueil(v) {
     ${S.reorg ? '' : `<div class="pied-accueil"><button class="btn discret" id="reorg" title="Déplacer les encadrés de l’accueil">⠿ Réorganiser l’accueil</button></div>`}`;
   v.querySelectorAll('[data-aller]').forEach(b => b.onclick = () => { S.vue = b.dataset.aller; rendre(); });
   L.brancherConflits(v);
+  L25.brancherAccueil(v);
   L6.brancher(v);
   L7.brancher(v);
   v.querySelector('.bloc.plan-du-jour')?.setAttribute('data-glisser', '');
@@ -2046,13 +2056,14 @@ M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens
 
 L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, dialogue, rafraichir, ouvert,
   rendre: () => rendre(), ouvrirAction, ouvrirPersonne, ficheNote: n => L9.ouvrirNote(n), ficheAchat: a => M.ficheAchat(a), meteo: () => METEO.donnees,
-  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources()] });
+  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources(), ...L25.sources()],
+  horaires: () => L25 }); // lot 25 : conflits avec les horaires, barre de charge selon mon horaire
 
 X = installerExtras({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
   visible: a => L6.visible(a), boutonPlacer: () => L6.boutonPlacer() });
 
 L6 = installerLot6({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, fmtHeure, dialogue, rafraichir, rendre: () => rendre(), ouvert, depuisLocal,
-  charge: () => L.chargeDuJour(), minutesLocales: d => L.minutesLocales(d) });
+  charge: () => L.chargeDuJour(), minutesLocales: d => L.minutesLocales(d), horaires: () => L25 }); // lot 25 : mode hors travail selon mon horaire
 
 L7 = installerLot7({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, rafraichir, rendre: () => rendre(), liste, ouvert, enRetard,
   ouvrirAction, ficheNote: n => L9.ouvrirNote(n), visible: a => L6.visible(a), consignerDecision: x => L23.consigner(x), registreDecisions: () => L23.actif() });
@@ -2083,6 +2094,7 @@ L20 = installerLot20({ sb, S, esc, toast, rendre: () => rendre(), fermerPresenta
   ouvrirReglages: () => { S.vue = 'reglages'; S.filtres = { cible: 'blocSpotify' }; history.replaceState(null, '', '#reglages'); rendre(); setTimeout(() => document.getElementById('blocSpotify')?.scrollIntoView({ block: 'start' }), 300); } });
 L23 = installerLot23({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, ouvrirProjet: p => ouvrirProjet(p) });
 L24 = installerLot24({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), lot23: () => L23 });
+L25 = installerLot25({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, moiTransport: () => L.moi() });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

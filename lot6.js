@@ -31,9 +31,16 @@ export function installerLot6(c) {
   function forcage() {
     try { const f = JSON.parse(localStorage.getItem(CLE_MODE) || 'null'); return f && f.jour === aujourdhui() ? f.valeur : null; } catch { return null; }
   }
+  // Lot 25 : avec un horaire (lignes « compte pour ma journée de travail » sur ma fiche), la fin de ma journée vient de
+  // l’horaire du jour (exceptions, fériés compris); un jour sans travail à l’horaire est hors travail toute la journée.
+  // Sans horaire : comportement d’avant (fin de semaine, heure de fermeture).
+  const travailDuJour = () => c.horaires?.()?.travailDu?.(aujourdhui());
   function raisonAuto() {
-    if (finDeSemaine()) return 'fin de semaine';
+    const tr = travailDuJour();
+    if (tr?.libre) return tr.raison;
+    if (!tr && finDeSemaine()) return 'fin de semaine';
     if (journalDu(aujourdhui())?.ferme_le) return 'journée fermée';
+    if (tr) return minutesMaintenant() >= tr.fin ? `après ${hhmm(tr.fin).replace(' ', '\u00a0')} (fin de ton horaire)` : null;
     if (minutesMaintenant() >= heureFin() * 60) return `après ${heureFin()}\u00a0h`;
     return null;
   }
@@ -84,19 +91,19 @@ export function installerLot6(c) {
       .sort((a, b) => (b.plan_du_jour === auj) - (a.plan_du_jour === auj));
   }
   function blocFermeture() {
-    const auj = aujourdhui(), j = journalDu(auj), m = minutesMaintenant(), fds = finDeSemaine();
+    const auj = aujourdhui(), j = journalDu(auj), m = minutesMaintenant(), tr = travailDuJour(), fds = tr ? !!tr.libre : finDeSemaine();
     if (j?.ferme_le) {
       const n = victoiresDu(auj).length;
       return `<div class="fermee"><span>✓ Journée fermée à ${esc(fmtHeure.format(new Date(j.ferme_le)))} · ${pluriel(n, 'victoire')}${j.energie ? ` · énergie ${j.energie}/5` : ''}${j.fierte ? ` · <i>${esc(j.fierte)}</i>` : ''}</span><button class="btn discret" data-fermer-jour>Modifier</button></div>`;
     }
-    if (m < heureFin() * 60 - 30) return '';
+    if (m < (tr && !tr.libre ? tr.fin : heureFin() * 60) - 30) return ''; // 30 min avant la fin de ma journée
     const n = victoiresDu(auj).length;
     return bloc(fds ? 'Comment était ta journée ?' : 'Fermer ma journée', null,
       `<div class="vide" style="color:var(--craie)">${fds ? 'Ta victoire du jour et ton énergie, en 30 secondes.' : `${n ? pluriel(n, 'victoire') + ' aujourd’hui. ' : ''}Deux minutes : ce qui reste, une victoire, ton énergie. Puis tu décroches.`}</div>`,
       `<button class="btn primaire" data-fermer-jour>${fds ? 'Noter' : 'Fermer'}</button>`, 'fermeture');
   }
   function ouvrirFermeture() {
-    const auj = aujourdhui(), demain = plusJours(auj, 1), j = journalDu(auj) || {}, fds = finDeSemaine();
+    const auj = aujourdhui(), demain = plusJours(auj, 1), j = journalDu(auj) || {}, tr = travailDuJour(), fds = tr ? !!tr.libre : finDeSemaine();
     const vict = victoiresDu(auj), reste = restants();
     const dejaDemain = S.actions.filter(a => a.plan_du_jour === demain && !reste.includes(a)).length;
     const NIVEAUX = ['Vidé', 'Bas', 'Correct', 'Bon', 'Plein'];

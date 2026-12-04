@@ -1687,3 +1687,69 @@ dialog.dialogue-rapport .corps { grid-template-columns: 1fr; }
 .bilan-papier { margin: 6px 0; padding: 6px 10px; border-left: 3px solid #bbb; font-size: 13.5px; }
 .deux-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media print { #impressionFiche .acte-papier { box-shadow: none; max-width: none; padding: 0; background: #fff; } }
+
+/* ---------- Lot 25 · Horaires ---------- */
+.hor-nav { align-items: center; }
+.hor-periode { font: 13px var(--mono); color: var(--brume); margin-left: auto; }
+.hor-filtres { gap: 12px 16px; }
+.hor-coche { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.hor-grille-boite { overflow-x: auto; margin-bottom: 10px; }
+.hor-grille { display: grid; grid-template-columns: 130px repeat(7, minmax(128px, 1fr)); gap: 6px 8px; min-width: 1050px; }
+.hor-coin { }
+.hor-jour { font: 700 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 4px; border-bottom: 2px solid var(--acier); }
+.hor-jour span { font-weight: 400; color: var(--brume); }
+.hor-jour em { display: block; font-style: normal; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--orange-pale); font-size: 11.5px; }
+.hor-jour.hor-auj { border-bottom-color: var(--orange); }
+.hor-nom { font-weight: 600; padding-top: 8px; overflow-wrap: anywhere; }
+.hor-case { display: flex; flex-direction: column; gap: 6px; min-height: 64px; padding: 4px 0; }
+.hor-case.hor-auj { background: color-mix(in srgb, var(--orange) 6%, transparent); }
+.hor-bloc { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; padding: 7px 8px; cursor: pointer;
+  background: var(--coque); border: 1px solid var(--acier); border-radius: var(--r); color: var(--craie); font-size: 12.5px; line-height: 1.35; }
+.hor-bloc:hover { border-color: var(--brume); }
+.hor-bloc.hor-exc { border-style: dashed; border-color: var(--orange); }
+.hor-h { font: 700 13px var(--mono); }
+.hor-lieu { font-weight: 600; }
+.hor-dom { display: inline-flex; align-items: center; gap: 5px; color: var(--brume); }
+.hor-dom i, .hor-puce { display: inline-block; width: 9px; height: 9px; border: 1px solid var(--acier); flex: none; }
+.hor-puce { margin-right: 5px; vertical-align: -1px; }
+.hor-cycle { font: 12px var(--mono); color: var(--brume); }
+.hor-cours { display: inline-block; font-size: 11.5px; line-height: 1.4; padding: 1px 6px; border-radius: var(--r); background: var(--hor-c, #d9e7f6); color: #2b231a; }
+.hor-raison { font-size: 12.5px; font-style: italic; color: var(--brume); padding: 6px 2px; text-align: left; }
+button.hor-raison { background: none; border: 1px dashed var(--orange); border-radius: var(--r); cursor: pointer; padding: 6px 8px; }
+.hor-rien { color: var(--brume); padding: 6px 2px; }
+.hor-tampon { color: var(--orange); border-color: var(--orange); text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
+.hor-legende { margin: 4px 0 18px; }
+.hor-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.hor-carte-corps { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.hor-etat-en_cours { color: var(--orange); border-color: var(--orange); }
+.hor-etat-termine, .hor-etat-libre { opacity: .8; }
+.hor-auto { border-style: dashed; }
+.hor-cycle-tableau { padding: 10px 14px 14px; border-top: 1px solid var(--acier); }
+.hor-cycle-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.hor-cycle-grille { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.hor-cycle-grille > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.hor-jours, .hor-types, .hor-personnes, .hor-couleurs { display: flex; flex-wrap: wrap; gap: 8px 14px; border: 0; padding: 0; margin: 0; }
+.hor-jours legend, .hor-types legend, .hor-personnes legend, .hor-couleurs legend { margin-bottom: 6px; }
+.hor-jours label, .hor-types label, .hor-couleurs label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
+.hor-jours .aide { flex-basis: 100%; }
+.hor-couleurs i { display: inline-block; width: 26px; height: 18px; border: 1px solid var(--acier); border-radius: var(--r); }
+.hor-modif-grille { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.hor-liste-cours { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.hor-rangee-cours, .hor-lieux li { display: grid; grid-template-columns: 110px 110px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.hor-lieux { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.hor-lieux li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.hor-resp { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.hor-qui .titre { font-weight: 600; }
+.hor-qui .hor-cours { margin-left: 4px; }
+.boutons-conflit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.charge-barre s { position: absolute; top: 0; bottom: 0; text-decoration: none; background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--brume) 25%, transparent) 3px 5px); }
+.charge-texte .leg-h { font-weight: 600; }
+@media (max-width: 720px) {
+  .hor-cycle-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hor-modif-grille { grid-template-columns: 1fr 1fr; }
+  .hor-modif-grille > :first-child { grid-column: 1 / -1; }
+  .hor-rangee-cours { grid-template-columns: 1fr 1fr; }
+  .hor-rangee-cours input:not([type]) { grid-column: 1 / -1; }
+  .hor-periode { margin-left: 0; flex-basis: 100%; }
+}
+.hor-zone > .bloc, .hor-zone > details.bloc { margin-bottom: 16px; }

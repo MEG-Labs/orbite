@@ -378,7 +378,7 @@ export function installerModules(c) {
   function ligneTrajet(t) {
     return `<li class="ligne trajet ${t.statut === 'Annulé' ? 'ferme' : ''}" data-trajet="${t.id}">
       <div class="heure">${t.date_heure ? esc(fmtHeure.format(new Date(t.date_heure))) : '—'}</div>
-      <div><div class="titre">${tk('trajets', t)}${esc(t.titre.split(' • ').pop())}</div><div class="meta">${t.enfants ? `<span>${esc(t.enfants)}</span>` : ''}${t.depart || t.destination ? `<span>${esc(t.depart || '?')} → ${esc(t.destination || '?')}</span>` : ''}${(() => { const e = c.conflitDe(t); return e ? `<span class="retard">${t.responsable ? 'Conflit' : 'Tu es pris'} : ${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>` : ''; })()}${(() => {
+      <div><div class="titre">${tk('trajets', t)}${esc(t.titre.split(' • ').pop())}</div><div class="meta">${t.enfants ? `<span>${esc(t.enfants)}</span>` : ''}${t.depart || t.destination ? `<span>${esc(t.depart || '?')} → ${esc(t.destination || '?')}</span>` : ''}${(() => { const e = c.conflitDe(t); return e ? `<span class="retard">${t.responsable ? 'Conflit' : 'Tu es pris'} : ${esc(e.titre)}${e.horaire ? '' : ' ' + esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>` : ''; })()}${(() => {
         // Événement de l’agenda qui correspond à ce trajet : rappel neutre, et attribution en un geste si personne n’est inscrit.
         const e = c.agendaDe(t); if (!e) return '';
         return `<span class="a-agenda">À l’agenda : ${tk('actions', e)}${esc(e.titre)} ${esc(fmtHeure.format(new Date(e.planifie_debut)))}</span>${!t.responsable && !['Fait', 'Annulé'].includes(t.statut) ? `<button class="btn discret btn-moi" data-moi="${t.id}">C’est moi</button>` : ''}`;

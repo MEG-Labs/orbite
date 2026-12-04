@@ -20,6 +20,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Revue hebdo | Captures, retards, projets sans suite, charge, abonnements, énergie et charge sur 7 jours, facteur d'estimation, checklist |
 | | Point projets (lundi) | Pop-up hebdomadaire : météo, avancement, prochaine action, bloquant, cible, décision et statut de chaque projet actif; 3 priorités de la semaine; historique dans chaque projet |
 | Vie | Transports | Trajets de la semaine, responsable et statut, génération de la semaine type |
+| | Horaires | Qui est où : semaine type par personne, exceptions datées HOR-AAAA-NNN, jours fériés du Québec, école selon le calendrier scolaire (jour du cycle, cours spéciaux) |
 | | Véhicules | Programme d'entretien saisonnier, interventions, pneus montés, dépenses |
 | | Achats | Liste par magasin, commandes à recevoir, historique |
 | | Abonnements | Budget mensuel et annuel, facturations et fins d'essai à venir |
@@ -245,3 +246,17 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 
 Flux iCalendar pour Outlook : Edge Function `calendrier?jeton=…` (lien dans Réglages).
 Le code des fonctions est dans `supabase/functions/`. Les clés serveur sont dans la table `secrets_serveur`, illisible pour les clients.
+
+
+**Horaires** (lot 25, `lot25.js`, migration `supabase/migrations/20261209_horaires.sql`) :
+- **Semaine type** (`horaires_lignes`) : une ligne = une personne des Parties prenantes, des jours (lundi à dimanche), des heures, un domaine, un lieu; période de validité facultative (horaire d’été). « Compte pour ma journée de travail » (ma fiche seulement). « Seulement les jours de classe » : la ligne ne vaut que les jours du calendrier scolaire qui ont un jour du cycle.
+- **Exceptions** (`horaires_exceptions`, numéro HOR-AAAA-NNN attribué par la base, jamais réutilisé) : vacances, congé, maladie (aucun horaire ces jours-là), horaire modifié, lieu modifié (heures et lieu facultatifs : ceux de la semaine type à défaut). Plusieurs personnes et plusieurs jours par exception; la plus récente gagne.
+- **Automatique** : jours fériés du Québec (la semaine type ne s’applique pas); calendrier scolaire (`calendrier_scolaire` : jour du cycle 1 à 10, pédagogique, congé, reprise si tempête, accueil) et cours selon le jour du cycle (`horaires_cours`). Ces données personnelles se chargent par un script SQL gardé **hors du dépôt**.
+- **Ordre de calcul** : exception manuelle, puis jour férié, puis semaine type (et calendrier scolaire).
+- **Vues** : Semaine (grille personnes × jours), Aujourd’hui (qui est où maintenant, demain), Semaine type (lignes et cours par jour du cycle), Exceptions (manuelles, automatiques des 90 prochains jours, passées).
+- **Accueil** : encadré « Qui est où (horaires) », déplaçable.
+- **Barre de charge et plages libres** : sur mon horaire du jour plutôt que 8 h–17 h; un jour sans travail à mon horaire s’affiche comme une fin de semaine.
+- **Mode hors travail et « Fermer ma journée »** : à la fin de mon horaire du jour; un jour sans travail est hors travail toute la journée. La notification du serveur (fonction `rappels`) garde le réglage `fermeture_heure`.
+- **Transports** : un trajet est en conflit quand son responsable est, à cette heure (±30 min), dans un lieu qui bloque les trajets. « Partir plus tôt » crée l’exception Horaire modifié en un geste.
+- **Réglages › Horaires** : lieux (nom, bloque ou non les trajets; renommer un lieu renomme les lignes et exceptions) et lien entre chaque responsable de trajet et sa fiche (réglages `horaires_lieux`, `horaires_responsables`, `horaires_couleurs`).
+- Sans les règles d’horaire sur ma fiche (ou sans la migration), tout fonctionne comme avant.

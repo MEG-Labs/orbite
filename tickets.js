@@ -8,14 +8,15 @@
 // Lot 23 : les projets portent leur n° de DOSSIER PRJ-AAAA-NNN (projets.numero_dossier), qui remplace PRJ-0012 partout;
 //          les décisions DCS-AAAA-NNN (decisions.numero) et les rapports RAP-AAAA-T4 / RAP-AAAA-A (rapports.numero)
 //          ont leur numéro en toutes lettres en base. Sans la migration 20261208, les projets gardent PRJ-0012.
+// Lot 25 : les exceptions d’horaire HOR-AAAA-NNN (horaires_exceptions.numero), en toutes lettres en base.
 // Ce fichier n’importe rien : la page du tag (equipement.html) et le service des rappels peuvent en reprendre la logique.
 
 export const PREFIXES_ACTIONS = { 'Tâche': 'TCH', 'Événement': 'EVT', 'Jalon': 'JAL', 'Rappel': 'RAP' };
 export const PREFIXES = { projets: 'PRJ', notes: 'NOT', achats: 'ACH', bacs_sable: 'BAC', trajets: 'TRJ', interventions: 'INT', abonnements: 'ABO', livres: 'LIV' };
 // Tous les préfixes connus, pour reconnaître un numéro tapé dans la recherche.
-export const TOUS_PREFIXES = [...Object.values(PREFIXES_ACTIONS), ...Object.values(PREFIXES), 'DCS', 'RAP'];
+export const TOUS_PREFIXES = [...Object.values(PREFIXES_ACTIONS), ...Object.values(PREFIXES), 'DCS', 'RAP', 'HOR'];
 // Tables dont le numéro est stocké en toutes lettres (et non calculé depuis ref).
-const NUMERO_STOCKE = { projets: 'numero_dossier', decisions: 'numero', rapports: 'numero' };
+const NUMERO_STOCKE = { projets: 'numero_dossier', decisions: 'numero', rapports: 'numero', horaires_exceptions: 'numero' };
 
 const prefixe = (table, o) => table === 'actions' ? PREFIXES_ACTIONS[o?.type] : PREFIXES[table];
 

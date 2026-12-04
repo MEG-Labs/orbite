@@ -37,30 +37,41 @@ export function installerLot5(c) {
     if (!t?.date_heure || t.statut === 'Annulé') return null;
     return evtsHoraires().find(e => correspond(t, e)) || null;
   }
+  // Lot 25 : un trajet est aussi en conflit quand son responsable (moi ou une autre personne reliée à sa fiche) est, selon
+  // son horaire, dans un lieu qui bloque les trajets (ex. Au bureau). Le conflit avec l’agenda passe en premier (le mien).
+  // Le conflit d’horaire est un pseudo-événement { horaire: true, titre, personne_id, bloc, planifie_debut }.
+  const horaires = () => c.horaires?.();
   function conflitDe(t) {
     if (!t?.date_heure || ['Annulé', 'Fait'].includes(t.statut)) return null;
-    if (t.responsable && t.responsable !== moi()) return null;
-    return evtsHoraires().find(e => presenceRequise(e) && chevauche(t.date_heure, e) && !correspond(t, e)) || null; // présence facultative : pas un conflit
+    const agenda = !t.responsable || t.responsable === moi()
+      ? evtsHoraires().find(e => presenceRequise(e) && chevauche(t.date_heure, e) && !correspond(t, e)) || null // présence facultative : pas un conflit
+      : null;
+    return agenda || horaires()?.conflitTrajet(t) || null;
   }
   function conflits() {
     const auj = aujourdhui(), fin = plusJours(auj, 7), maintenant = Date.now();
-    return S.trajets.filter(t => t.responsable === moi() && t.date_heure && new Date(t.date_heure).getTime() > maintenant && cleJour(t.date_heure) <= fin)
-      .map(t => [t, conflitDe(t)]).filter(([, e]) => e).sort((a, b) => a[0].date_heure.localeCompare(b[0].date_heure));
+    return S.trajets.filter(t => t.date_heure && new Date(t.date_heure).getTime() > maintenant && cleJour(t.date_heure) <= fin)
+      .map(t => [t, conflitDe(t)]).filter(([t, e]) => e && (t.responsable === moi() || e.horaire)).sort((a, b) => a[0].date_heure.localeCompare(b[0].date_heure));
   }
   function blocConflits() {
     const liste = conflits();
     if (!liste.length) return '';
-    const autres = [...new Set(['Maman', 'Papa', 'Mamie', ...S.trajets.map(t => t.responsable).filter(Boolean)])].filter(r => r !== moi());
+    const tous = [...new Set(['Maman', 'Papa', 'Mamie', ...S.trajets.map(t => t.responsable).filter(Boolean)])];
     return bloc('Conflits famille et travail', liste.length, `<ul class="lignes">${liste.map(([t, e]) => {
-      const j = cleJour(t.date_heure);
+      const j = cleJour(t.date_heure), autres = tous.filter(r => r !== (t.responsable || moi()));
       return `<li class="ligne ligne-conflit" style="grid-template-columns:minmax(0,1fr) auto"><div>
-        <div class="titre">${esc(t.titre.split(' • ').pop())}</div>
+        <div class="titre">${esc(t.titre.split(' • ').pop())}${t.responsable && t.responsable !== moi() ? ` <span class="aide">· ${esc(t.responsable)}</span>` : ''}</div>
         <div class="meta"><span>${esc(j === aujourdhui() ? 'Aujourd’hui' : j === plusJours(aujourdhui(), 1) ? 'Demain' : jourLong(j))} ${esc(hm(t.date_heure))}</span>
-          <span class="retard">pendant « ${esc(e.titre)} » ${esc(hm(e.planifie_debut))}${e.planifie_fin ? '–' + esc(hm(e.planifie_fin)) : ''}</span></div></div>
-        <select data-deleguer="${t.id}" aria-label="Déléguer le trajet"><option value="">Déléguer à…</option>${autres.map(r => `<option>${esc(r)}</option>`).join('')}</select></li>`;
+          <span class="retard">${e.horaire ? esc(e.titre) : `pendant « ${esc(e.titre)} » ${esc(hm(e.planifie_debut))}${e.planifie_fin ? '–' + esc(hm(e.planifie_fin)) : ''}`}</span></div></div>
+        <div class="boutons-conflit">${e.horaire && e.bloc?.travail ? `<button class="btn discret" data-partir="${t.id}" title="Crée une exception « Horaire modifié » ce jour-là">Partir plus tôt</button>` : ''}
+        <select data-deleguer="${t.id}" aria-label="Déléguer le trajet"><option value="">Déléguer à…</option>${autres.map(r => `<option>${esc(r)}</option>`).join('')}</select></div></li>`;
     }).join('')}</ul>`, '<button class="btn discret" data-aller="transports">Transports</button>', 'signal');
   }
   function brancherConflits(v) {
+    v.querySelectorAll('[data-partir]').forEach(b => b.onclick = () => {
+      const t = parId(S.trajets, b.dataset.partir), e = t && conflitDe(t);
+      if (e?.horaire) horaires().partirPlusTot(t, e.personne_id);
+    });
     v.querySelectorAll('[data-deleguer]').forEach(s => s.onchange = async () => {
       if (!s.value) return;
       const { error } = await sb.from('trajets').update({ responsable: s.value, statut: 'À confirmer' }).eq('id', s.dataset.deleguer);
@@ -70,8 +81,16 @@ export function installerLot5(c) {
   }
 
   /* ================= 3. Charge de la journée ================= */
-  const JOUR_DE = 8 * 60, JOUR_A = 17 * 60;
-  // Plage [début, fin] en minutes du jour, bornée à 8 h–17 h ; un élément sans fin occupe 30 min.
+  // Journée de travail : 8 h–17 h, ou mon horaire du jour (lot 25 : lignes « compte pour ma journée de travail » de ma fiche).
+  // Un jour sans travail à mon horaire (congé, férié, vacances…) s’affiche comme une fin de semaine.
+  const DEFAUT_DE = 8 * 60, DEFAUT_A = 17 * 60;
+  function bornes() {
+    const tr = horaires()?.travailDu?.(aujourdhui());
+    if (tr && !tr.libre) return { de: tr.debut, a: tr.fin, horaire: tr, libre: null };
+    return { de: DEFAUT_DE, a: DEFAUT_A, horaire: null, libre: tr?.libre ? tr.raison : null };
+  }
+  let JOUR_DE = DEFAUT_DE, JOUR_A = DEFAUT_A; // fixées à chaque calcul de la charge
+  // Plage [début, fin] en minutes du jour, bornée à la journée de travail ; un élément sans fin occupe 30 min.
   function plage(a, auj) {
     return [Math.max(JOUR_DE, minutesLocales(a.planifie_debut)), Math.min(JOUR_A, a.planifie_fin && cleJour(a.planifie_fin) === auj ? minutesLocales(a.planifie_fin) : minutesLocales(a.planifie_debut) + (a.duree_min || 30))];
   }
@@ -81,7 +100,8 @@ export function installerLot5(c) {
     return occ;
   }
   function chargeDuJour() {
-    const auj = aujourdhui();
+    const auj = aujourdhui(), bj = bornes();
+    JOUR_DE = bj.de; JOUR_A = bj.a;
     // Événements où ma présence n’est pas requise (colonne presence_requise = false) : montrés en hachuré, jamais comptés
     // comme occupés (temps en rendez-vous, plages libres, « Placer mes actions »).
     const duJour = evtsHoraires().filter(e => cleJour(e.planifie_debut) === auj)
@@ -97,21 +117,25 @@ export function installerLot5(c) {
     const libres = []; let cur = Math.max(JOUR_DE, maintenant);
     for (const [d, f] of tout) { if (d - cur >= 30) libres.push([cur, d]); cur = Math.max(cur, f); }
     if (JOUR_A - cur >= 30) libres.push([cur, JOUR_A]);
-    return { evts, facultatifs, blocs, occ, tout, pris, libres, maintenant, JOUR_DE, JOUR_A };
+    return { evts, facultatifs, blocs, occ, tout, pris, libres, maintenant, JOUR_DE, JOUR_A, horaire: bj.horaire, libre: bj.libre };
   }
   const hhmm = m => `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
   function blocCharge() {
-    const { occ, evts, facultatifs, blocs, pris, libres, maintenant } = chargeDuJour();
-    const pct = m => ((m - JOUR_DE) / (JOUR_A - JOUR_DE) * 100).toFixed(2);
+    const { occ, evts, facultatifs, blocs, pris, libres, maintenant, horaire, libre } = chargeDuJour();
+    // La barre couvre des heures entières (graduations); la journée de travail réelle sert aux plages libres.
+    const BARRE_DE = Math.floor(JOUR_DE / 60) * 60, BARRE_A = Math.ceil(JOUR_A / 60) * 60;
+    const pct = m => ((m - BARRE_DE) / (BARRE_A - BARRE_DE) * 100).toFixed(2);
     const fini = maintenant >= JOUR_A;
     const jourSem = new Date(aujourdhui() + 'T12:00:00').getDay();
-    const finDeSemaine = jourSem === 0 || jourSem === 6;
-    const texteLibre = finDeSemaine ? 'Fin de semaine' : fini ? 'Journée de travail terminée' : libres.length ? 'Libre : ' + libres.slice(0, 4).map(([d, f]) => `${hhmm(d)}–${hhmm(f)}`).join(' · ') : 'Aucune plage libre de 30 min d’ici 17 h';
-    return `<div class="charge${finDeSemaine ? ' charge-fds' : ''}" title="${finDeSemaine ? 'Fin de semaine' : 'Plage de travail 8 h – 17 h'}">
-      <div class="charge-texte"><b>${pris ? duree(pris) : '0 h'}</b> ${finDeSemaine ? 'd’événements (8 h–17 h)' : 'en rendez-vous (8 h–17 h)'} · <span>${esc(texteLibre)}</span>${blocs.length ? ` · <span class="leg-t">${blocs.length} tâche${blocs.length > 1 ? 's' : ''} placée${blocs.length > 1 ? 's' : ''}</span>` : ''}${facultatifs.length ? ` · <span class="leg-f">${facultatifs.length} facultatif${facultatifs.length > 1 ? 's' : ''}</span>` : ''}</div>
-      <div class="charge-barre" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 - 1 }, (_, k) => `<u style="left:${pct(JOUR_DE + (k + 1) * 60)}%"></u>`).join('')}${facultatifs.map(([d, f, e]) => `<i class="f" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Présence facultative · ${hhmm(d)}–${hhmm(f)} · ${esc(avecNumero('actions', e, e.titre))}"></i>`).join('')}${blocs.map(([d, f, a]) => `<i class="t${a.statut === 'Terminé' ? ' fait' : ''}" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Tâche placée · ${hhmm(d)}–${hhmm(f)} · ${esc(a.titre)}"></i>`).join('')}${occ.map(([d, f]) => `<i style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="${hhmm(d)}–${hhmm(f)} · ${esc(evts.filter(([a, b]) => a < f && b > d).map(([, , e]) => e.titre).join(', '))}"></i>`).join('')}
-        ${maintenant > JOUR_DE && maintenant < JOUR_A ? `<b style="left:${pct(maintenant)}%"></b>` : ''}</div>
-      <div class="charge-graduations" aria-hidden="true">${Array.from({ length: (JOUR_A - JOUR_DE) / 60 + 1 }, (_, k) => `<span style="left:${pct(JOUR_DE + k * 60)}%">${JOUR_DE / 60 + k} h</span>`).join('')}</div></div>`;
+    // Avec un horaire : fin de semaine = aucun travail à mon horaire ce jour-là (un samedi travaillé compte comme un jour de travail).
+    const finDeSemaine = horaire ? false : libre ? true : jourSem === 0 || jourSem === 6;
+    const plageTxt = `${hhmm(JOUR_DE)}–${hhmm(JOUR_A)}`;
+    const texteLibre = finDeSemaine ? (libre ? libre.charAt(0).toUpperCase() + libre.slice(1) : 'Fin de semaine') : fini ? 'Journée de travail terminée' : libres.length ? 'Libre : ' + libres.slice(0, 4).map(([d, f]) => `${hhmm(d)}–${hhmm(f)}`).join(' · ') : `Aucune plage libre de 30 min d’ici ${hhmm(JOUR_A)}`;
+    return `<div class="charge${finDeSemaine ? ' charge-fds' : ''}" title="${finDeSemaine ? esc(libre || 'Fin de semaine') : horaire ? `Ton horaire : ${esc(horaire.lieu)} ${plageTxt}` : 'Plage de travail 8 h – 17 h'}">
+      <div class="charge-texte"><b>${pris ? duree(pris) : '0 h'}</b> ${finDeSemaine ? `d’événements (${plageTxt})` : `en rendez-vous (${plageTxt})`}${horaire ? ` · <span class="leg-h">${esc(horaire.lieu)}${horaire.exception ? ' (exception)' : ''}</span>` : ''} · <span>${esc(texteLibre)}</span>${blocs.length ? ` · <span class="leg-t">${blocs.length} tâche${blocs.length > 1 ? 's' : ''} placée${blocs.length > 1 ? 's' : ''}</span>` : ''}${facultatifs.length ? ` · <span class="leg-f">${facultatifs.length} facultatif${facultatifs.length > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="charge-barre" aria-hidden="true">${Array.from({ length: (BARRE_A - BARRE_DE) / 60 - 1 }, (_, k) => `<u style="left:${pct(BARRE_DE + (k + 1) * 60)}%"></u>`).join('')}${JOUR_DE > BARRE_DE ? `<s style="left:0;width:${pct(JOUR_DE)}%"></s>` : ''}${JOUR_A < BARRE_A ? `<s style="left:${pct(JOUR_A)}%;width:${(100 - pct(JOUR_A)).toFixed(2)}%"></s>` : ''}${facultatifs.map(([d, f, e]) => `<i class="f" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Présence facultative · ${hhmm(d)}–${hhmm(f)} · ${esc(avecNumero('actions', e, e.titre))}"></i>`).join('')}${blocs.map(([d, f, a]) => `<i class="t${a.statut === 'Terminé' ? ' fait' : ''}" style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="Tâche placée · ${hhmm(d)}–${hhmm(f)} · ${esc(a.titre)}"></i>`).join('')}${occ.map(([d, f]) => `<i style="left:${pct(d)}%;width:${(pct(f) - pct(d)).toFixed(2)}%" title="${hhmm(d)}–${hhmm(f)} · ${esc(evts.filter(([a, b]) => a < f && b > d).map(([, , e]) => e.titre).join(', '))}"></i>`).join('')}
+        ${maintenant > BARRE_DE && maintenant < BARRE_A ? `<b style="left:${pct(maintenant)}%"></b>` : ''}</div>
+      <div class="charge-graduations" aria-hidden="true">${Array.from({ length: (BARRE_A - BARRE_DE) / 60 + 1 }, (_, k) => `<span style="left:${pct(BARRE_DE + k * 60)}%">${BARRE_DE / 60 + k} h</span>`).join('')}</div></div>`;
   }
 
   /* ================= 4. Note de rencontre depuis un événement : préparation, puis compte rendu ================= */
@@ -384,7 +408,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   // Lot 22 : table de chaque groupe de résultats, pour reconnaître un numéro de ticket tapé (386, #386, TCH-0386, prj 12).
   const TABLE_GROUPE = { 'Actions et événements': 'actions', 'Projets': 'projets', 'Notes': 'notes', 'Achats': 'achats', 'Livres': 'livres',
     'Abonnements': 'abonnements', 'Trajets': 'trajets', 'Interventions (véhicules)': 'interventions', 'Bacs à sable': 'bacs_sable',
-    'Décisions': 'decisions', 'Rapports': 'rapports' }; // lot 23-24
+    'Décisions': 'decisions', 'Rapports': 'rapports', 'Exceptions d’horaire': 'horaires_exceptions' }; // lot 23-25
   function chercher(q) {
     const mots = norm(q).split(/\s+/).filter(Boolean);
     if (!mots.length) return [];
