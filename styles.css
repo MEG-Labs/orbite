@@ -1795,3 +1795,14 @@ button.hor-raison { background: none; border: 1px dashed var(--orange); border-r
   .zone-haut .bloc-evenements .ligne div:has(> .titre) { display: block; }
   .zone-haut .compteur-cafe { flex-wrap: wrap; }
 }
+
+/* Lot 26 : objets miroirs du registre (véhicules, livres possédés, achats durables) */
+button.tk-reg { background: transparent; cursor: pointer; color: var(--brume); }
+button.tk-reg:hover, button.tk-reg:focus-visible { border-color: currentColor; color: inherit; }
+.reg-miroir { border: 1px dashed var(--acier); border-radius: var(--r); padding: 10px 12px; }
+.reg-miroir > span { font-weight: 700; }
+.reg-miroir p { margin: 4px 0 8px; }
+.reg-miroir-champ { opacity: .7; border-style: dashed !important; cursor: default; }
+label[inert] { opacity: .7; }
+.reg-miroir-marque { margin-left: 4px; opacity: .65; font-size: .9em; }
+.reg-miroir-pied .rangee { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

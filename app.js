@@ -177,6 +177,8 @@ async function charger() {
     regFamilles: sb.from('registre_familles').select('*').order('nom').then(r => r.error ? { data: null } : r),
     regDivisions: sb.from('divisions').select('*').order('code').then(r => r.error ? { data: null } : r),
     regObjets: sb.from('registre_objets').select('*').order('numero_enregistrement').then(r => r.error ? { data: null } : r),
+    // Lot 26 : configuration des objets miroirs (migration 20261210). Absente → null : pas de case « Bien durable », pas de pastille.
+    regMiroirs: sb.from('registre_miroirs').select('*').then(r => r.error ? { data: null } : r),
     regLiens: sb.from('liens_objets').select('*').order('cree_le').then(r => r.error ? { data: null } : r),
     // Compteurs (lecture seule) : servent à afficher le numéro prévu pendant la saisie d’un nouvel objet.
     // Historique des propriétaires (migration 20261202). Absente → null : le champ Propriétaire n’apparaît pas.
@@ -2052,7 +2054,8 @@ async function demarrer(session) {
 
 M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
   dialogue, rafraichir, rendre: () => rendre(), liste, ouvert, enRetard, manquants, carteProjet, ouvrirPersonne, ouvrirAction, MODULES, ico, ouvrirNote: n => L9.ouvrirNote(n), texteBrut: t => L9.texteBrut(t), blocBienEtre: () => L6.blocInterruptions() + L7.blocRevue() + L6.blocRevue(),
-  conflitDe: t => L.conflitDe(t), agendaDe: t => L.agendaDe(t), moiTransport: () => L.moi(), encartPneus: () => L.encartPneus(), creerActionsDepuisNote: (n, txt) => L.creerActionsDepuisNote(n, txt), SUPA_URL: SUPABASE_URL });
+  conflitDe: t => L.conflitDe(t), agendaDe: t => L.agendaDe(t), moiTransport: () => L.moi(), encartPneus: () => L.encartPneus(),
+  objetRegistre: (t, id) => (S.regObjets || []).find(o => o.source_table === t && o.source_id === id), ouvrirObjet: o => L17.ouvrirObjet(o), achatsDurables: () => !!S.regMiroirs, creerActionsDepuisNote: (n, txt) => L.creerActionsDepuisNote(n, txt), SUPA_URL: SUPABASE_URL });
 
 L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, dialogue, rafraichir, ouvert,
   rendre: () => rendre(), ouvrirAction, ouvrirPersonne, ficheNote: n => L9.ouvrirNote(n), ficheAchat: a => M.ficheAchat(a), meteo: () => METEO.donnees,
@@ -2087,7 +2090,7 @@ L16 = installerLot16({ sb, S, esc, parId, compagnies: () => L9.compagnies(), com
 L15 = installerLot15({ S, esc, toast, parId, rendre: () => rendre(), ouvrirPersonne,
   compagniesDe: p => L16.liens(p), lireCompagnies: d => L16.lire(d), libCompagnies: p => L16.libelle(p), compagnies: () => L9.compagnies(),
   texteDecorations: id => L19.texteDecorations(id), htmlDecorations: id => L19.htmlDecorations(id) }); // lot 19 : décorations dans le .txt et l’impression
-L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, ouvrirAction, compagnies: () => L9.compagnies() });
+L17 = installerLot17({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), ouvrirPersonne, ouvrirAction, compagnies: () => L9.compagnies(), ouvrirSource: (t, id) => M.ouvrirSource(t, id) });
 L18 = installerLot18({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, sante, PRIOS });
 L19 = installerLot19({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), ouvrirPersonne, acteScelle: (...x) => L23.imprimerAttribution(...x), sceauActif: () => L23.actif() });
 L20 = installerLot20({ sb, S, esc, toast, rendre: () => rendre(), fermerPresentation: () => L12.fermer(),

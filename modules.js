@@ -99,6 +99,23 @@ export function installerModules(c) {
     };
     return d;
   }
+  /* ---------- Lot 26 : objet du registre tenu en miroir d’une fiche (véhicule, livre possédé, achat durable) ---------- */
+  const objetReg = (table, r) => (r?.id && c.objetRegistre?.(table, r.id)) || null;
+  // Pastille cliquable « VEH-999-001 » (vide si la fiche n’a pas d’objet au registre).
+  const pastilleReg = (table, r) => { const o = objetReg(table, r); return o ? `<button type="button" class="tk tk-reg" data-reg-objet="${o.id}" translate="no" title="Ouvrir la fiche du registre">${esc(o.numero_enregistrement)}</button>` : ''; };
+  // Ligne « Au registre » au pied d’une fiche; sans objet, rappelle ce qui en crée un.
+  const piedReg = (table, r, sansObjet) => {
+    const o = objetReg(table, r);
+    if (o) return `<div class="champ large reg-miroir-pied"><span>Au registre</span><span class="rangee"><button type="button" class="btn" data-reg-objet="${o.id}"><b translate="no">${esc(o.numero_enregistrement)}</b> ↗</button>
+      <span class="aide">${o.etat === 'archive' ? 'Archivé au registre. ' : ''}État, propriétaire, vérifications, tag NFC et liens se gèrent dans la fiche du registre.</span></span></div>`;
+    return sansObjet ? `<p class="aide champ large">${esc(sansObjet)}</p>` : '';
+  };
+  const brancherReg = (racine, fermer) => racine.querySelectorAll('[data-reg-objet]').forEach(b => b.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    const o = (S.regObjets || []).find(x => x.id === b.dataset.regObjet); if (!o) return;
+    fermer?.(); c.ouvrirObjet?.(o);
+  });
+
   const brancher = (v, sel, fn) => v.querySelectorAll(sel).forEach(el => {
     el.onclick = e => { if (e.target.closest('button, select, input, a') && el !== e.target.closest('button')) return; fn(el, e); };
     if (el.getAttribute('role') === 'button') el.onkeydown = e => { if (e.key === 'Enter') fn(el, e); };
@@ -164,7 +181,7 @@ export function installerModules(c) {
           ${S.vehicules.map(vh => {
             const p = pneusMontes(vh); const ents = S.entretiens.filter(e => e.vehicule_id === vh.id);
             const dep = S.interventions.filter(i => i.vehicule_id === vh.id && i.statut === 'Terminée' && i.date?.startsWith(String(an))).reduce((s, i) => s + (+i.cout_cad || 0), 0);
-            return `<section class="bloc"><header><h2>${esc(vh.nom)}</h2><button class="btn discret" data-veh="${vh.id}">Modifier</button></header>
+            return `<section class="bloc"><header><h2>${pastilleReg('vehicules', vh)}${esc(vh.nom)}</h2><button class="btn discret" data-veh="${vh.id}">Modifier</button></header>
               <div class="fiche-faits">
                 <div><b>${vh.km_actuel ? vh.km_actuel.toLocaleString('fr-CA') + ' km' : '—'}</b><span>${vh.km_releve_le ? 'Relevé le ' + esc(jourDate(vh.km_releve_le)) : 'Kilométrage'}</span></div>
                 <div><b>${p ? esc(p.pneus) : '—'}</b><span>Pneus montés</span></div>
@@ -178,13 +195,15 @@ export function installerModules(c) {
     $('#ajVeh').onclick = () => ficheVehicule({ etat: 'En service' });
     $('#ajInt').onclick = () => ficheIntervention({ statut: 'Terminée', date: aujourdhui(), vehicule_id: S.vehicules[0]?.id });
     v.querySelectorAll('[data-veh]').forEach(b => b.onclick = () => ficheVehicule(parId(S.vehicules, b.dataset.veh)));
+    brancherReg(v);
     v.querySelectorAll('[data-ajent]').forEach(b => b.onclick = () => ficheEntretien({ vehicule_id: b.dataset.ajent, actif: true, mois_prevus: [] }));
     v.querySelectorAll('[data-fait]').forEach(b => b.onclick = e => { e.stopPropagation(); const en = parId(S.entretiens, b.dataset.fait); ficheIntervention({ statut: 'Terminée', date: aujourdhui(), vehicule_id: en.vehicule_id, titre: en.entretien }, [en.id]); });
     brancher(v, '[data-entretien]', el => ficheEntretien(parId(S.entretiens, el.dataset.entretien)));
     brancher(v, '[data-inter]', el => { const i = parId(S.interventions, el.dataset.inter); ficheIntervention(i, liensIntervention(i.id)); });
   }
   function ficheVehicule(vh) {
-    fiche({ titre: vh.id ? vh.nom : 'Nouveau véhicule', table: 'vehicules', ligne: vh, champs: [
+    const pied = c.achatsDurables?.() ? piedReg('vehicules', vh, vh.id ? '' : 'À l’enregistrement, le véhicule reçoit sa fiche au registre (VEH-999-NNN).') : '';
+    const d = fiche({ titre: vh.id ? vh.nom : 'Nouveau véhicule', table: 'vehicules', ligne: vh, pied, champs: [
       { k: 'nom', l: 'Nom', req: true, large: true, titre: true, ph: 'VW Atlas 2019' },
       { k: 'marque', l: 'Marque' }, { k: 'modele', l: 'Modèle' }, { k: 'annee', l: 'Année', t: 'number', step: 1 },
       { k: 'etat', l: 'État', t: 'select', o: ['En service', 'Vendu', 'Hors service'], req: true },
@@ -193,6 +212,7 @@ export function installerModules(c) {
       { k: 'dimensions_pneus', l: 'Dimensions des pneus' }, { k: 'immatriculation', l: 'Immatriculation' }, { k: 'niv', l: 'NIV' },
       { k: 'motorisation', l: 'Motorisation' }, { k: 'notes', l: 'Notes', t: 'textarea' },
     ] });
+    brancherReg(d, () => d.close());
   }
   function ficheEntretien(e) {
     fiche({ titre: e.id ? e.entretien : 'Nouvel entretien', table: 'entretiens', ligne: e, champs: [
@@ -277,7 +297,7 @@ export function installerModules(c) {
       .map(l => [l.id, `${parId(S.projets, l.projet_id)?.titre || ''} · ${(l.lot || '').replace(/^\d+ · /, '')} · ${l.poste}`]);
     const pied = `<div class="champ large facture"><span>Photo ou PDF de la facture</span>
       ${a.facture_chemin ? `<div class="rangee"><button type="button" class="btn" data-voir-facture>Voir la facture</button><span class="aide">Une nouvelle photo remplace l’ancienne.</span></div>` : ''}
-      <input type="file" name="facture" accept="image/*,application/pdf"></div>`;
+      <input type="file" name="facture" accept="image/*,application/pdf"></div>` + (c.achatsDurables?.() ? piedReg('achats', a, '') : '');
     const d = fiche({ titre: a.id ? a.item : 'Nouvel article', table: 'achats', ligne: a, pied, apres: async (id, val, fd) => {
       const f = fd.get('facture');
       if (!f || !f.size) return;
@@ -299,6 +319,8 @@ export function installerModules(c) {
       { k: 'departement', l: 'Département ou rayon' }, { k: 'priorite', l: 'Priorité', t: 'select', o: ['1 — Urgent', '2 — Bientôt', '3 — Quand possible'] },
       { k: 'prix_unitaire', l: 'Prix unitaire (CAD)', t: 'number', step: 0.01 }, { k: 'montant_paye', l: 'Montant payé (CAD)', t: 'number', step: 0.01 },
       { k: 'besoin_pour', l: 'Besoin pour le', t: 'date' }, { k: 'projet_id', l: 'Projet', t: 'ref', o: () => S.projets, lib: 'titre' },
+      ...(c.achatsDurables?.() ? [{ section: 'Bien durable' },
+        { k: 'durable', l: 'Bien durable : le garder au registre (BIEN-999-NNN)', t: 'bool' }, { k: 'garantie_jusqu_au', l: 'Garantie jusqu’au', t: 'date' }] : []),
       { section: 'Commande en ligne' },
       { k: 'commande_le', l: 'Commandé le', t: 'date' }, { k: 'reception_prevue', l: 'Réception prévue', t: 'date' },
       { k: 'quantite_recue', l: 'Quantité reçue', t: 'number' }, { k: 'reference', l: 'Référence produit' },
@@ -307,6 +329,7 @@ export function installerModules(c) {
       { k: 'budget_ligne_id', l: 'Poste de budget (passe à « Payé » quand l’article est reçu)', t: 'select', o: postes, large: true },
       { k: 'notes', l: 'Notes', t: 'textarea' },
     ] });
+    brancherReg(d, () => d.close());
     const vf = d.querySelector('[data-voir-facture]');
     if (vf) vf.onclick = async () => {
       const { data, error } = await sb.storage.from('factures').createSignedUrl(a.facture_chemin, 300);
@@ -511,7 +534,8 @@ export function installerModules(c) {
     });
   }
   function ficheLivre(l) {
-    fiche({ titre: l.id ? l.titre : 'Nouveau livre', table: 'livres', ligne: l, champs: [
+    const pied = c.achatsDurables?.() ? piedReg('livres', l, 'Un livre dont la disponibilité est « Possédé » reçoit sa fiche au registre (LIV-999-NNN), pour le prêter et le retrouver.') : '';
+    const d = fiche({ titre: l.id ? l.titre : 'Nouveau livre', table: 'livres', ligne: l, pied, champs: [
       { k: 'titre', l: 'Titre', req: true, large: true, titre: true }, { k: 'auteur', l: 'Auteur' },
       { k: 'statut', l: 'Statut', t: 'select', o: STATUTS_LIVRE, req: true }, { k: 'envie', l: 'Envie', t: 'select', o: ENVIES, num: true },
       { k: 'format', l: 'Format', t: 'select', o: ['Papier', 'Numérique', 'Audio'] }, { k: 'disponibilite', l: 'Disponibilité', t: 'select', o: ['À trouver', 'Possédé', 'Emprunté', 'Bibliothèque', 'Abonnement'] },
@@ -527,6 +551,7 @@ export function installerModules(c) {
       { k: 'a_retenir', l: 'À retenir', t: 'textarea', rows: 3 }, { k: 'citations', l: 'Citations et passages', t: 'textarea', rows: 3 },
       { k: 'lien', l: 'Lien du livre', large: true },
     ] });
+    brancherReg(d, () => d.close());
   }
 
   /* ================= Carnet ================= */
@@ -1257,6 +1282,8 @@ export function installerModules(c) {
     synchroTheme, complementReglages,
     vues: { vehicules: vueVehicules, achats: vueAchats, abonnements: vueAbonnements, transports: vueTransports, bibliotheque: vueBibliotheque, carnet: vueCarnet, routines: vueRoutines, revue: vueRevue, organigramme: vueOrganigramme, plus: vuePlus },
     revueDue, bandeauRevue, proposerRevue, semaineIso, ficheUnite,
-    encartsAccueil, encartTransports, encartSurveiller, blocHabitudes, brancherHabitudes, complementsProjet, brancherProjet, ficheAchat, ficheNote, ficheCahier, blocNotesLiees, brancherNotesLiees,
+    encartsAccueil, encartTransports, encartSurveiller, blocHabitudes, brancherHabitudes, complementsProjet, brancherProjet, ficheAchat, ficheNote, ficheCahier,
+    // Lot 26 : ouvre la fiche source d’un objet miroir du registre.
+    ouvrirSource: (table, id) => { const f = { vehicules: [ficheVehicule, S.vehicules], livres: [ficheLivre, S.livres], achats: [ficheAchat, S.achats] }[table]; const r = f && parId(f[1], id); if (r) f[0](r); else toast('Fiche source introuvable (supprimée?).'); }, blocNotesLiees, brancherNotesLiees,
   };
 }

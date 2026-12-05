@@ -35,6 +35,13 @@ export const ETATS = [
   ['prete', 'Prêté'],
   ['archive', 'Retiré / archivé'],
 ];
+// Lot 26 : objets « miroirs » d’un module (registre_objets.source_table). Le module est la source : ces champs-là se
+// modifient dans sa fiche, la base les recopie au registre. ⚠ Garder identique à prive.miroir_contenu (migration 20261210).
+export const MIROIRS = {
+  vehicules: { module: 'Véhicules', quoi: 'du véhicule', cles: ['marque', 'modele', 'annee', 'niv', 'motorisation'], echeance: false },
+  livres: { module: 'Bibliothèque', quoi: 'du livre', cles: ['auteur', 'format', 'langue'], echeance: false },
+  achats: { module: 'Achats', quoi: 'de l’achat', cles: ['magasin', 'montant_paye'], echeance: true },
+};
 export const TYPES_CHAMP = [['texte', 'Texte'], ['date', 'Date'], ['nombre', 'Nombre'], ['liste', 'Liste de choix'], ['lien', 'Lien (adresse web)']];
 // Types de lien prédéfinis et leur lecture depuis la fiche cible. Tout autre texte = type libre.
 export const TYPES_LIEN = [
@@ -197,7 +204,7 @@ export function installerLot17(c) {
   function ligneObjet(o) {
     const fa = famille(o.famille_id), d = division(o.division_id);
     return `<tr data-objet="${o.id}" class="${o.etat === 'archive' ? 'reg-archive' : ''}">
-      <td class="reg-num">${esc(o.numero_enregistrement)}</td><td>${esc(o.libelle)}</td>
+      <td class="reg-num">${esc(o.numero_enregistrement)}</td><td>${esc(o.libelle)}${MIROIRS[o.source_table] ? ` <span class="reg-miroir-marque" title="Miroir du module ${esc(MIROIRS[o.source_table].module)}" aria-label="Miroir du module ${esc(MIROIRS[o.source_table].module)}">↻</span>` : ''}</td>
       <td class="opt">${esc(nomFamille(fa))}</td><td class="opt" title="${esc(d?.nom || '')}">${esc(d?.code || '')}</td>
       <td class="opt reg-num">${esc(o.reference_externe || '')}</td><td class="opt">${esc(o.localisation || '')}</td>
       ${proprioActif() ? `<td class="opt">${esc(proprio(o)?.nom || '')}</td>` : ''}${T.celluleTag(o)}
@@ -312,6 +319,9 @@ export function installerLot17(c) {
     const d = dialogue(`<form class="fiche-registre">
       <div class="tete-d"><h2>${nouveau ? 'Nouvel objet au registre' : `<span class="reg-num">${esc(o.numero_enregistrement)}</span> · ${esc(o.libelle)}`}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">
+        ${!nouveau && MIROIRS[o.source_table] ? `<div class="champ large reg-miroir" role="note"><span>↻ Fiche miroir du module ${esc(MIROIRS[o.source_table].module)}</span>
+          <p>Le libellé, le champ « ${esc(libRef(fa))} »${MIROIRS[o.source_table].echeance ? ', l’échéance' : ''} et les champs de la famille viennent de la fiche ${esc(MIROIRS[o.source_table].quoi)} : modifie-les là-bas, ils se recopient ici. État, propriétaire, localisation, vérifications, tag et liens se gèrent ici.</p>
+          ${c.ouvrirSource ? '<button type="button" class="btn" data-ouvrir-source>Ouvrir la fiche ' + esc(MIROIRS[o.source_table].quoi) + ' ↗</button>' : ''}</div>` : ''}
         ${nouveau ? `
           <label class="champ"><span>Famille / sous-famille *</span><select name="famille_id" required autofocus>${optsFamilles(o.famille_id)}</select></label>
           <label class="champ"><span>Division *</span><select name="division_id" required><option value="">— Choisir la division</option>${divisionsTriees({ archivees: false }).map(x => `<option value="${x.id}" ${x.id === o.division_id ? 'selected' : ''}>${esc(libDivision(x))}</option>`).join('')}</select></label>`
@@ -408,6 +418,14 @@ export function installerLot17(c) {
       dep.value = !selProp.value ? '' : selProp.value === (o.proprietaire_id || '') ? (o.proprietaire_depuis || '') : aujourdhuiISO();
     };
     const bpr = d.querySelector('[data-ouvrir-proprio]'); if (bpr) bpr.onclick = () => { const p = parId(S.personnes, o.proprietaire_id); if (p) { d.close(); ouvrirPersonne(p); } };
+    // Lot 26 : sur une fiche miroir, les champs recopiés depuis le module sont en lecture seule (toujours envoyés tels quels).
+    const mir = !nouveau && MIROIRS[o.source_table];
+    if (mir) {
+      const bloquer = el => { if (!el) return; el.readOnly = true; el.placeholder = ''; el.classList.add('reg-miroir-champ'); el.title = 'Se modifie dans la fiche ' + mir.quoi; };
+      ['libelle', 'reference_externe', ...(mir.echeance ? ['date_echeance'] : [])].forEach(n => bloquer(d.querySelector(`[name="${n}"]`)));
+      mir.cles.forEach(k => { const el = d.querySelector(`[name="sp__${k}"]`); if (!el) return; if (el.tagName === 'SELECT') { el.closest('label').inert = true; el.classList.add('reg-miroir-champ'); } else bloquer(el); });
+      const bs = d.querySelector('[data-ouvrir-source]'); if (bs) bs.onclick = () => { d.close(); c.ouvrirSource(o.source_table, o.source_id); };
+    }
     const bp = d.querySelector('[data-ouvrir-pers]'); if (bp) bp.onclick = () => { const p = parId(S.personnes, o.personne_id); if (p) { d.close(); ouvrirPersonne(p); } };
     if (!nouveau) {
       d.querySelector('[data-reg-txt]').onclick = () => telechargerTxt(`registre-${o.numero_enregistrement}.txt`, texteObjet(o));
