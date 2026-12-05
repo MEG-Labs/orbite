@@ -1,88 +1,105 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="registre40">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tap 💊 — ORBITE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>💊</title>
+<!-- Page affichée après un tap NFC de la médication (fonction tap-log-medication) : même style que cafe.html.
+     Paramètres reçus (inchangés) : etat = coche (défaut) | deja ; heure = 08:22.
+     Thème : celui choisi dans ORBITE sur cet appareil (localStorage « orbite-theme », même site) ;
+     par défaut Registre 40 · Carton de nuit, le thème utilisé présentement. Registre 40 clair et les autres
+     thèmes (Ardoise & laiton en repli) sont aussi prévus.
+     Aucun nom dans la page (dépôt public). -->
+<script>try { var t = localStorage.getItem('orbite-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap">
 <style>
+  /* Repli (Ardoise & laiton et tout autre thème) */
   :root {
-    --ardoise: #23201c;
-    --ardoise-clair: #2e2a24;
-    --laiton: #c9a227;
-    --creme: #f2ead9;
-    --creme-doux: #cbbfa5;
+    --carton: #23201c; --fiche: #2e2a24; --encre: #f2ead9; --pale: #cbbfa5; --accent: #c9a227; --filet: #c9a227;
+    --vert: #9fd0a9; --bleu: #9cbbe6; --grain: none; --rayon: 20px;
+    --imp: system-ui, -apple-system, "Segoe UI", sans-serif; --tap: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  /* Registre 40 · Carton de nuit (sombre) : valeurs de theme-registre40.css */
+  html[data-theme="registre40"] {
+    --carton: #1f1a14; --fiche: #342c22; --encre: #e8dcbf; --pale: #b3a587; --accent: #e8dcbf; --filet: #6b5a42;
+    --vert: #9fd0a9; --bleu: #9cbbe6; --rayon: 3px;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95  0 0 0 0 .85  0 0 0 0 .65  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --imp: "Old Standard TT", "Times New Roman", Georgia, serif; --tap: "Special Elite", "Courier New", Courier, monospace;
+  }
+  /* Registre 40 · Papier (clair) */
+  html[data-theme="registre40-clair"] {
+    --carton: #e9ddc0; --fiche: #f2e9d3; --encre: #2b231a; --pale: #5f523e; --accent: #2b231a; --filet: #6e604a;
+    --vert: #2f5a3a; --bleu: #24406b; --rayon: 3px;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .25  0 0 0 0 .14  0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --imp: "Old Standard TT", "Times New Roman", Georgia, serif; --tap: "Special Elite", "Courier New", Courier, monospace;
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--ardoise);
-    color: var(--creme);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    text-align: center;
-    padding: 2rem 1.5rem;
+    margin: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+    background: var(--grain), var(--carton); color: var(--encre); font-family: var(--imp);
   }
-  .carte {
-    background: var(--ardoise-clair);
-    border: 1px solid var(--laiton);
-    border-radius: 20px;
-    padding: 3rem 2.5rem;
-    max-width: 26rem;
-    width: 100%;
-    box-shadow: 0 12px 40px rgba(0,0,0,.45);
+  .fiche {
+    width: 100%; max-width: 24rem; padding: 2rem 1.75rem 1.6rem; position: relative;
+    background: var(--grain), var(--fiche); border: 1px solid var(--filet); border-radius: var(--rayon);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
   }
-  .pilule { font-size: 7rem; line-height: 1; }
-  h1 {
-    font-size: 2.6rem;
-    margin: 1.2rem 0 .6rem;
-    color: var(--laiton);
-    letter-spacing: .02em;
+  /* Registre 40 : fiche à cadre double, comme les plaquettes et les fenêtres d'ORBITE */
+  html[data-theme^="registre40"] .fiche { border: 2px solid var(--encre); outline: 1px solid var(--encre); outline-offset: 4px; }
+  .entete {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+    font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--pale);
+    padding-bottom: .5rem; border-bottom: 3px double var(--encre);
   }
-  p {
-    font-size: 1.35rem;
-    line-height: 1.5;
-    margin: .4rem 0;
-    color: var(--creme);
+  .entete b { font-weight: 700; color: var(--encre); }
+  .pilule { font-size: 5.5rem; line-height: 1; margin: 1.4rem 0 .4rem; }
+  h1 { margin: .2rem 0 1rem; font-size: 1.9rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  /* Le tampon : état de l'enregistrement, comme les pastilles-tampons d'ORBITE */
+  .tampon {
+    display: inline-block; font-family: var(--tap); font-size: 1rem; letter-spacing: .16em; text-transform: uppercase;
+    padding: .35rem .8rem .25rem; border: 2px solid currentColor; outline: 1px solid currentColor; outline-offset: 3px;
+    border-radius: 4px; transform: rotate(-3deg); color: var(--vert); margin: .2rem 0 1.2rem;
   }
-  .heure {
-    font-size: 1.6rem;
-    font-weight: 600;
-    color: var(--creme);
-  }
-  .fermer {
-    margin-top: 2rem;
-    font-size: 1rem;
-    color: var(--creme-doux);
-    opacity: .75;
-  }
+  .tampon.double { color: var(--bleu); }
+  .tampon:empty { display: none; }
+  .registre { margin: 0 auto; max-width: 18rem; text-align: left; }
+  .rang { display: flex; align-items: baseline; gap: .6rem; padding: .45rem 0; border-bottom: 1px dotted var(--filet); }
+  .rang:last-child { border-bottom: 0; }
+  .rang dt { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--pale); flex: none; }
+  .rang dd { margin: 0 0 0 auto; font-family: var(--tap); font-size: 1.5rem; color: var(--encre); }
+  .rang[hidden] { display: none; }
+  .message { margin: 0 0 1rem; font-size: 1.1rem; line-height: 1.5; color: var(--encre); }
+  .fermer { margin: 1.4rem 0 0; font-style: italic; font-size: .95rem; color: var(--pale); }
 </style>
 </head>
 <body>
-  <div class="carte">
-    <div class="pilule">💊</div>
-    <h1 id="titre">Coché ✓</h1>
-    <p id="message">Médication enregistrée.</p>
-    <p class="heure" id="heure"></p>
+  <main class="fiche">
+    <div class="entete"><b>Registre</b><span>Médication du jour</span></div>
+    <div class="pilule" aria-hidden="true">💊</div>
+    <h1 id="titre">Coché</h1>
+    <div class="tampon" id="tampon">Pris</div>
+    <p class="message" id="message">Médication enregistrée dans ORBITE.</p>
+    <dl class="registre">
+      <div class="rang" id="rangHeure" hidden><dt>Heure</dt><dd id="heure"></dd></div>
+    </dl>
     <p class="fermer">Tu peux fermer cet onglet.</p>
-  </div>
+  </main>
 <script>
-  const q = new URLSearchParams(location.search);
-  const etat = q.get("etat") || "coche";
-  const heure = q.get("heure") || "";
-  const titre = document.getElementById("titre");
-  const message = document.getElementById("message");
-  const heureEl = document.getElementById("heure");
-  if (etat === "deja") {
-    titre.textContent = "Déjà coché";
-    message.textContent = "Ton 💊 était déjà enregistré aujourd'hui. Rien à faire de plus.";
-  } else {
-    titre.textContent = "Coché ✓";
-    message.textContent = "Médication enregistrée dans ORBITE. Bonne journée, Marc.";
+  // Mêmes paramètres qu'avant : etat (coche par défaut, ou deja) et heure. Rien n'est interprété comme du HTML
+  // (textContent); l'heure doit être de la forme 08:22, sinon la rangée reste cachée.
+  var q = new URLSearchParams(location.search);
+  var etat = q.get('etat') || 'coche', heure = (q.get('heure') || '').slice(0, 5);
+  var $ = function (id) { return document.getElementById(id); };
+  if (etat === 'deja') {
+    $('titre').textContent = 'Déjà coché'; $('tampon').textContent = 'Pas de doublon'; $('tampon').classList.add('double');
+    $('message').textContent = 'Déjà enregistré aujourd’hui. Rien à faire de plus.';
   }
-  if (heure) heureEl.textContent = heure;
+  if (/^\d{1,2}:\d{2}$/.test(heure)) { $('heure').textContent = heure; $('rangHeure').hidden = false; }
 </script>
 </body>
 </html>
