@@ -1778,14 +1778,19 @@ button.hor-raison { background: none; border: 1px dashed var(--orange); border-r
 .zone-haut .bloc-evenements .ligne .meta :is(.pastille, .tampon) { line-height: 1.3; }
 .zone-haut .bloc-evenements .ligne .droite { align-self: center; }
 .zone-haut .bloc-evenements .plus-tard > summary { padding-top: 6px; padding-bottom: 6px; }
+/* Compteurs : chiffre à gauche, libellé à droite, sur une rangée basse (≈ 46 px au lieu de ≈ 130 px). */
 .zone-haut .compteurs { margin-bottom: 0; }
-.zone-haut .compteur { padding: 7px 12px; }
-.zone-haut .compteur b { font-size: 22px; line-height: 1.1; }
-.zone-haut .compteur span { font-size: 12.5px; }
-.zone-haut .compteur-cafe { flex-wrap: nowrap; padding-top: 6px; padding-bottom: 6px; }
-.zone-haut .cafe-texte { gap: 0; }
-.zone-haut .cafe-boutons { flex-wrap: nowrap; }
-.zone-haut .cafe-boutons .btn { min-height: 32px; padding: 4px 10px; }
+.zone-haut .compteurs:has(> .compteur-cafe) { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(290px, 1.9fr); }
+.zone-haut .compteur { padding: 6px 12px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.zone-haut .compteur b { font-size: 22px; line-height: 1; flex: none; }
+.zone-haut .compteur > span { font-size: 12px; line-height: 1.25; min-width: 0; }
+/* Tuile des cafés : chiffre, puis libellé et « dernier » sur deux lignes courtes, boutons à droite. */
+.zone-haut .compteur-cafe { flex-wrap: nowrap; justify-content: space-between; padding-top: 5px; padding-bottom: 5px; }
+.zone-haut .cafe-texte { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.zone-haut .cafe-texte > b { grid-row: 1 / span 2; }
+.zone-haut .cafe-texte > span, .zone-haut .cafe-texte > small { font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zone-haut .cafe-boutons { flex-wrap: nowrap; flex: none; }
+.zone-haut .cafe-boutons .btn { min-height: 30px; padding: 2px 9px; }
 @media (max-width: 720px) {
   .zone-haut .bloc-evenements .ligne div:has(> .titre) { display: block; }
   .zone-haut .compteur-cafe { flex-wrap: wrap; }
