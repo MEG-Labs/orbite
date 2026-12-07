@@ -7,7 +7,7 @@ import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de t
 //   4. Bloquant ou besoin de quelqu’un : « Oui » crée une tâche « En attente » de la personne ou compagnie (Délégations).
 //   5. La date cible tient-elle ? Oui / nouvelle date / pas de cible (le projet est mis à jour).
 //   6. Décision à prendre ou à escalader (facultatif).
-//   7. Statut : Actif / En pause / Terminé / Annulé (le projet est mis à jour).
+//   7. Statut : Actif / En pause / Terminé / Annulé / Abandonné (le projet est mis à jour).
 // Puis une dernière étape : résumé, 8. trois priorités de la semaine (affichées en tête de l’Accueil), 9. charge
 // (« Trop chargée » propose des projets à mettre en pause).
 // Quand : à la première ouverture d’ORBITE à partir du lundi; « Plus tard » le repropose 2 h après; il revient chaque
@@ -19,7 +19,7 @@ const METEOS = [['vert', '🟢', 'Sur la bonne voie'], ['jaune', '🟡', 'À sur
 const DE_SANTE = { ok: 'vert', risque: 'jaune', ko: 'rouge' };
 const LIB_SANTE = { ok: 'En santé', risque: 'À surveiller', ko: 'En retard', neutre: 'Sans tâches' };
 const CHARGES = [['legere', 'Légère'], ['normale', 'Normale'], ['chargee', 'Trop chargée']];
-const STATUTS = ['Actif', 'En pause', 'Terminé', 'Annulé'];
+const STATUTS = ['Actif', 'En pause', 'Terminé', 'Annulé', 'Abandonné'];
 const CLE_PLUS_TARD = 'orbite-point-projets-plus-tard';
 const DELAI_PLUS_TARD = 2 * 3600e3;
 
@@ -240,7 +240,7 @@ export function installerLot18(c) {
     const details = [
       [pts.filter(x => x.bloquant).length, 'bloquant', 'bloquants'], [pts.filter(x => x.cible_reponse === 'nouvelle').length, 'date cible déplacée', 'dates cibles déplacées'],
       [pts.filter(x => x.statut_apres === 'En pause' && x.statut_avant !== 'En pause').length, 'projet mis en pause', 'projets mis en pause'],
-      [pts.filter(x => ['Terminé', 'Annulé'].includes(x.statut_apres) && x.statut_avant !== x.statut_apres).length, 'projet fermé', 'projets fermés'],
+      [pts.filter(x => ['Terminé', 'Annulé', 'Abandonné'].includes(x.statut_apres) && x.statut_avant !== x.statut_apres).length, 'projet fermé', 'projets fermés'],
       [liste.length - pts.length + pts.filter(x => x.passe).length, 'projet passé', 'projets passés']].filter(x => x[0]).map(([n, s, pl]) => `${n} ${n > 1 ? pl : s}`);
     return `<div class="pp-prog"><span>Dernière étape</span><div class="pp-barre"><i style="width:100%"></i></div><span>${liste.length} / ${liste.length}</span></div>
       <div class="pp-resume"><span>🟢 ${nb('vert')}</span><span>🟡 ${nb('jaune')}</span><span>🔴 ${nb('rouge')}</span>${details.length ? `<span class="aide">· ${esc(details.join(' · '))}</span>` : ''}</div>

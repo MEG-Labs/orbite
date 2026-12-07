@@ -13,7 +13,7 @@ export function installerLot5(c) {
 
   /* ================= 1. Conflits trajets / événements ================= */
   const moi = () => reglage('moi_transport') || 'Papa';
-  const evtsHoraires = () => S.actions.filter(a => a.type === 'Événement' && !a.journee_entiere && a.planifie_debut && a.statut !== 'Annulé');
+  const evtsHoraires = () => S.actions.filter(a => a.type === 'Événement' && !a.journee_entiere && a.planifie_debut && !['Annulé', 'Abandonné'].includes(a.statut));
   // Présence requise par défaut (colonne absente ou vide = requise, comme avant la migration 20261204).
   const presenceRequise = e => e.presence_requise !== false;
   // Un trajet occupe de 30 min avant à 30 min après son heure.
@@ -108,7 +108,7 @@ export function installerLot5(c) {
       .map(e => [...plage({ ...e, duree_min: null }, auj), e]).filter(([d, f]) => f > d);
     const evts = duJour.filter(([, , e]) => presenceRequise(e)), facultatifs = duJour.filter(([, , e]) => !presenceRequise(e));
     // Blocs de travail : tâches placées à une heure précise aujourd’hui (plans « quand »).
-    const blocs = S.actions.filter(a => a.type !== 'Événement' && !a.journee_entiere && a.planifie_debut && !['Annulé'].includes(a.statut) && cleJour(a.planifie_debut) === auj)
+    const blocs = S.actions.filter(a => a.type !== 'Événement' && !a.journee_entiere && a.planifie_debut && !['Annulé', 'Abandonné'].includes(a.statut) && cleJour(a.planifie_debut) === auj)
       .map(a => [...plage(a, auj), a]).filter(([d, f]) => f > d);
     const occ = fusionner(evts.map(([d, f]) => [d, f]));
     const pris = occ.reduce((s, [d, f]) => s + f - d, 0);
@@ -331,7 +331,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
 
   /* ================= 6. Jalons et ligne de temps ================= */
   function blocLigneTemps(p) {
-    const jalons = S.actions.filter(a => a.projet_id === p.id && a.type === 'Jalon' && a.statut !== 'Annulé')
+    const jalons = S.actions.filter(a => a.projet_id === p.id && a.type === 'Jalon' && !['Annulé', 'Abandonné'].includes(a.statut))
       .map(a => ({ a, date: a.echeance || (a.planifie_debut && cleJour(a.planifie_debut)) })).sort((x, y) => (x.date || '9').localeCompare(y.date || '9'));
     const dates = jalons.map(j => j.date).filter(Boolean);
     const auj = aujourdhui();

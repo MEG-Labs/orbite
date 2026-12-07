@@ -78,7 +78,7 @@ export function installerLot6(c) {
 
   /* ================= Rituel de fermeture ================= */
   // Victoires : tâches terminées ce jour-là, plus les événements du jour qui ont eu lieu (passés ou terminés, non annulés).
-  const evtFait = (a, j) => a.type === 'Événement' && a.statut !== 'Annulé' && a.planifie_debut && cleJour(a.planifie_debut) === j
+  const evtFait = (a, j) => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && a.planifie_debut && cleJour(a.planifie_debut) === j
     && (a.statut === 'Terminé' || (a.journee_entiere ? j < aujourdhui() || j === aujourdhui() : new Date(a.planifie_fin || a.planifie_debut) <= new Date()));
   const victoiresDu = j => S.actions.filter(a => (a.type !== 'Événement' && a.statut === 'Terminé' && a.realisee_le && cleJour(a.realisee_le) === j) || evtFait(a, j))
     .sort((x, y) => (x.type === 'Événement' ? x.planifie_debut : x.realisee_le).localeCompare(y.type === 'Événement' ? y.planifie_debut : y.realisee_le));
@@ -210,7 +210,7 @@ export function installerLot6(c) {
 
   /* ================= Revue hebdo : énergie, charge, estimations ================= */
   function heuresRdv(j) {
-    const ms = S.actions.filter(a => a.type === 'Événement' && !a.journee_entiere && a.statut !== 'Annulé' && a.planifie_debut && cleJour(a.planifie_debut) === j)
+    const ms = S.actions.filter(a => a.type === 'Événement' && !a.journee_entiere && !['Annulé', 'Abandonné'].includes(a.statut) && a.planifie_debut && cleJour(a.planifie_debut) === j)
       .reduce((s, a) => s + Math.max(0, new Date(a.planifie_fin || a.planifie_debut) - new Date(a.planifie_debut) || 30 * 6e4), 0);
     return ms / 36e5;
   }

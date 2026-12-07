@@ -14,7 +14,7 @@ Deno.serve(async req => {
   const depuis = plusJours(cleJour(new Date()), -30), jusqua = plusJours(cleJour(new Date()), 180);
 
   const { data: actions } = await sb.from('actions').select('id,titre,statut,type,planifie_debut,planifie_fin,journee_entiere,lieu,prochain_geste,maj_le,uid_externe')
-    .not('planifie_debut', 'is', null).neq('statut', 'Annulé').gte('planifie_debut', depuis).lte('planifie_debut', jusqua + 'T23:59:59Z');
+    .not('planifie_debut', 'is', null).not('statut', 'in', '("Annulé","Abandonné")').gte('planifie_debut', depuis).lte('planifie_debut', jusqua + 'T23:59:59Z');
   const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MEG Labs//ORBITE//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:ORBITE', 'X-WR-TIMEZONE:America/Toronto', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
   for (const a of actions || []) {
     if (a.uid_externe) continue; // ne pas renvoyer vers Outlook ce qui vient d'Outlook

@@ -1823,3 +1823,54 @@ button.tk-reg:hover, button.tk-reg:focus-visible { border-color: currentColor; c
 label[inert] { opacity: .7; }
 .reg-miroir-marque { margin-left: 4px; opacity: .65; font-size: .9em; }
 .reg-miroir-pied .rangee { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Accueil : « Priorités de la semaine » et « Aujourd’hui » côte à côte (ordinateur), quand les deux sont dans la zone du haut.
+   Les autres encadrés du haut restent pleine largeur. grid-auto-flow: dense les recolle même si un encadré est glissé entre eux.
+   En mode « Réorganiser » et sous 1080 px : empilés comme avant. */
+@media (min-width: 1081px) {
+  .accueil-encadres:not(.reorg-actif) .zone-haut:has(> [data-encadre="priorites"]):has(> [data-encadre="evenements"]) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-items: stretch;
+  }
+  .accueil-encadres:not(.reorg-actif) .zone-haut:has(> [data-encadre="priorites"]):has(> [data-encadre="evenements"]) > .encadre { grid-column: 1 / -1; min-width: 0; }
+  .accueil-encadres:not(.reorg-actif) .zone-haut:has(> [data-encadre="priorites"]):has(> [data-encadre="evenements"]) > :is([data-encadre="priorites"], [data-encadre="evenements"]) { grid-column: auto; display: flex; flex-direction: column; }
+  .accueil-encadres:not(.reorg-actif) .zone-haut:has(> [data-encadre="priorites"]):has(> [data-encadre="evenements"]) > :is([data-encadre="priorites"], [data-encadre="evenements"]) > .bloc { flex: 1; }
+}
+
+/* ---------- Lot 28 · Mode présentation : en-tête compact et tuiles personnalisables ---------- */
+/* En-tête sur une ligne : heure, date et prochain événement à gauche, boutons à droite. */
+.presentation { gap: 10px; padding: 12px 18px; }
+.pr-barre-haut.pr-compacte { align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.pr-compacte .pr-horloge { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; min-width: 0; flex: 1 1 420px; }
+.pr-compacte .pr-heure-grande { font-size: clamp(26px, 2.4vw, 38px); line-height: 1; }
+.pr-compacte .pr-date-jour { font-size: clamp(14px, 1.1vw, 17px); }
+.pr-compacte .pr-compte { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-size: 13px; }
+.pr-compacte .pr-actions { justify-content: flex-end; }
+/* Grille : 2 à 4 colonnes égales, réglées dans « Personnaliser ». */
+.pr-grille { grid-template-columns: repeat(var(--pr-cols, 2), minmax(0, 1fr)); gap: 12px; }
+.pr-col { gap: 12px; }
+.pr-place { display: flex; flex-direction: column; min-width: 0; }
+.pr-place > .pr-tuile, .pr-place > .pr-encadre { flex: 1 0 auto; }
+.pr-col > .pr-place:last-child { flex: 1 0 auto; }
+.pr-encadre > .bloc, .pr-encadre > .compteurs { margin: 0; height: 100%; }
+.pr-encadre .compteurs { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.pr-encadre .compteur-cafe { grid-column: 1 / -1; }
+.pr-tuile-minuterie .pr-minuterie { min-width: 0; border: 0; padding: 0; background: none; }
+/* Mode « Personnaliser » : barre de réglages, poignée et ✕ sur chaque tuile, aperçu inerte. */
+.pr-barre-perso { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px; border: 1px dashed var(--trait-fort, var(--acier)); border-radius: var(--r-carte, 5px); background: var(--coque); }
+.pr-perso-groupe { display: inline-flex; align-items: center; gap: 6px; }
+.pr-perso-groupe .btn { min-width: 34px; padding: 4px 10px; }
+.pr-perso-droite { margin-left: auto; display: inline-flex; gap: 8px; }
+.pr-en-perso .pr-col { min-height: 120px; padding: 6px; border: 1px dashed var(--trait-fort, var(--acier)); border-radius: var(--r-carte, 5px); }
+.pr-place-perso { border: 1px solid var(--acier); border-radius: var(--r-carte, 5px); background: var(--nuit); }
+.pr-place-barre { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-bottom: 1px solid var(--acier); }
+.pr-poignee { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; background: transparent; border: 0; color: var(--craie);
+  font: 700 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: left; cursor: grab; touch-action: none; }
+.pr-poignee span { font-size: 16px; }
+.pr-poignee:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.pr-place-apercu { max-height: 220px; overflow: hidden; opacity: .75; pointer-events: none; }
+.pr-glisse { position: fixed; z-index: 950; pointer-events: none; opacity: .9; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+.pr-glisse .pr-poignee { cursor: grabbing; }
+.pr-trou { border: 2px dashed var(--orange); border-radius: var(--r-carte, 5px); flex: none; }
+body:has(.pr-glisse) { user-select: none; }
+@media (max-width: 900px) { .pr-en-perso .pr-col { display: flex; flex-direction: column; } .pr-perso-droite { margin-left: 0; } }
+.pr-tuile-minuterie :is(.etat-arret, .etat-marche) .pr-min-etat { display: none; }

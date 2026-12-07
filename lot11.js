@@ -254,7 +254,7 @@ export function installerLot11(c) {
       ajouter({ type: a.interruption ? 'interruption' : 'fly', a, debut: new Date(f - a.duree_reelle_min * 6e4).toISOString(), fin: a.realisee_le });
     });
     // Réunions et événements avec heure (les journées entières sont listées à part).
-    S.actions.filter(a => a.type === 'Événement' && a.statut !== 'Annulé' && !a.journee_entiere && a.planifie_debut).forEach(a => {
+    S.actions.filter(a => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && !a.journee_entiere && a.planifie_debut).forEach(a => {
       const f = a.planifie_fin || new Date(new Date(a.planifie_debut).getTime() + 30 * 6e4).toISOString();
       ajouter({ type: 'evenement', a, debut: a.planifie_debut, fin: f, aVenir: new Date(a.planifie_debut).getTime() > maint });
     });
@@ -262,7 +262,7 @@ export function installerLot11(c) {
     const avecSeance = new Set((seances || []).map(s => s.action_id));
     const sansHeure = S.actions.filter(a => a.type !== 'Événement' && !a.interruption && !a.sur_le_fly && a.statut === 'Terminé' && a.realisee_le
       && cleJour(a.realisee_le) === jour && a.duree_reelle_min && !avecSeance.has(a.id));
-    const journees = S.actions.filter(a => a.type === 'Événement' && a.statut !== 'Annulé' && a.journee_entiere && a.planifie_debut && cleJour(a.planifie_debut) <= jour && cleJour(a.planifie_fin || a.planifie_debut) >= jour);
+    const journees = S.actions.filter(a => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && a.journee_entiere && a.planifie_debut && cleJour(a.planifie_debut) <= jour && cleJour(a.planifie_fin || a.planifie_debut) >= jour);
     el.sort((x, y) => x.d0 - y.d0 || x.d1 - y.d1);
     return { el, sansHeure, journees, tDeb, tFin };
   }

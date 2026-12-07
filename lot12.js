@@ -5,6 +5,10 @@ import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de t
 // plan du jour, charge 8 h–17 h, plancher), engagements et alertes, chiffres du jour (feuille de temps, interruptions, victoires).
 // On peut agir sans sortir : ▶ ⏸ ⏮, cocher, toucher une ligne pour sa fiche, ⚡ (F), interruption (I), plancher (P), capture (N).
 // Tuile Spotify (lot 20, si un Client ID est réglé) : télécommande de ce qui joue dans l’app Spotify.
+// Lot 28 : en-tête compact sur une ligne; tuiles personnalisables (« ⚙ Personnaliser ») : 2 à 4 colonnes, chaque tuile
+// glissée par sa poignée ⠿ (ou flèches du clavier), ajoutée ou retirée. Catalogue : tuiles du mode (tâche en cours,
+// ma journée, engagements, chiffres, minuterie, Spotify, échéances du registre, agenda 7 jours) + tous les encadrés de
+// l’accueil. Disposition gardée sur l’appareil (localStorage « orbite-presentation-dispo ») : un PC et une télé peuvent différer.
 export function installerLot12(c) {
   const { S, esc, parId, aujourdhui, plusJours, cleJour, jourDate, fmtHeure, liste, ouvert, enRetard, brancherLignes, triOuvert, visible } = c;
   let racine = null, minuterie = null, resume = null, resumeLe = 0;
@@ -15,7 +19,7 @@ export function installerLot12(c) {
   /* ---------- Prochain événement (compte à rebours sous l’heure) ---------- */
   function evtsDuJour() {
     const auj = aujourdhui();
-    return S.actions.filter(a => a.type === 'Événement' && a.statut !== 'Annulé' && !a.journee_entiere && a.planifie_debut && cleJour(a.planifie_debut) === auj)
+    return S.actions.filter(a => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && !a.journee_entiere && a.planifie_debut && cleJour(a.planifie_debut) === auj)
       .sort((a, b) => a.planifie_debut.localeCompare(b.planifie_debut));
   }
   const avant = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
@@ -132,7 +136,7 @@ export function installerLot12(c) {
 
   function journee() {
     const auj = aujourdhui(), maint = Date.now();
-    const evts = S.actions.filter(a => a.type === 'Événement' && a.statut !== 'Annulé' && !a.journee_entiere && a.planifie_debut && cleJour(a.planifie_debut) === auj)
+    const evts = S.actions.filter(a => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && !a.journee_entiere && a.planifie_debut && cleJour(a.planifie_debut) === auj)
       .sort((a, b) => a.planifie_debut.localeCompare(b.planifie_debut));
     const fin = a => new Date(a.planifie_fin || a.planifie_debut).getTime();
     const actuel = evts.find(a => new Date(a.planifie_debut).getTime() <= maint && fin(a) > maint);
@@ -188,38 +192,168 @@ export function installerLot12(c) {
       ${victoires.length ? `<div class="pr-victoires">${victoires.slice(-6).reverse().map(a => `<span>✓ ${tk('actions', a)}${esc(a.titre)}</span>`).join('')}</div>` : ''}`, 'pr-chiffres-jour');
   }
 
+  /* ---------- Lot 28 : nouvelles tuiles ---------- */
+  function registre() {
+    const l = c.echeancesRegistre?.();
+    if (!l) return tuile('Registre · échéances', vide('Le registre n’est pas installé.'), 'pr-registre');
+    return tuile('Registre · échéances', l.length ? `<ul class="lignes">${l.slice(0, 8).map(x => `<li class="ligne" data-pr-objet="${esc(x.objet.id)}" role="button" tabindex="0" style="grid-template-columns:minmax(0,1fr) auto">
+        <div><div class="titre"><span class="tk" translate="no">${esc(x.numero)}</span>${esc(x.libelle)}</div><div class="meta"><span>${x.statut === 'expiree' ? 'Échue le' : 'Échéance'} ${esc(jourDate(x.date))}</span></div></div>
+        <div class="droite">${x.pastille}</div></li>`).join('')}</ul>${l.length > 8 ? `<p class="aide">+ ${l.length - 8} autre${l.length - 8 > 1 ? 's' : ''} dans le Registre</p>` : ''}`
+      : vide('Aucune échéance proche : tout est à jour.'), 'pr-registre', l.length ? `<span class="nb">${l.length}</span>` : '');
+  }
+  function agenda7() {
+    const auj = aujourdhui(), maint = Date.now();
+    const jours = Array.from({ length: 7 }, (_, i) => plusJours(auj, i));
+    const evts = S.actions.filter(a => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && a.planifie_debut && jours.includes(cleJour(a.planifie_debut))
+      && new Date(a.planifie_fin || a.planifie_debut).getTime() > maint).sort((a, b) => a.planifie_debut.localeCompare(b.planifie_debut));
+    const lib = j => j === auj ? 'Aujourd’hui' : j === plusJours(auj, 1) ? 'Demain' : jourDate(j);
+    const corps = jours.map(j => { const l = evts.filter(a => cleJour(a.planifie_debut) === j); return l.length ? `<h3 class="pr-sous">${esc(lib(j))}</h3>${liste(l, '', { heureSeule: true })}` : ''; }).join('');
+    return tuile('Agenda · 7 jours', corps || vide('Rien à l’agenda d’ici 7 jours.'), 'pr-agenda7', evts.length ? `<span class="nb">${evts.length}</span>` : '');
+  }
+
+  /* ---------- Lot 28 : catalogue et disposition des tuiles ---------- */
+  const PROPRES = { vedette: 'Tâche en cours', journee: 'Ma journée', alertes: 'Engagements et alertes', chiffres: 'Chiffres du jour',
+    minuterie: 'Minuterie', spotify: 'Spotify', registre: 'Registre · échéances', agenda7: 'Agenda · 7 jours' };
+  // Encadrés de l’accueil, préfixés « acc: » (sauf Spotify : la tuile du mode le remplace).
+  const catalogue = () => ({ ...PROPRES, ...Object.fromEntries(Object.entries(c.titresEncadres || {}).filter(([k]) => k !== 'spotify').map(([k, l]) => ['acc:' + k, l])) });
+  const CLE_DISPO = 'orbite-presentation-dispo';
+  const DEFAUT = [['vedette', 'spotify', 'alertes'], ['journee', 'acc:horaires'], ['minuterie', 'chiffres', 'registre']];
+  function disposition() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(CLE_DISPO) || 'null'); } catch { }
+    const cat = catalogue(), vus = new Set();
+    const cols = Array.isArray(d?.colonnes) && d.colonnes.length >= 2 && d.colonnes.length <= 4 ? d.colonnes : DEFAUT;
+    return cols.map(col => (Array.isArray(col) ? col : []).filter(k => cat[k] && !vus.has(k) && vus.add(k)));
+  }
+  const sauverDispo = cols => { try { localStorage.setItem(CLE_DISPO, JSON.stringify({ colonnes: cols })); } catch { } };
+  // Nombre de colonnes : on redistribue en gardant l’ordre de lecture (colonne par colonne).
+  function changerColonnes(n) {
+    const cols = disposition(); if (cols.length === n) return;
+    const tout = cols.flat(), nv = Array.from({ length: n }, () => []);
+    if (n > cols.length) { cols.forEach((col, i) => nv[i].push(...col)); }
+    else { cols.forEach((col, i) => nv[Math.min(i, n - 1)].push(...col)); }
+    sauverDispo(nv.length ? nv : [tout]); dessiner();
+  }
+  let perso = false; // mode « Personnaliser »
+  let B = null;      // encadrés de l’accueil, calculés une fois par rendu
+  function htmlTuileDe(k, enCours, enPause) {
+    switch (k) {
+      case 'vedette': return vedette(enCours, enPause);
+      case 'journee': return journee();
+      case 'alertes': return alertes();
+      case 'chiffres': return chiffres();
+      case 'minuterie': return tuile('Minuterie', htmlMinuterie(), 'pr-tuile-minuterie');
+      case 'spotify': return c.spotify?.actif() ? c.spotify.tuile() : '';
+      case 'registre': return registre();
+      case 'agenda7': return agenda7();
+      default: if (k.startsWith('acc:')) { B = B || (c.encadres?.() || {}); const h = B[k.slice(4)]; return h ? `<div class="pr-encadre">${h}</div>` : ''; }
+    }
+    return '';
+  }
+  function place(k, enCours, enPause) {
+    const html = htmlTuileDe(k, enCours, enPause), titre = catalogue()[k] || k;
+    if (!perso) return html ? `<div class="pr-place" data-tuile="${esc(k)}">${html}</div>` : '';
+    return `<div class="pr-place pr-place-perso" data-tuile="${esc(k)}">
+      <div class="pr-place-barre"><button type="button" class="pr-poignee" aria-label="Déplacer « ${esc(titre)} » (flèches du clavier)" title="Glisser pour déplacer · flèches du clavier"><span aria-hidden="true">⠿</span> ${esc(titre)}</button>
+        <button type="button" class="btn discret" data-retirer-tuile="${esc(k)}" aria-label="Retirer « ${esc(titre)} »" title="Retirer">✕</button></div>
+      <div class="pr-place-apercu" inert>${html || tuile(esc(titre), vide('Vide pour l’instant · s’affichera quand il y aura du contenu.'))}</div></div>`;
+  }
+  function barrePerso(cols) {
+    const cat = catalogue(), utilises = new Set(cols.flat());
+    const dispo = Object.entries(cat).filter(([k]) => !utilises.has(k)).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+    return `<div class="pr-barre-perso" role="region" aria-label="Personnaliser le mode présentation">
+      <b>Personnaliser</b>
+      <span class="pr-perso-groupe">Colonnes ${[2, 3, 4].map(n => `<button type="button" class="btn ${cols.length === n ? 'primaire' : ''}" data-pr-cols="${n}" aria-pressed="${cols.length === n}">${n}</button>`).join('')}</span>
+      <label class="pr-perso-groupe">Ajouter <select data-pr-ajout aria-label="Ajouter une tuile"><option value="">— choisir une tuile —</option>${dispo.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label>
+      <span class="aide">Glisse une tuile par sa poignée ⠿ (ou flèches du clavier). Enregistré sur cet appareil.</span>
+      <span class="pr-perso-droite"><button type="button" class="btn discret" data-pr-defaut>Rétablir par défaut</button><button type="button" class="btn primaire" data-pr="perso">Terminé</button></span>
+    </div>`;
+  }
+  const lireDispo = () => [...racine.querySelectorAll('.pr-col')].map(col => [...col.querySelectorAll(':scope > .pr-place')].map(p => p.dataset.tuile));
+  function brancherPerso() {
+    racine.querySelectorAll('[data-pr-cols]').forEach(b => b.onclick = () => changerColonnes(+b.dataset.prCols));
+    const aj = racine.querySelector('[data-pr-ajout]');
+    if (aj) aj.onchange = () => { const k = aj.value; if (!k) return; const cols = disposition();
+      const cible = cols.reduce((m, col, i) => col.length < cols[m].length ? i : m, 0); cols[cible].push(k); sauverDispo(cols); dessiner();
+      racine.querySelector(`[data-tuile="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'nearest' }); };
+    racine.querySelector('[data-pr-defaut]')?.addEventListener('click', () => { sauverDispo(DEFAUT); dessiner(); });
+    racine.querySelectorAll('[data-retirer-tuile]').forEach(b => b.onclick = () => { sauverDispo(disposition().map(col => col.filter(k => k !== b.dataset.retirerTuile))); dessiner(); });
+    racine.querySelectorAll('.pr-poignee').forEach(h => {
+      const pl = h.closest('.pr-place');
+      // Clavier : ← → change de colonne, ↑ ↓ change de rang.
+      h.onkeydown = e => {
+        const cols = disposition(), k = pl.dataset.tuile, ci = cols.findIndex(col => col.includes(k)), ri = cols[ci].indexOf(k);
+        let nc = ci, nr = ri;
+        if (e.key === 'ArrowLeft') nc = Math.max(0, ci - 1); else if (e.key === 'ArrowRight') nc = Math.min(cols.length - 1, ci + 1);
+        else if (e.key === 'ArrowUp') nr = Math.max(0, ri - 1); else if (e.key === 'ArrowDown') nr = Math.min(cols[ci].length - 1, ri + 1); else return;
+        e.preventDefault(); cols[ci].splice(ri, 1);
+        if (nc !== ci) nr = Math.min(ri, cols[nc].length);
+        cols[nc].splice(nr, 0, k); sauverDispo(cols); dessiner();
+        racine.querySelector(`[data-tuile="${CSS.escape(k)}"] .pr-poignee`)?.focus();
+      };
+      // Souris et tactile : la tuile suit le pointeur; un trou montre où elle sera déposée.
+      h.onpointerdown = e => {
+        if (e.button !== 0) return; e.preventDefault();
+        const r0 = pl.getBoundingClientRect(), dx = e.clientX - r0.left, dy = e.clientY - r0.top;
+        const trou = document.createElement('div'); trou.className = 'pr-trou'; trou.style.height = r0.height + 'px';
+        pl.after(trou); pl.classList.add('pr-glisse'); Object.assign(pl.style, { width: r0.width + 'px', left: r0.left + 'px', top: r0.top + 'px' });
+        h.setPointerCapture(e.pointerId);
+        const bouger = ev => {
+          pl.style.left = (ev.clientX - dx) + 'px'; pl.style.top = (ev.clientY - dy) + 'px';
+          const col = [...racine.querySelectorAll('.pr-col')].find(cl => { const rc = cl.getBoundingClientRect(); return ev.clientX >= rc.left && ev.clientX <= rc.right; });
+          if (!col) return;
+          const avant = [...col.querySelectorAll(':scope > .pr-place:not(.pr-glisse)')].find(x => { const rx = x.getBoundingClientRect(); return ev.clientY < rx.top + rx.height / 2; });
+          if (avant) { if (trou.nextElementSibling !== avant) col.insertBefore(trou, avant); } else if (col.lastElementChild !== trou) col.appendChild(trou);
+          const g = racine.querySelector('.pr-grille'), rg = g.getBoundingClientRect();
+          if (ev.clientY > rg.bottom - 40) g.scrollTop += 12; else if (ev.clientY < rg.top + 40) g.scrollTop -= 12;
+        };
+        const finir = () => {
+          h.removeEventListener('pointermove', bouger); h.removeEventListener('pointerup', finir); h.removeEventListener('pointercancel', finir);
+          trou.replaceWith(pl); pl.classList.remove('pr-glisse'); pl.removeAttribute('style');
+          sauverDispo(lireDispo()); dessiner();
+        };
+        h.addEventListener('pointermove', bouger); h.addEventListener('pointerup', finir); h.addEventListener('pointercancel', finir);
+      };
+    });
+  }
+
   function dessiner() {
     if (!racine) return;
+    B = null;
     const taches = S.actions.filter(a => a.type !== 'Événement' && (!visible || visible(a) || ['En cours', 'En pause'].includes(a.statut)));
     const enCours = taches.filter(a => a.statut === 'En cours');
     const enPause = taches.filter(a => a.statut === 'En pause').sort(triOuvert);
     const defil = racine.querySelector('.pr-grille')?.scrollTop || 0;
+    const cols = disposition();
+    racine.classList.toggle('pr-en-perso', perso);
     racine.innerHTML = `
-      <div class="pr-barre-haut">
+      <div class="pr-barre-haut pr-compacte">
         <div class="pr-horloge">
-          <div class="pr-heure-grande" data-pr-heure>${esc(hm(new Date()))}</div>
-          <div class="pr-date-jour" data-pr-date>${esc(fmtDateLongue.format(new Date()))}</div>
-          <div class="pr-compte" data-pr-compte-haut>${texteCompte()}</div>
+          <span class="pr-heure-grande" data-pr-heure>${esc(hm(new Date()))}</span>
+          <span class="pr-date-jour" data-pr-date>${esc(fmtDateLongue.format(new Date()))}</span>
+          <span class="pr-compte" data-pr-compte-haut>${texteCompte()}</span>
         </div>
-        <div class="pr-droite">
         <div class="pr-actions">
           ${S.lot11 ? `<button class="btn" data-plancher title="Plancher (P)">🚶 ${c.plancher?.() ? 'De retour' : 'Plancher'}</button>` : ''}
           <button class="btn" data-pr="fly" title="Fait sur le fly (F)">⚡ Fly</button>
           <button class="btn" data-pr="inter" title="Interruption (I)">🚨 Interruption</button>
           <button class="btn" data-pr="capture" title="Capture rapide (N)">＋ Capture</button>
+          <button class="btn ${perso ? 'primaire' : ''}" data-pr="perso" aria-pressed="${perso}" title="Choisir et placer les tuiles">⚙ Personnaliser</button>
           <button class="btn primaire" data-pr="sortir" title="Quitter le mode présentation (Échap ou D)">✕ Quitter</button>
         </div>
-        ${htmlMinuterie()}
-        </div>
       </div>
-      <div class="pr-grille">
-        <div class="pr-col">${vedette(enCours, enPause)}${c.spotify?.actif() ? c.spotify.tuile() : ""}${alertes()}</div>
-        <div class="pr-col">${journee()}${chiffres()}</div>
+      ${perso ? barrePerso(cols) : ''}
+      <div class="pr-grille" style="--pr-cols:${cols.length}">
+        ${cols.map(col => `<div class="pr-col">${col.map(k => place(k, enCours, enPause)).join('')}</div>`).join('')}
       </div>`;
     racine.querySelector('.pr-grille').scrollTop = defil;
     ajuster();
+    if (!perso && racine.querySelector('.pr-encadre')) c.brancherEncadres?.(racine);
     brancherLignes(racine);
     brancherMinuterie(racine);
+    racine.querySelectorAll('[data-pr-objet]').forEach(el => { const go = () => { const o = (S.regObjets || []).find(x => x.id === el.dataset.prObjet); if (o) c.ouvrirObjet?.(o); };
+      el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+    racine.querySelectorAll('[data-pr="perso"]').forEach(b => b.onclick = () => { perso = !perso; dessiner(); });
+    if (perso) brancherPerso();
     c.brancherPlancher?.(racine);
     c.brancherCafe?.(racine);
     c.spotify?.brancher(racine); // lot 20 : télécommande Spotify
@@ -243,7 +377,7 @@ export function installerLot12(c) {
     const dj = racine.querySelector('[data-pr-date]'); if (dj) dj.textContent = fmtDateLongue.format(n);
     racine.querySelectorAll('[data-pr-chrono]').forEach(el => { const a = parId(S.actions, el.dataset.prChrono); if (a) el.textContent = hms(secondes(a)); });
     racine.querySelectorAll('[data-pr-compte]').forEach(el => { const m = Math.round((new Date(el.dataset.prCompte) - n) / 6e4); el.textContent = m <= 0 ? 'maintenant' : m < 60 ? `dans ${m} min` : `dans ${dureeTxt(m)}`; });
-    if (n.getSeconds() === 0 && !(racine.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) { dessiner(); majResume(); }
+    if (n.getSeconds() === 0 && !perso && !(racine.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dessiner(); majResume(); }
   }
 
   // Pas de barre de défilement dans le tableau : chaque encadré prend la hauteur de son contenu.
@@ -265,6 +399,8 @@ export function installerLot12(c) {
     racine = document.createElement('div');
     racine.className = 'presentation'; racine.setAttribute('role', 'region'); racine.setAttribute('aria-label', 'Mode présentation');
     document.body.appendChild(racine); document.body.classList.add('en-presentation');
+    // Une tuile de l’accueil peut mener ailleurs (Agenda, un projet, Horaires…) : on quitte alors le mode présentation.
+    racine.addEventListener('click', () => { const v0 = S.vue, p0 = S.projetId; setTimeout(() => { if (racine && (S.vue !== v0 || S.projetId !== p0)) fermer(); }, 0); }, true);
     dessiner(); majResume(true);
     minuterie = setInterval(tic, 1000);
     c.spotify?.demarrer();
@@ -273,7 +409,7 @@ export function installerLot12(c) {
   }
   function fermer() {
     if (!racine) return;
-    clearInterval(minuterie); racine.remove(); racine = null;
+    clearInterval(minuterie); racine.remove(); racine = null; perso = false;
     c.spotify?.arreter();
     document.body.classList.remove('en-presentation');
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -289,5 +425,5 @@ export function installerLot12(c) {
   const bouton = () => `<button type="button" class="btn-presentation" data-presentation title="Mode présentation (D)" aria-label="Mode présentation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`;
   const brancherBouton = r => r.querySelectorAll('[data-presentation]').forEach(b => b.onclick = () => ouvrir());
 
-  return { ouvrir, fermer, maj: () => { if (racine) { dessiner(); majResume(true); } }, ouvert: ouvert_, bouton, brancherBouton };
+  return { ouvrir, fermer, maj: () => { if (racine && !perso) { dessiner(); majResume(true); } }, ouvert: ouvert_, bouton, brancherBouton };
 }

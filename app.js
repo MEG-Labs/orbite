@@ -26,11 +26,11 @@ import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de t
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 /* ================= Constantes ================= */
-const STATUTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué', 'Terminé', 'Annulé'];
+const STATUTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué', 'Terminé', 'Annulé', 'Abandonné']; // lot 27 : Abandonné = commencé puis laissé tomber (fermé comme Annulé)
 const OUVERTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué'];
 const TYPES = ['Tâche', 'Événement', 'Jalon', 'Rappel'];
 const PRIOS = { 1: '1 — Critique', 2: '2 — Haute', 3: '3 — Normale', 4: '4 — Basse' };
-const STATUTS_PROJET = ['À envisager', 'À planifier', 'Actif', 'En pause', 'Terminé', 'Annulé'];
+const STATUTS_PROJET = ['À envisager', 'À planifier', 'Actif', 'En pause', 'Terminé', 'Annulé', 'Abandonné'];
 const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', 'Partout'];
 // Interruptions de support opérationnel (consignées avec ⚡ ou la touche I) : choix du menu dans lot10.js (réglage menu_interruption).
 
@@ -222,7 +222,7 @@ async function charger() {
   S.horsLigne = null;
   // Événements passés : terminés automatiquement (aussi fait côté serveur aux 15 minutes).
   const maintenant = new Date(), auj = cleJour(maintenant);
-  const passes = S.actions.filter(a => a.type === 'Événement' && !['Terminé', 'Annulé'].includes(a.statut) && (
+  const passes = S.actions.filter(a => a.type === 'Événement' && !['Terminé', 'Annulé', 'Abandonné'].includes(a.statut) && (
     !a.planifie_debut ? a.echeance && a.echeance < auj
       : a.journee_entiere ? cleJour(a.planifie_fin || a.planifie_debut) < auj
       : new Date(a.planifie_fin || a.planifie_debut) < maintenant));
@@ -504,7 +504,7 @@ function ligne(a, { montrerProjet = true, heureSeule = false, montrerPromis = tr
   const evt = a.type === 'Événement';
   // Un événement passé ou terminé est grisé (pas barré) : il a eu lieu.
   // evtPasse : une journée entière n’est passée qu’au lendemain (son début est minuit, toujours « avant maintenant »).
-  const passe = evt && a.statut !== 'Annulé' && (!ouvert(a) || evtPasse(a));
+  const passe = evt && !['Annulé', 'Abandonné'].includes(a.statut) && (!ouvert(a) || evtPasse(a));
   const ferme = !ouvert(a) && !passe;
   const meta = [];
   if (a.statut !== 'À faire' && !evt) meta.push(`<span class="pastille st-${esc(a.statut)}" data-st="${esc(a.statut)}">${esc(a.statut)}</span>`);
@@ -777,7 +777,9 @@ function brancherReorg(v) {
 }
 
 /* ---------- Accueil ---------- */
-function vueAccueil(v) {
+// Contenu des encadrés de l’accueil, par clé (voir ENCADRES). Aussi utilisé par le mode présentation (lot 28),
+// qui peut afficher n’importe lequel de ces encadrés comme tuile.
+function encadresAccueil() {
   const auj = aujourdhui(), dans7 = plusJours(auj, 7);
   // Mode hors travail : les tâches et projets de travail sont masqués de l’accueil (les événements restent).
   const vis = S.actions.filter(L6.visible);
@@ -797,7 +799,7 @@ function vueAccueil(v) {
   const libJour = j => j === auj ? 'Aujourd’hui' : j === demain ? 'Demain' : jourLong(j);
   const evtJour = j => evenements.filter(a => (cleJour(a.planifie_debut) < auj ? auj : cleJour(a.planifie_debut)) === j);
   // Aujourd’hui : on garde aussi les événements déjà passés ou terminés (grisés), pour concorder avec la barre de charge.
-  const passesAuj = S.actions.filter(a => a.type === 'Événement' && a.statut !== 'Annulé' && a.planifie_debut && cleJour(a.planifie_debut) === auj && !evenements.includes(a));
+  const passesAuj = S.actions.filter(a => a.type === 'Événement' && !['Annulé', 'Abandonné'].includes(a.statut) && a.planifie_debut && cleJour(a.planifie_debut) === auj && !evenements.includes(a));
   const evtAuj = [...passesAuj, ...evtJour(auj)].sort(triDate);
   const actifs = S.projets.filter(p => p.statut === 'Actif' && L6.projetVisible(p));
   const aCompleter = vis.filter(a => manquants(a).length);
@@ -840,6 +842,32 @@ function vueAccueil(v) {
     blocages: bloques.length ? `<section class="bloc"><header><h2>Blocages et relances <span class="nb">${bloques.length}</span></h2></header>${liste(bloques, '')}</section>` : '',
     projets: kanbanProjets(actifs),
   };
+  return { B, passes };
+}
+// Boutons et liens des encadrés (accueil et tuiles du mode présentation). presentation : sans Spotify (tuile propre au mode).
+function brancherEncadres(v, { presentation = false } = {}) {
+  v.querySelectorAll('[data-aller]').forEach(b => b.onclick = () => { S.vue = b.dataset.aller; rendre(); });
+  L.brancherConflits(v);
+  L25.brancherAccueil(v);
+  L6.brancher(v);
+  L7.brancher(v);
+  M.brancherHabitudes(v);
+  if (!presentation) L20.brancherAccueil(v);
+  L13.brancher(v);
+  L18.brancher(v);
+  const pt = v.querySelector('details.plus-tard'); if (pt) pt.ontoggle = () => { S.evtOuverts = pt.open; };
+  const cp = v.querySelector('#choisirPlan'); if (cp) cp.onclick = () => X.choisirPlan();
+  v.querySelectorAll('[data-cible]').forEach(b => b.onclick = () => {
+    const c = b.dataset.cible;
+    if (c === 'projets') { S.vue = 'projets'; return rendre(); }
+    S.vue = 'actions';
+    S.filtres = { 'en-cours': { statut: 'En cours' }, ouvertes: { statut: 'ouverts', type: 'Tâche' }, retard: { special: 'retard' }, bloques: { special: 'bloques' }, trier: { statut: 'À traiter' } }[c];
+    rendre();
+  });
+}
+
+function vueAccueil(v) {
+  const { B, passes } = encadresAccueil();
   const dispo = dispositionAccueil();
   const zone = (z, cls) => `<div class="zone-accueil ${cls}" data-zone="${z}" data-libelle="${esc(ZONES[z])}">${dispo[z].map(k => encadre(k, B[k])).join('')}</div>`;
 
@@ -856,27 +884,10 @@ function vueAccueil(v) {
       ${zone('bas', 'zone-bas')}
     </div>
     ${S.reorg ? '' : `<div class="pied-accueil"><button class="btn discret" id="reorg" title="Déplacer les encadrés de l’accueil">⠿ Réorganiser l’accueil</button></div>`}`;
-  v.querySelectorAll('[data-aller]').forEach(b => b.onclick = () => { S.vue = b.dataset.aller; rendre(); });
-  L.brancherConflits(v);
-  L25.brancherAccueil(v);
-  L6.brancher(v);
-  L7.brancher(v);
+  brancherEncadres(v);
   v.querySelector('.bloc.plan-du-jour')?.setAttribute('data-glisser', '');
   if (!S.reorg) brancherGlisser(v);
   brancherReorg(v);
-  M.brancherHabitudes(v);
-  L20.brancherAccueil(v);
-  L13.brancher(v);
-  L18.brancher(v);
-  const pt = v.querySelector('details.plus-tard'); if (pt) pt.ontoggle = () => { S.evtOuverts = pt.open; };
-  const cp = v.querySelector('#choisirPlan'); if (cp) cp.onclick = () => X.choisirPlan();
-  v.querySelectorAll('[data-cible]').forEach(b => b.onclick = () => {
-    const c = b.dataset.cible;
-    if (c === 'projets') { S.vue = 'projets'; return rendre(); }
-    S.vue = 'actions';
-    S.filtres = { 'en-cours': { statut: 'En cours' }, ouvertes: { statut: 'ouverts', type: 'Tâche' }, retard: { special: 'retard' }, bloques: { special: 'bloques' }, trier: { statut: 'À traiter' } }[c];
-    rendre();
-  });
   const vp = $('#voirPasses'); if (vp) vp.onclick = () => { S.vue = 'actions'; S.filtres = { special: 'passes' }; rendre(); };
   const fp = $('#fermerPasses'); if (fp) fp.onclick = async () => {
     fp.disabled = true;
@@ -929,7 +940,7 @@ function vueAgenda(v) {
   const auj = aujourdhui();
   const debut = S.agendaPasses ? plusJours(auj, -21) : auj;
   const fin = plusJours(auj, 45);
-  const items = S.actions.filter(a => a.statut !== 'Annulé' && a.planifie_debut).filter(a => { const j = cleJour(a.planifie_debut); return j >= debut && j <= fin; });
+  const items = S.actions.filter(a => !['Annulé', 'Abandonné'].includes(a.statut) && a.planifie_debut).filter(a => { const j = cleJour(a.planifie_debut); return j >= debut && j <= fin; });
   // échéances sans planification
   const ech = S.actions.filter(a => ouvert(a) && !a.planifie_debut && a.echeance && a.echeance >= debut && a.echeance <= fin);
   const parJour = {};
@@ -1202,7 +1213,7 @@ function ouvrirCapture() {
       <details class="champ large details-capture" ${T('Tâche', 'Événement', 'Jalon', 'Rappel')} ${deplie ? 'open' : ''}><summary>Plus de détails <span class="aide" data-resume-details></span></summary>
         <div class="corps-details">
           <fieldset><legend>Classement</legend>
-            <label class="champ" ${T('Tâche')}><span>Statut</span><select name="statut"><option value="">Automatique</option>${optsTexte(STATUTS.filter(x => x !== 'Annulé'), '')}</select></label>
+            <label class="champ" ${T('Tâche')}><span>Statut</span><select name="statut"><option value="">Automatique</option>${optsTexte(STATUTS.filter(x => !['Annulé', 'Abandonné'].includes(x)), '')}</select></label>
             <label class="champ cap-domaine"><span>Domaine</span><select name="domaine_id">${opts(S.domaines.filter(x => x.actif !== false), null)}</select></label>
             <p class="aide cap-domaine-herite champ large" hidden></p>
             <label class="champ case cap-hors-projet" ${T('Tâche')}><input type="checkbox" name="hors_projet"><span>Hors projet (volontairement)</span></label>
@@ -1849,9 +1860,9 @@ function ouvrirProjet(p) {
     try { await charger(); } catch (e) { toast('Projet enregistré, mais données non rechargées : ' + (e?.message || e)); }
     if (nouveau) { S.vue = 'projet'; S.projetId = r.data.id; }
     rendre();
-    // Lot 23 : passage à Terminé ou Annulé → acte de clôture du dossier.
+    // Lot 23 : passage à Terminé, Annulé ou Abandonné → acte de clôture du dossier.
     const apres = parId(S.projets, nouveau ? r.data.id : p.id);
-    if (apres && L23.clotureDue(apres) && !['Terminé', 'Annulé'].includes(p.statut)) setTimeout(() => L23.ouvrirCloture(apres), 60);
+    if (apres && L23.clotureDue(apres) && !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut)) setTimeout(() => L23.ouvrirCloture(apres), 60);
   });
   const s = d.querySelector('#supprP');
   if (s) s.onclick = async () => {
@@ -2081,7 +2092,10 @@ L10 = installerLot10({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 L11 = installerLot11({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, aujourdhui, plusJours, cleJour, jourDate, jourLong, fmtHeure, ouvrirAction, depuisLocal, versLocal });
 L12 = installerLot12({ S, esc, toast, parId, aujourdhui, plusJours, cleJour, jourDate, fmtHeure, liste, ouvert, enRetard, brancherLignes, triOuvert,
   visible: a => L6.visible(a), blocCharge: () => L.blocCharge(), plancher: () => L11.plancher(), brancherPlancher: r => L11.brancherPlancher(r),
-  get spotify() { return L20; }, resumeJour: j => L11.resumeJour(j), ouvrirSurLeFly, ouvrirCapture, chiffreCafe: () => L13.chiffre(), brancherCafe: r => L13.brancher(r) });
+  get spotify() { return L20; }, resumeJour: j => L11.resumeJour(j), ouvrirSurLeFly, ouvrirCapture, chiffreCafe: () => L13.chiffre(), brancherCafe: r => L13.brancher(r),
+  // Lot 28 : tuiles personnalisables du mode présentation (encadrés de l’accueil, échéances du registre, agenda de la semaine).
+  encadres: () => encadresAccueil().B, titresEncadres: ENCADRES, brancherEncadres: r => brancherEncadres(r, { presentation: true }),
+  echeancesRegistre: () => L17.echeancesProches?.() || null, ouvrirObjet: o => L17.ouvrirObjet(o) });
 L13 = installerLot13({ sb, S, esc, toast, aujourdhui, cleJour, fmtHeure });
 L14 = installerLot14({ sb, S, esc, toast, parId, fmtHeure, rafraichir, rendre: () => rendre(), ouvert, champsAction, lireLigneAction, brancherChampsAction, retirerSuivante: (a, s) => retirerSuivanteSiRouverte(a, s),
   annoncerSuivante, onglets: () => L9, editeur: () => L9.editeur, notesLiees: () => M, compteRendu: a => L.compteRendu(a), libRencontre: a => L.libRencontre(a),

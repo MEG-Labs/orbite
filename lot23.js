@@ -8,7 +8,7 @@
 //                  l’ancienne en vigueur (base). Signée par le Centre (fiche « C’est ma fiche »).
 //   Dossiers       PRJ-AAAA-NNN (projets.numero_dossier) remplace PRJ-0012 partout (tickets.js). Acte d’ouverture = objectif,
 //                  responsable, échéance visée (cible), critère de réussite (formulaire du projet). Acte de clôture quand le
-//                  projet passe Terminé ou Annulé : résultat (ou motif d’annulation), bilan en 3 lignes, date. Dossier clos =
+//                  projet passe Terminé, Annulé ou Abandonné : résultat (ou motif d’annulation), bilan en 3 lignes, date. Dossier clos =
 //                  lecture seule (base); rouvrir = nouvelle décision DCS (justification obligatoire).
 //   Sceau          sceau.js. Apposé seulement sur un acte enregistré (décision, clôture, attribution, rapport émis); chaque
 //                  apposition est consignée dans sceaux_apposes (ajout seulement).
@@ -264,7 +264,10 @@ export function installerLot23(c) {
      ===================================================================== */
   const estClos = p => !!p?.date_cloture;
   const ouvertureComplete = p => !!(p.objectif && p.critere_reussite);
-  const clotureDue = p => ['Terminé', 'Annulé'].includes(p.statut) && !p.date_cloture;
+  const clotureDue = p => ['Terminé', 'Annulé', 'Abandonné'].includes(p.statut) && !p.date_cloture;
+  // Lot 27 : Annulé et Abandonné se closent avec un motif (colonne motif_annulation), Terminé avec le résultat obtenu.
+  const sansResultat = p => ['Annulé', 'Abandonné'].includes(p.statut);
+  const libMotif = p => p.statut === 'Abandonné' ? 'Motif d’abandon' : 'Motif d’annulation';
   function etatActes(p) {
     if (estClos(p)) return '✓ Ouverture · ✓ Clôture 🔒';
     const o = ouvertureComplete(p) ? '✓ Ouverture' : '<span class="aide">Ouverture à compléter</span>';
@@ -273,7 +276,7 @@ export function installerLot23(c) {
   function tableDossiers(projets) {
     if (!dossiersActifs()) return `<section class="bloc"><div class="vide">${MSG_MIGRATION}</div></section>`;
     const l = projets.slice().sort((a, b) => String(b.numero_dossier).localeCompare(String(a.numero_dossier)));
-    const st = p => p.statut === 'Terminé' ? 'Terminé' : p.statut === 'Annulé' ? 'Bloqué' : p.statut === 'Actif' ? 'En cours' : 'En pause';
+    const st = p => p.statut === 'Terminé' ? 'Terminé' : sansResultat(p) ? 'Bloqué' : p.statut === 'Actif' ? 'En cours' : 'En pause';
     return `<section class="bloc"><table class="tableau tableau-dossiers"><thead><tr><th>N° de dossier</th><th>Projet</th><th>Statut</th><th class="opt">Ouvert le</th><th class="opt">Clos le</th><th>Actes</th></tr></thead><tbody>
       ${l.map(p => `<tr data-projet="${p.id}" role="button" tabindex="0"><td class="reg-num">${esc(p.numero_dossier || numero('projets', p))}</td><td>${esc(p.titre)}</td>
         <td><span class="pastille st-${st(p)}" data-st="${st(p)}">${esc(p.statut)}</span></td><td class="opt">${esc(p.date_ouverture || '—')}</td><td class="opt">${esc(p.date_cloture || '—')}</td><td>${etatActes(p)}</td></tr>`).join('')
@@ -294,7 +297,7 @@ export function installerLot23(c) {
       ${estClos(p) ? '' : `<div class="pied-bloc"><span class="aide">${ouvertureComplete(p) ? '' : 'À compléter : objectif en une phrase et critère de réussite.'}</span><button class="btn" data-acte-ouverture>${ouvertureComplete(p) ? 'Modifier' : 'Compléter'}</button></div>`}</section>`;
     let cloture = '';
     if (estClos(p)) cloture = `<section class="bloc"><header><h2>Acte de clôture</h2>${sceauReduitSVG({ taille: 34 })}</header>
-      <dl class="acte-dl">${p.statut === 'Annulé' ? dl('Motif d’annulation', p.motif_annulation) : dl('Résultat obtenu', p.resultat_obtenu)}
+      <dl class="acte-dl">${sansResultat(p) ? dl(libMotif(p), p.motif_annulation) : dl('Résultat obtenu', p.resultat_obtenu)}
         ${dl('Ce qui a marché', p.bilan_marche)}${dl('Ce qui a coincé', p.bilan_coince)}${dl('Ce qu’on referait autrement', p.bilan_autrement)}${dl('Date de clôture', p.date_cloture)}</dl>
       <div class="pied-bloc"><span></span><button class="btn" data-imprimer-cloture>🖨 Acte de clôture scellé</button></div></section>`;
     else if (clotureDue(p)) cloture = `<section class="bloc signal"><header><h2>Acte de clôture</h2></header><div class="vide">Le projet est ${esc(p.statut.toLowerCase())} : clos le dossier (résultat ou motif, bilan en trois lignes).</div>
@@ -314,15 +317,15 @@ export function installerLot23(c) {
     const resp = parId(S.personnes || [], p.responsable_id);
     return pageActe({ registre: 'Dossiers de projets · acte de clôture', numero: p.numero_dossier, titre: p.titre, date: p.date_cloture,
       lignes: [['Ouvert le', p.date_ouverture], ['Objectif', p.objectif], ['Sponsor / responsable', resp?.nom], ['Échéance visée', p.cible], ['Critère de réussite', p.critere_reussite],
-        ['Statut', p.statut], [p.statut === 'Annulé' ? 'Motif d’annulation' : 'Résultat obtenu', p.statut === 'Annulé' ? p.motif_annulation : p.resultat_obtenu],
+        ['Statut', p.statut], [sansResultat(p) ? libMotif(p) : 'Résultat obtenu', sansResultat(p) ? p.motif_annulation : p.resultat_obtenu],
         ['Ce qui a marché', p.bilan_marche], ['Ce qui a coincé', p.bilan_coince], ['Ce qu’on referait autrement', p.bilan_autrement], ['Clos le', p.date_cloture]] });
   }
   function ouvrirCloture(p) {
     if (!p || !dossiersActifs()) return;
-    const annule = p.statut === 'Annulé';
+    const annule = sansResultat(p);
     dialogue(`<form><div class="tete-d"><h2>Clore le dossier <span class="tk">${esc(p.numero_dossier)}</span></h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps"><p class="aide champ large">${esc(p.titre)} · ${esc(p.statut)}. Une fois clos, le dossier est en lecture seule (réouverture = décision DCS).</p>
-        <label class="champ large"><span>${annule ? 'Motif d’annulation *' : 'Résultat obtenu *'}</span><textarea name="principal" rows="2" required autofocus>${esc(annule ? p.motif_annulation || '' : p.resultat_obtenu || '')}</textarea></label>
+        <label class="champ large"><span>${annule ? libMotif(p) + ' *' : 'Résultat obtenu *'}</span><textarea name="principal" rows="2" required autofocus>${esc(annule ? p.motif_annulation || '' : p.resultat_obtenu || '')}</textarea></label>
         <label class="champ large"><span>Ce qui a marché</span><input name="bilan_marche" maxlength="300" value="${esc(p.bilan_marche || '')}"></label>
         <label class="champ large"><span>Ce qui a coincé</span><input name="bilan_coince" maxlength="300" value="${esc(p.bilan_coince || '')}"></label>
         <label class="champ large"><span>Ce qu’on referait autrement</span><input name="bilan_autrement" maxlength="300" value="${esc(p.bilan_autrement || '')}"></label>
@@ -331,7 +334,7 @@ export function installerLot23(c) {
       const t = k => (fd.get(k) || '').toString().trim() || null;
       const ligne = { date_cloture: t('date_cloture'), bilan_marche: t('bilan_marche'), bilan_coince: t('bilan_coince'), bilan_autrement: t('bilan_autrement'),
         [annule ? 'motif_annulation' : 'resultat_obtenu']: t('principal') };
-      if (!ligne[annule ? 'motif_annulation' : 'resultat_obtenu']) { toast(annule ? 'Le motif d’annulation est obligatoire.' : 'Le résultat obtenu est obligatoire.'); return false; }
+      if (!ligne[annule ? 'motif_annulation' : 'resultat_obtenu']) { toast(annule ? `Le ${libMotif(p).toLowerCase()} est obligatoire.` : 'Le résultat obtenu est obligatoire.'); return false; }
       const r = await sb.from('projets').update(ligne).eq('id', p.id);
       if (r.error) { toast('Échec : ' + r.error.message); return false; }
       await apposer('cloture', p.id, p.numero_dossier, 'Acte de clôture');

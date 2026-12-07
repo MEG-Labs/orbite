@@ -137,7 +137,7 @@ async function rappelsRdv(sb: ReturnType<typeof admin>, abos: Abo[]) {
       .in('statut', OUVERTS).gte('planifie_debut', de).lt('planifie_debut', a),
     sb.from('trajets').select('id,ref,titre,date_heure,enfants,depart,destination,responsable,statut').gte('date_heure', de).lt('date_heure', a).neq('statut', 'Annulé'),
     // Événements autour des trajets : un trajet déjà à l’agenda n’a pas besoin d’un second rappel.
-    sb.from('actions').select('titre,planifie_debut,planifie_fin,journee_entiere').eq('type', 'Événement').eq('journee_entiere', false).neq('statut', 'Annulé')
+    sb.from('actions').select('titre,planifie_debut,planifie_fin,journee_entiere').eq('type', 'Événement').eq('journee_entiere', false).not('statut', 'in', '("Annulé","Abandonné")')
       .gte('planifie_debut', new Date(maintenant - 60 * 6e4).toISOString()).lt('planifie_debut', new Date(maintenant + 80 * 6e4).toISOString()),
   ]);
   const candidats: (Msg & { cle: string })[] = [];

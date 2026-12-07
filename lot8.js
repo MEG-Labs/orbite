@@ -36,7 +36,7 @@ export function installerLot8(c) {
   const finMois = j => { const d = new Date(j + 'T12:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).toISOString().slice(0, 10); };
   const GROUPES = {
     statut: { l: 'Statut', champ: 'statut',
-      colonnes: () => STATUTS_PROJET.filter(s => !['Terminé', 'Annulé'].includes(s) || S.filtres.kanbanTermines).map(s => [s, s]),
+      colonnes: () => STATUTS_PROJET.filter(s => !['Terminé', 'Annulé', 'Abandonné'].includes(s) || S.filtres.kanbanTermines).map(s => [s, s]),
       cle: p => p.statut },
     domaine: { l: 'Domaine', champ: 'domaine_id',
       colonnes: () => [...S.domaines.filter(d => d.actif !== false).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99)).map(d => [d.id, d.nom]), ['', 'Sans domaine']],
@@ -67,7 +67,7 @@ export function installerLot8(c) {
   // Projets visibles : filtre de statut des onglets, sauf en regroupement par statut (les colonnes font office de filtre).
   function projetsAffiches() {
     const { groupe } = affichage(), f = S.filtres.statutProjet || 'Actif';
-    if (groupe === 'statut') return S.projets.filter(p => S.filtres.kanbanTermines || !['Terminé', 'Annulé'].includes(p.statut));
+    if (groupe === 'statut') return S.projets.filter(p => S.filtres.kanbanTermines || !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut));
     return S.projets.filter(p => f === 'tous' || p.statut === f);
   }
   const tri = (a, b) => (a.priorite ?? 9) - (b.priorite ?? 9) || (a.cible || '9999').localeCompare(b.cible || '9999') || a.titre.localeCompare(b.titre, 'fr');

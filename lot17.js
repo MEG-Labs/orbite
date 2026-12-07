@@ -767,5 +767,12 @@ export function installerLot17(c) {
     return true;
   }
 
-  return { actif, vues: { registre: vueRegistre }, complementReglages, ouvrirObjet, sources, lienDirect };
+  // Lot 28 : tuile « Registre · échéances » du mode présentation. Objets non archivés dont l’échéance est dépassée ou proche,
+  // les plus urgents d’abord. null si le registre n’est pas installé.
+  function echeancesProches() {
+    if (!actif()) return null;
+    return (S.regObjets || []).map(o => ({ o, e: alerte(o) })).filter(x => x.e).sort((a, b) => a.e.jours - b.e.jours)
+      .map(({ o, e }) => ({ objet: o, numero: o.numero_enregistrement, libelle: o.libelle, date: o.date_echeance, jours: e.jours, statut: e.statut, pastille: pastilleEch(o) }));
+  }
+  return { actif, vues: { registre: vueRegistre }, complementReglages, ouvrirObjet, sources, lienDirect, echeancesProches };
 }

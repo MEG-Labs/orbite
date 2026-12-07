@@ -72,6 +72,7 @@ export function installerLot24(c) {
       pr.faites++;
       let etat;
       if (a.statut === 'Annulé') etat = 'annulee';
+      else if (a.statut === 'Abandonné') etat = 'rompues'; // lot 27 : une promesse abandonnée n’a pas été tenue
       else if (!a.echeance) etat = 'sans_echeance';
       else if (a.statut === 'Terminé') etat = mtl(a.realisee_le || a.maj_le) <= a.echeance ? 'tenues' : 'rompues';
       else etat = a.echeance < ref ? 'rompues' : 'en_cours';
@@ -94,9 +95,9 @@ export function installerLot24(c) {
     C.dossiers = {
       ouverts: P.filter(x => dans(x.date_ouverture || x.cree_le, p)).map(x => ({ numero: numero('projets', x), titre: x.titre, date: x.date_ouverture || mtl(x.cree_le), objectif: x.objectif || '' })).sort((a, b) => a.numero.localeCompare(b.numero)),
       clos: P.filter(x => x.date_cloture && dans(x.date_cloture, p)).map(x => ({ numero: numero('projets', x), titre: x.titre, statut: x.statut, date: x.date_cloture,
-        resultat: x.statut === 'Annulé' ? x.motif_annulation : x.resultat_obtenu, marche: x.bilan_marche || '', coince: x.bilan_coince || '', autrement: x.bilan_autrement || '' })).sort((a, b) => a.numero.localeCompare(b.numero)),
-      actifsFin: P.filter(x => !x.date_cloture && mtl(x.date_ouverture || x.cree_le) <= p.fin && !['Terminé', 'Annulé'].includes(x.statut)).length,
-      clotureACompleter: P.filter(x => ['Terminé', 'Annulé'].includes(x.statut) && !x.date_cloture).map(x => numero('projets', x)),
+        resultat: ['Annulé', 'Abandonné'].includes(x.statut) ? x.motif_annulation : x.resultat_obtenu, marche: x.bilan_marche || '', coince: x.bilan_coince || '', autrement: x.bilan_autrement || '' })).sort((a, b) => a.numero.localeCompare(b.numero)),
+      actifsFin: P.filter(x => !x.date_cloture && mtl(x.date_ouverture || x.cree_le) <= p.fin && !['Terminé', 'Annulé', 'Abandonné'].includes(x.statut)).length,
+      clotureACompleter: P.filter(x => ['Terminé', 'Annulé', 'Abandonné'].includes(x.statut) && !x.date_cloture).map(x => numero('projets', x)),
     };
 
     // 5. Grades
@@ -155,7 +156,7 @@ export function installerLot24(c) {
       ${dc.total ? `<div class="deux-col">${t(dc.parDistinction.map(x => [x.k, String(x.n)]))}${t(dc.parPersonne.map(x => [x.k, String(x.n)]))}</div>` : ''}
       <h3>4. Dossiers</h3><p>${ds.ouverts.length} ouvert${ds.ouverts.length > 1 ? 's' : ''} · ${ds.clos.length} clos · ${ds.actifsFin} en cours à la fin de la période${ds.clotureACompleter.length ? ` · clôture à compléter : ${esc(ds.clotureACompleter.join(', '))}` : ''}</p>
       ${t(ds.ouverts.map(x => [x.numero, `${esc(x.titre)} <span class="aide-papier">(ouvert le ${esc(x.date)})</span>`]), '(aucun dossier ouvert)')}
-      ${ds.clos.map(x => `<div class="bilan-papier"><b>${esc(x.numero)} · ${esc(x.titre)}</b> — ${esc(x.statut.toLowerCase())} le ${esc(x.date)}<br>${x.statut === 'Annulé' ? 'Motif' : 'Résultat'} : ${esc(x.resultat || '—')}<br>
+      ${ds.clos.map(x => `<div class="bilan-papier"><b>${esc(x.numero)} · ${esc(x.titre)}</b> — ${esc(x.statut.toLowerCase())} le ${esc(x.date)}<br>${['Annulé', 'Abandonné'].includes(x.statut) ? 'Motif' : 'Résultat'} : ${esc(x.resultat || '—')}<br>
         Ce qui a marché : ${esc(x.marche || '—')} · Ce qui a coincé : ${esc(x.coince || '—')} · À refaire autrement : ${esc(x.autrement || '—')}</div>`).join('')}
       <h3>5. Grades</h3>${t(g.changements.map(x => [x.nom, `${esc(x.ancien)} → ${esc(x.nouveau)} <span class="aide-papier">(${esc(x.date)})</span>`]), `(aucun changement consigné; historique tenu depuis le ${dateLongue(g.historiqueDepuis)})`)}
       <p>Cartes échues à renouveler : ${g.cartesEchues.length ? g.cartesEchues.map(x => `${esc(x.nom)}${x.numero ? ' (' + esc(x.numero) + ')' : ''}, échue le ${esc(x.jusquau)}`).join(' · ') : 'aucune'}</p>

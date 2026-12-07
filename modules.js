@@ -253,12 +253,12 @@ export function installerModules(c) {
   }
 
   /* ================= Achats ================= */
-  const STATUTS_ACHAT = ['À compléter', 'À acheter', 'Commandé', 'Partiellement reçu', 'Reçu', 'Annulé'];
+  const STATUTS_ACHAT = ['À compléter', 'À acheter', 'Commandé', 'Partiellement reçu', 'Reçu', 'Annulé', 'Abandonné'];
   function ligneAchat(a) {
     const p = parId(S.projets, a.projet_id);
     const total = a.quantite && a.prix_unitaire ? a.quantite * a.prix_unitaire : null;
     const fait = a.statut === 'Reçu';
-    return `<li class="ligne ${['Reçu', 'Annulé'].includes(a.statut) ? 'ferme' : ''}" data-achat="${a.id}" role="button" tabindex="0">
+    return `<li class="ligne ${['Reçu', 'Annulé', 'Abandonné'].includes(a.statut) ? 'ferme' : ''}" data-achat="${a.id}" role="button" tabindex="0">
       <button class="coche ${fait ? 'fait' : ''}" data-recu="${a.id}" aria-label="${fait ? 'Remettre à acheter' : 'Marquer reçu'} : ${esc(a.item)}"></button>
       <div><div class="titre">${tk('achats', a)}${esc(a.item)}</div><div class="meta">
         ${a.quantite ? `<span>${esc(a.quantite)} ${esc(a.unite || '')}</span>` : '<span class="retard">Quantité à préciser</span>'}
@@ -269,7 +269,7 @@ export function installerModules(c) {
   }
   function vueAchats(v) {
     const onglet = S.filtres.achats || 'acheter';
-    const groupes = { acheter: ['À compléter', 'À acheter'], recevoir: ['Commandé', 'Partiellement reçu'], historique: ['Reçu', 'Annulé'] };
+    const groupes = { acheter: ['À compléter', 'À acheter'], recevoir: ['Commandé', 'Partiellement reçu'], historique: ['Reçu', 'Annulé', 'Abandonné'] };
     const items = S.achats.filter(a => groupes[onglet].includes(a.statut)).sort((a, b) => b.cree_le.localeCompare(a.cree_le));
     let corps;
     if (onglet === 'acheter') {
