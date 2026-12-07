@@ -73,9 +73,19 @@
   .rang dd { margin: 0 0 0 auto; font-family: var(--tap); font-size: 1.5rem; color: var(--encre); }
   .rang[hidden] { display: none; }
   .fermer { margin: 1.4rem 0 0; font-style: italic; font-size: .95rem; color: var(--pale); }
+  /* Porte de sortie vers ORBITE (comme la page des tags du registre) : barre fixe en haut. */
+  .barre { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: flex-start;
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px; background: var(--carton); border-bottom: 1px solid var(--filet); }
+  .barre a { display: inline-flex; align-items: center; min-height: 46px; padding: 0 16px; text-decoration: none; font-family: var(--imp);
+    font-weight: 700; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; color: var(--carton); background: var(--encre);
+    border: 1px solid var(--encre); border-radius: 4px; }
+  html[data-theme^="registre40"] .barre a { outline: 1px solid var(--encre); outline-offset: 2px; }
+  .barre a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  body { padding-top: calc(80px + env(safe-area-inset-top)); }
 </style>
 </head>
 <body>
+  <nav class="barre" aria-label="Navigation"><a href="./">← ORBITE</a></nav>
   <main class="fiche">
     <div class="entete"><b>Registre</b><span>Cafés du jour</span></div>
     <div class="tasse" aria-hidden="true">☕</div>
