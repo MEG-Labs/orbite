@@ -38,7 +38,7 @@ export function installerLot18(c) {
   const bilan = sem => (S.pointsSemaines || []).find(x => x.semaine === sem);
   const fait = () => !!bilan(semaine())?.termine_le;
   // Projets du point : tous les actifs, par priorité (1 en premier) puis titre.
-  const projetsDuPoint = () => S.projets.filter(p => p.statut === 'Actif')
+  const projetsDuPoint = () => S.projets.filter(p => p.statut === 'Actif' && !p.archive_le)
     .sort((a, b) => (a.priorite || 9) - (b.priorite || 9) || a.titre.localeCompare(b.titre, 'fr'));
   // Tâches du projet terminées depuis le lundi précédent.
   const tachesFaites = p => { const depuis = plusJours(semaine(), -7);
@@ -148,16 +148,17 @@ export function installerLot18(c) {
         <div class="pp-ligne pp-si-bloquant" ${bloq ? '' : 'hidden'}>
           <select name="bloquant_qui" aria-label="Qui"><option value="">— Qui? (personne ou compagnie)</option>${gens(ex?.bloquant_qui_id).map(x => `<option value="${x.id}" ${x.id === ex?.bloquant_qui_id ? 'selected' : ''}>${esc(x.nom)}${x.nature === 'Organisation' ? ' (compagnie)' : ''}</option>`).join('')}</select>
           <input name="bloquant_quoi" maxlength="200" placeholder="Quoi? (ex. confirmer le délai de livraison)" value="${esc(ex?.bloquant_quoi || '')}"></div>
-        <span class="aide pp-si-bloquant" ${bloq ? '' : 'hidden'}>→ crée une tâche « En attente » de cette personne dans le projet (visible dans Délégations).</span></div>
+        <span class="aide pp-si-bloquant" ${bloq ? '' : 'hidden'}>→ crée une tâche « En attente » de cette personne dans le projet (visible dans Délégations)${c.gestion?.()?.actif() ? ' et un bloquant BLQ au registre RAID' : ''}.</span></div>
 
       <div class="pp-q"><b>5. La date cible tient-elle ? <small>${p.cible ? esc(court(p.cible) + ' ' + p.cible.slice(0, 4)) : 'pas de cible actuellement'}</small></b>
         ${seg('cible', p.cible ? [['oui', 'Oui'], ['nouvelle', 'Nouvelle date'], ['aucune', 'Pas de cible']] : [['aucune', 'Pas de cible'], ['nouvelle', 'Fixer une date']], cibleRep)}
         <input type="date" name="cible_apres" class="pp-si-cible" value="${esc(ex?.cible_reponse === 'nouvelle' ? ex.cible_apres || '' : '')}" ${cibleRep === 'nouvelle' ? '' : 'hidden'} aria-label="Nouvelle date cible"></div>
 
-      <div class="pp-q"><b>6. Une décision à prendre ou à escalader ? <small>facultatif</small></b>
+      <div class="pp-q"><b>6. Une décision à prendre ou à escalader ? <small>facultatif${c.gestion?.()?.actif() ? ' · devient une décision à prendre du projet' : ''}</small></b>
         <input name="decision" maxlength="300" placeholder="Ex. budget supplémentaire à faire approuver" value="${esc(ex?.decision || '')}"></div>
 
-      <div class="pp-q"><b>7. Statut</b>${seg('statut', STATUTS.map(s => [s, s]), statut)}</div>`;
+      <div class="pp-q"><b>7. Statut</b>${seg('statut', STATUTS.map(s => [s, s]), statut)}</div>
+      ${c.gestion?.()?.questionPoint ? c.gestion().questionPoint(p, ex) : ''}`;
   }
 
   function brancherProjet(z, p) {
@@ -226,6 +227,9 @@ export function installerLot18(c) {
       if (error) { toast('Projet non mis à jour : ' + error.message); return false; }
       Object.assign(p, maj); // la suite du point voit déjà la nouvelle valeur
     }
+    // Lots 29-35 : bloquant → BLQ, décision → décision à prendre, question 8 → risque RSQ (colonnes de la migration 20261212).
+    const G = c.gestion?.();
+    if (G?.actif()) { try { await G.apresPoint(p, ligne, ex, v); } catch (e) { toast('Registres du projet non mis à jour : ' + (e?.message || e)); } }
     return !!(await sauverPoint(ligne));
   }
 
@@ -342,5 +346,7 @@ export function installerLot18(c) {
           ${l.length ? `<dl>${l.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join('')}</dl>` : ''}</li>`; }).join('')}</ul></div></section>`;
   }
 
-  return { actif, proposer, ouvrir, encartPriorites, brancher, blocProjet };
+  // Point du lundi encore à faire cette semaine (la mêlée perso du lundi attend qu’il soit terminé).
+  const aFaire = () => actif() && !fait() && projetsDuPoint().length > 0;
+  return { actif, proposer, ouvrir, encartPriorites, brancher, blocProjet, aFaire };
 }

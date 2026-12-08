@@ -12,7 +12,10 @@
 // Ce fichier n’importe rien : la page du tag (equipement.html) et le service des rappels peuvent en reprendre la logique.
 
 export const PREFIXES_ACTIONS = { 'Tâche': 'TCH', 'Événement': 'EVT', 'Jalon': 'JAL', 'Rappel': 'RAP' };
-export const PREFIXES = { projets: 'PRJ', notes: 'NOT', achats: 'ACH', bacs_sable: 'BAC', trajets: 'TRJ', interventions: 'INT', abonnements: 'ABO', livres: 'LIV' };
+export const PREFIXES = { projets: 'PRJ', notes: 'NOT', achats: 'ACH', bacs_sable: 'BAC', trajets: 'TRJ', interventions: 'INT', abonnements: 'ABO', livres: 'LIV',
+  // Lots 30-34 (migration 20261212) : livrables LVB (LIV est pris par les livres), risques RSQ, bloquants BLQ,
+  // demandes de changement DMC (DEC est pris par les décorations, DCS par les décisions), leçons apprises LEC.
+  livrables: 'LVB', risques: 'RSQ', bloquants: 'BLQ', demandes_changement: 'DMC', lecons: 'LEC' };
 // Tous les préfixes connus, pour reconnaître un numéro tapé dans la recherche.
 export const TOUS_PREFIXES = [...Object.values(PREFIXES_ACTIONS), ...Object.values(PREFIXES), 'DCS', 'RAP', 'HOR'];
 // Tables dont le numéro est stocké en toutes lettres (et non calculé depuis ref).

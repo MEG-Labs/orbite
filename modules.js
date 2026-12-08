@@ -1283,6 +1283,9 @@ export function installerModules(c) {
     vues: { vehicules: vueVehicules, achats: vueAchats, abonnements: vueAbonnements, transports: vueTransports, bibliotheque: vueBibliotheque, carnet: vueCarnet, routines: vueRoutines, revue: vueRevue, organigramme: vueOrganigramme, plus: vuePlus },
     revueDue, bandeauRevue, proposerRevue, semaineIso, ficheUnite,
     encartsAccueil, encartTransports, encartSurveiller, blocHabitudes, brancherHabitudes, complementsProjet, brancherProjet, ficheAchat, ficheNote, ficheCahier,
+    // Lots 29-35 : onglet Budget de la page projet et axe Budget de la santé.
+    blocBudget, blocAchatsProjet: p => { const achats = S.achats.filter(a => a.projet_id === p.id); return achats.length ? bloc('Achats', achats.length, `<ul class="lignes">${achats.map(ligneAchat).join('')}</ul>`) : ''; },
+    coutPrevu: p => { const lignes = S.budget.filter(l => l.projet_id === p.id && l.statut !== 'Exclu'); const ttc = lignes.reduce((t, l) => t + (ttcLigne(l) || 0), 0); return ttc + ttc * (+p.reserve_pct || 0) / 100; },
     // Lot 26 : ouvre la fiche source d’un objet miroir du registre.
     ouvrirSource: (table, id) => { const f = { vehicules: [ficheVehicule, S.vehicules], livres: [ficheLivre, S.livres], achats: [ficheAchat, S.achats] }[table]; const r = f && parId(f[1], id); if (r) f[0](r); else toast('Fiche source introuvable (supprimée?).'); }, blocNotesLiees, brancherNotesLiees,
   };

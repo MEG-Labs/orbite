@@ -67,8 +67,9 @@ export function installerLot8(c) {
   // Projets visibles : filtre de statut des onglets, sauf en regroupement par statut (les colonnes font office de filtre).
   function projetsAffiches() {
     const { groupe } = affichage(), f = S.filtres.statutProjet || 'Actif';
-    if (groupe === 'statut') return S.projets.filter(p => S.filtres.kanbanTermines || !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut));
-    return S.projets.filter(p => f === 'tous' || p.statut === f);
+    // Lot 29 : projets archivés hors du Kanban (onglet « Archivés » de la liste).
+    if (groupe === 'statut') return S.projets.filter(p => !p.archive_le && (S.filtres.kanbanTermines || !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut)));
+    return S.projets.filter(p => !p.archive_le && (f === 'tous' || p.statut === f));
   }
   const tri = (a, b) => (a.priorite ?? 9) - (b.priorite ?? 9) || (a.cible || '9999').localeCompare(b.cible || '9999') || a.titre.localeCompare(b.titre, 'fr');
 

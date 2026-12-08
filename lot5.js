@@ -408,7 +408,8 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   // Lot 22 : table de chaque groupe de résultats, pour reconnaître un numéro de ticket tapé (386, #386, TCH-0386, prj 12).
   const TABLE_GROUPE = { 'Actions et événements': 'actions', 'Projets': 'projets', 'Notes': 'notes', 'Achats': 'achats', 'Livres': 'livres',
     'Abonnements': 'abonnements', 'Trajets': 'trajets', 'Interventions (véhicules)': 'interventions', 'Bacs à sable': 'bacs_sable',
-    'Décisions': 'decisions', 'Rapports': 'rapports', 'Exceptions d’horaire': 'horaires_exceptions' }; // lot 23-25
+    'Décisions': 'decisions', 'Rapports': 'rapports', 'Exceptions d’horaire': 'horaires_exceptions', // lot 23-25
+    'Livrables': 'livrables', 'Risques': 'risques', 'Bloquants': 'bloquants', 'Demandes de changement': 'demandes_changement', 'Leçons apprises': 'lecons' }; // lots 30-34
   function chercher(q) {
     const mots = norm(q).split(/\s+/).filter(Boolean);
     if (!mots.length) return [];
