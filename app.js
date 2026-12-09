@@ -22,6 +22,7 @@ import { installerLot23 } from './lot23.js'; // lot 23 : décisions, dossiers, s
 import { installerLot24 } from './lot24.js'; // lot 24 : rapports du Centre
 import { installerLot25 } from './lot25.js'; // lot 25 : horaires (semaine type, exceptions, calendrier scolaire)
 import { installerGestion } from './gestion.js'; // lots 29-35 : gestion de projet complète
+import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiement par sites (onglet Déploiement)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
@@ -39,7 +40,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -227,6 +228,12 @@ async function charger() {
     reunionsPresences: sb.from('reunions_presences').select('*').then(r => r.error ? { data: null } : r),
     reunionsElements: sb.from('reunions_elements').select('*').order('cree_le').then(r => r.error ? { data: null } : r),
     melees: sb.from('melees_perso').select('*').order('jour', { ascending: false }).limit(60).then(r => r.error ? { data: null } : r),
+    // Lot 37 : déploiement par sites. Tables absentes (migration 20261213 pas encore faite) → null : pas de case ni d’onglet.
+    depProjets: sb.from('deploiements').select('*').then(r => r.error ? { data: null } : r),
+    depVagues: sb.from('deploiement_vagues').select('*').then(r => r.error ? { data: null } : r),
+    depEtapes: sb.from('deploiement_etapes').select('*').then(r => r.error ? { data: null } : r),
+    depSites: sb.from('deploiement_sites').select('*').then(r => r.error ? { data: null } : r),
+    depCoches: sb.from('deploiement_coches').select('*').then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
@@ -1920,6 +1927,7 @@ function ouvrirProjet(p) {
       <label class="champ large"><span>Résultat attendu</span><textarea name="resultat_attendu" placeholder="Quel changement concret doit être obtenu?">${esc(p.resultat_attendu)}</textarea></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>
       ${L23.champsOuverture(p)}
+      ${D.champProjet(p)}
     </div>
     <div class="pied">${nouveau ? '' : G.actif() ? `<button type="button" class="btn gauche" id="archP">${p.archive_le ? 'Désarchiver' : 'Archiver'}</button>` : '<button type="button" class="btn danger gauche" id="supprP">Supprimer</button>'}
       <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
@@ -1931,7 +1939,8 @@ function ouvrirProjet(p) {
       resultat_attendu: vide('resultat_attendu'), notes: vide('notes'), ...L23.lireOuverture(fd) };
     const r = nouveau ? await sb.from('projets').insert(ligne).select('id').single() : await sb.from('projets').update(ligne).eq('id', p.id);
     if (r.error) { toast('Échec : ' + r.error.message); return false; }
-    toast(nouveau ? 'Projet créé' : 'Enregistré');
+    const errDep = await D.enregistrerProjet(nouveau ? r.data.id : p.id, fd); // lot 37 : case « multi-sites »
+    toast((nouveau ? 'Projet créé' : 'Enregistré') + (errDep ? ' (déploiement : ' + errDep + ')' : ''));
     try { await charger(); } catch (e) { toast('Projet enregistré, mais données non rechargées : ' + (e?.message || e)); }
     if (nouveau) { S.vue = 'projet'; S.projetId = r.data.id; }
     rendre();
@@ -2189,9 +2198,10 @@ L23 = installerLot23({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 L24 = installerLot24({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), lot23: () => L23 });
 L25 = installerLot25({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, moiTransport: () => L.moi() });
 // Lots 29-35 : gestion de projet; lot 34 : réunions. Installés en dernier : ils s’appuient sur les autres modules.
+D = installerDeploiement({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, jourDate });
 G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour,
   liste, ouvert, enRetard, triOuvert, ouvrirAction, ouvrirPersonne, carteProjet, PRIOS, STATUTS_PROJET, vueProjets,
-  ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R });
+  ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });
 R = installerReunions({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure,
   ouvert, ouvrirAction, ouvrirNote: n => L9.ouvrirNote(n), G: () => G });
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });

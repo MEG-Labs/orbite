@@ -2049,3 +2049,75 @@ b.gp-r { min-width: 22px; height: 22px; font-size: 12px; cursor: default; }
   .bloc.repliable.replie .nb-retard-repli { display: inline; }
   .nb-retard-repli { color: var(--rouge); font-weight: 400; font-size: .85em; white-space: nowrap; }
 }
+
+/* ================= Lot 37 · Déploiement par sites (deploiement.js) ================= */
+.dp-tuiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.dp-tuile { border: 1px solid var(--acier); background: var(--coque); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dp-tuile span { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--brume); }
+.dp-tuile strong { font: 700 22px var(--mono); color: var(--orange-pale); font-variant-numeric: tabular-nums; }
+.dp-tuile small { font-size: 12px; color: var(--brume); }
+.dp-barre { display: flex; height: 10px; border: 1px solid var(--acier); margin: 12px 0 4px; background: var(--nuit); }
+.dp-barre i { display: block; height: 100%; }
+.dp-b-dep { background: var(--vert); }
+.dp-b-sup { background: repeating-linear-gradient(135deg, var(--orange) 0 5px, color-mix(in srgb, var(--orange) 45%, transparent) 5px 10px); }
+.dp-legende { display: flex; gap: 4px 14px; flex-wrap: wrap; font: 12px var(--mono); color: var(--brume); }
+.dp-legende b { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--acier); }
+.dp-outils { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0; }
+.dp-gauche { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.dp-gauche .onglets { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.dp-gauche .onglets button { white-space: nowrap; }
+.ligne.gp-ligne.dp-ligne { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.ligne.gp-ligne.dp-ligne.sans-case { grid-template-columns: minmax(0, 1fr) auto; }
+.dp-num { font: 700 13px var(--mono); color: var(--orange-pale); margin-right: 6px; }
+.dp-support { color: var(--orange-pale); }
+.dp-cible { font-weight: 400; }
+.dp-droite { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.dp-etapes { display: inline-flex; gap: 3px; }
+.dp-etapes i { width: 14px; height: 6px; border: 1px solid var(--acier); }
+.dp-etapes i.ok { background: var(--orange); border-color: var(--orange); }
+.dp-st { font: 600 12px/1.6 var(--mono); padding: 0 7px; border: 1px solid var(--acier); border-radius: var(--r); white-space: nowrap; color: var(--brume); }
+.dp-st.sup { color: var(--orange-pale); border-color: color-mix(in srgb, var(--orange) 60%, transparent); }
+.dp-st.dep { color: var(--vert); border-color: color-mix(in srgb, var(--vert) 60%, transparent); }
+.dp-st.na { opacity: .75; border-style: dashed; }
+.dp-case { width: 18px; height: 18px; margin: 0; accent-color: var(--orange); }
+.dp-selection { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--acier); background: var(--coque-2); font: 13px var(--mono); }
+.dp-pv-ligne { display: flex; gap: 6px 14px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--acier); font: 12.5px var(--mono); color: var(--brume); }
+.dp-pv.ok { color: var(--orange-pale); }
+.dp-repli > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; list-style: none; }
+.dp-repli > summary::-webkit-details-marker { display: none; }
+.dp-repli > summary h2::before { content: '▸'; color: var(--brume); }
+.dp-repli[open] > summary h2::before { content: '▾'; }
+.dp-repli[open] > summary { border-bottom: 1px solid var(--acier); }
+.dp-apercu { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.dp-apercu .dp-barre { margin: 0; }
+.dp-trait { border-top: 1px solid var(--acier); }
+/* Fiches : étapes à cocher */
+.dp-check { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; border: 1px solid var(--acier); }
+.dp-check li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 12px; border-bottom: 1px solid var(--acier); }
+.dp-check li:last-child { border-bottom: 0; }
+.dp-check .dp-case:disabled { opacity: .6; }
+.dp-n { font: 12px var(--mono); color: var(--brume); }
+.dp-quand { font: 12px var(--mono); color: var(--brume); white-space: nowrap; }
+.dp-quand input { font-size: 13px; padding: 3px 6px; }
+.dp-auto { display: inline-block; font: 11px var(--mono); color: var(--brume); border: 1px dashed var(--acier); padding: 0 5px; margin-left: 4px; }
+.dp-bascule { display: block; font-size: 12px; color: var(--orange-pale); margin-top: 2px; }
+.dp-sous { margin-top: 6px; }
+.dp-sous input { width: min(220px, 100%); }
+.dp-encart { grid-column: 1 / -1; padding: 10px 12px; border-left: 3px solid var(--orange); background: var(--coque-2); font-size: 13.5px; }
+/* Fenêtre « Étapes du déploiement » */
+.dp-etape-ed { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--acier); }
+.dp-ed-opts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dp-ed-opts input[data-k=champ] { flex: 1 1 220px; min-width: 0; }
+.dp-ed-opts .champ.case { white-space: nowrap; font-size: 12.5px; }
+.dp-ed-boutons { display: flex; gap: 2px; }
+@media (max-width: 1080px) { .dp-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .dp-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dp-tuiles .dp-tuile:first-child { grid-column: 1 / -1; }
+  .ligne.gp-ligne.dp-ligne { grid-template-columns: auto minmax(0, 1fr); }
+  .ligne.gp-ligne.dp-ligne.sans-case { grid-template-columns: minmax(0, 1fr); }
+  .dp-droite { grid-column: 1 / -1; justify-content: flex-start; }
+  .bloc > header:has(.dp-cible), .bloc > header:has([data-dp]) { flex-wrap: wrap; }
+  .dp-check li { grid-template-columns: 22px minmax(0, 1fr); }
+  .dp-check .dp-quand { grid-column: 2; }
+}

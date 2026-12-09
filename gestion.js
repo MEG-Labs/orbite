@@ -11,6 +11,7 @@ import { imprimerHtml } from './lot15.js';
 //   Lot 33 : Kanban du projet (limite En cours, âge des cartes, flux) et mêlée perso du matin.
 //   Lot 35 : santé sur 5 axes, rapport d’état, vue Portefeuille.
 //   (Lot 34, les réunions, est dans reunions.js.)
+//   (Lot 37, l’onglet Déploiement des projets multi-sites, est dans deploiement.js : c.D().)
 //
 // Seuils de départ (réglables ici, voir la spécification) :
 export const SEUILS = {
@@ -29,7 +30,9 @@ export const GABARITS = {
   standard: { l: 'Standard', ex: 'Ex. petit projet avec des collègues, sans budget.', onglets: ['apercu', 'charte', 'parties', 'plan', 'travail', 'raid', 'decisions'] },
   complet: { l: 'Complet', ex: 'Ex. projet multi-parties avec budget et approbation.', onglets: ['apercu', 'charte', 'parties', 'plan', 'travail', 'raid', 'decisions', 'budget', 'communications', 'cloture'] },
 };
-const ONGLETS = { apercu: 'Aperçu', charte: 'Charte', parties: 'Parties prenantes', plan: 'Plan', travail: 'Travail', raid: 'RAID', decisions: 'Décisions', budget: 'Budget', communications: 'Communications', cloture: 'Clôture' };
+const ONGLETS = { apercu: 'Aperçu', charte: 'Charte', parties: 'Parties prenantes', plan: 'Plan', deploiement: 'Déploiement', travail: 'Travail', raid: 'RAID', decisions: 'Décisions', budget: 'Budget', communications: 'Communications', cloture: 'Clôture' };
+// Onglets qui ne dépendent pas du gabarit (lot 37 : Déploiement, seulement pour les projets multi-sites).
+const HORS_GABARIT = ['deploiement'];
 const ROLES = ['Sponsor', 'Lead / chargé de projet', 'Responsable de volet', 'Équipe de réalisation', 'Client / bénéficiaire', 'Fournisseur / expert', 'Approbateur'];
 const NIVEAU3 = [['1', 'Faible'], ['2', 'Moyenne'], ['3', 'Élevée']];
 const NIVEAU3_M = [['1', 'Faible'], ['2', 'Moyen'], ['3', 'Élevé']];
@@ -220,7 +223,10 @@ export function installerGestion(c) {
   const gabaritDe = p => p.gabarit || null;
   function ongletsDe(p) {
     const g = GABARITS[gabaritDe(p) || 'standard'];
-    return S.filtres?.gpTousOnglets ? Object.keys(ONGLETS) : g.onglets;
+    const liste = (S.filtres?.gpTousOnglets ? Object.keys(ONGLETS) : g.onglets).filter(k => !HORS_GABARIT.includes(k));
+    // Lot 37 : onglet Déploiement (projet multi-sites), après Plan (ou après Aperçu en gabarit Léger).
+    if (c.D?.()?.estActive?.(p)) liste.splice(liste.includes('plan') ? liste.indexOf('plan') + 1 : 1, 0, 'deploiement');
+    return liste;
   }
   // Ce qui manque pour satisfaire un gabarit (liste de libellés).
   function manquants(p, g) {
@@ -498,7 +504,7 @@ export function installerGestion(c) {
     const ongl = ongletsDe(p);
     let o = S.filtres?.ongletProjet;
     if (!o || !ongl.includes(o)) o = 'apercu';
-    const g = gabaritDe(p), caches = Object.keys(ONGLETS).filter(k => !GABARITS[g || 'standard'].onglets.includes(k));
+    const g = gabaritDe(p), caches = Object.keys(ONGLETS).filter(k => !HORS_GABARIT.includes(k) && !GABARITS[g || 'standard'].onglets.includes(k));
     const dom = parId(S.domaines || [], p.domaine_id), resp = pers(p.responsable_id);
     const clos = L23?.estClos?.(p);
     v.innerHTML = `
@@ -582,6 +588,7 @@ export function installerGestion(c) {
           ${bloc('Flux du travail', null, `<div class="gp-flux"><div><div class="aide">Débit</div><div class="gp-chiffre">${fmt1(f.debit)} / sem.</div><div class="aide">tâches terminées (4 dernières semaines)</div></div>
             <div><div class="aide">Temps de cycle</div><div class="gp-chiffre">${f.cycle == null ? '—' : fmt1(f.cycle) + ' j'}</div><div class="aide">de En cours à Terminé${f.cycle == null ? ' (aucune tâche mesurée)' : ` (${f.n} tâche${f.n > 1 ? 's' : ''})`}</div></div></div>`)}
           ${gabaritDe(p) === 'complet' ? bloc('Référence de départ', null, ref ? `<p class="gp-texte">Figée le ${esc(courtD(jourDe(p.reference_le)))} · cible d’origine ${esc(courtD(ref.cible) || '—')}${ref.cible && p.cible && ref.cible !== p.cible ? ` <b>(écart ${ecartJours(ref.cible, p.cible)} j)</b>` : ' · aucun écart de cible'} · budget d’origine ${ref.budget_prevu ? fmtArgent(ref.budget_prevu) : '—'}${ref.budget_prevu && p.budget_prevu && +ref.budget_prevu !== +p.budget_prevu ? ` <b>(écart ${fmtArgent(p.budget_prevu - ref.budget_prevu)})</b>` : ''}.</p>` : `<p class="gp-texte aide">Pas encore figée : approuve la charte (onglet Charte) pour mesurer les écarts.</p>`) : ''}
+          ${c.D?.()?.blocApercu?.(p) || ''}
           ${enfants.length ? bloc('Sous-projets', enfants.length, enfants.map(c.carteProjet).join('')) : ''}
           ${L18?.blocProjet ? L18.blocProjet(p) : ''}
         </div>
@@ -1141,7 +1148,7 @@ export function installerGestion(c) {
     ], avant: val => { val.projet_id = l.projet_id || null; },
     supprimer: { faire: async () => (await sb.from('lecons').delete().eq('id', l.id)).error?.message } });
   }
-  const CONTENU = { apercu, charte, parties, plan, travail, raid, decisions: decisionsOnglet, budget: budgetOnglet, communications, cloture };
+  const CONTENU = { apercu, charte, parties, plan, deploiement: p => c.D?.()?.onglet?.(p) || '', travail, raid, decisions: decisionsOnglet, budget: budgetOnglet, communications, cloture };
 
   /* ---------- Branchements de la page projet ---------- */
   function brancherProjet(v, p, o) {
@@ -1197,6 +1204,7 @@ export function installerGestion(c) {
     if (o === 'budget') c.M()?.brancherProjet?.(v, p);
     if (o === 'communications') { c.M()?.brancherProjet?.(v, p); c.R()?.brancherReunionsProjet?.(v, p); }
     if (o === 'apercu') c.L18()?.brancher?.(v);
+    if (o === 'apercu' || o === 'deploiement') c.D?.()?.brancher?.(v, p); // lot 37
   }
   async function archiver(p, oui) {
     if (oui && !confirm(`Archiver ${p.numero_dossier || p.titre} ? Il sera masqué des listes; rien n’est effacé et son numéro reste réservé.`)) return;
