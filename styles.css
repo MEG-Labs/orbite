@@ -2034,3 +2034,18 @@ b.gp-r { min-width: 22px; height: 22px; font-size: 12px; cursor: default; }
 .gp-texte-liste li { padding: 8px 16px; border-top: 1px solid var(--trait, var(--acier)); } .gp-texte-liste li:first-child { border-top: 0; }
 .re-pdf h1, .re-pdf h2, .re-pdf h4 { font-family: "Segoe UI", Arial, Helvetica, sans-serif; letter-spacing: 0; text-transform: none; }
 .gp-carte .meta, .gp-contenu .meta, dialog .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+
+/* Encadrés de tâches de l'accueil repliés sur mobile (app.js : REPLIABLES, replier, brancherReplis). Sans effet sur PC. */
+.bascule-repli, .nb-retard-repli { display: none; }
+@media (max-width: 760px) {
+  .bloc.repliable > header { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .bascule-repli { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 36px; min-height: 36px; margin: -6px -8px -6px 0;
+    background: none; border: 0; color: var(--brume); font-size: 16px; cursor: pointer; }
+  .bascule-repli span { display: inline-block; transition: transform .15s; }
+  .bloc.repliable:not(.replie) .bascule-repli span { transform: rotate(180deg); }
+  .bloc.repliable > header h2 { flex: 1; }
+  .bloc.repliable.replie > header { border-bottom: 0; }
+  .bloc.repliable.replie > :not(header) { display: none; }
+  .bloc.repliable.replie .nb-retard-repli { display: inline; }
+  .nb-retard-repli { color: var(--rouge); font-weight: 400; font-size: .85em; white-space: nowrap; }
+}

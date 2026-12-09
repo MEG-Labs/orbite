@@ -336,6 +336,7 @@ function organiserReglages(v) {
 function rendre() {
   const app = $('#app');
   if (!S.session) return rendreConnexion(app);
+  if (S.vue !== 'accueil') S.tachesOuvertes = null; // encadrés de tâches repliés de nouveau au retour à l'accueil (mobile)
   // Même page redessinée (ex. après un enregistrement) : on garde la position de défilement.
   // Le contenu est remplacé d’un bloc; sans hauteur minimale, la page devient un instant trop courte et le
   // navigateur remonte tout en haut. La hauteur est retenue le temps du rendu, puis relâchée.
@@ -866,7 +867,47 @@ function encadresAccueil() {
     blocages: bloques.length ? `<section class="bloc"><header><h2>Blocages et relances <span class="nb">${bloques.length}</span></h2></header>${liste(bloques, '')}</section>` : '',
     projets: kanbanProjets(actifs),
   };
-  return { B, passes };
+  // Tâches en retard dans chaque encadré repliable sur mobile (affichées dans l'en-tête replié).
+  const nbRetard = l => l.filter(enRetard).length;
+  const retardsRepli = { 'en-cours': nbRetard([...enCours, ...enPause]), planifiees: nbRetard(semaine), 'a-completer': nbRetard(aCompleter.slice(0, 8)),
+    backlog: nbRetard(backlog), blocages: nbRetard(bloques) };
+  return { B, passes, retardsRepli };
+}
+
+/* ---------- Encadrés de tâches repliés sur mobile ---------- */
+// Sur téléphone (760 px ou moins), les listes de tâches de l'accueil s'affichent repliées : titre, nombre et retards.
+// « Aujourd'hui, je fais » (au plus 3 tâches) reste ouvert. Un encadré déplié reste ouvert tant qu'on est sur
+// l'accueil (même après avoir coché une tâche), puis se replie dès qu'on quitte l'accueil ou qu'on rouvre ORBITE.
+// Sur PC, la classe .replie n'a aucun effet (voir styles.css).
+const REPLIABLES = ['en-cours', 'planifiees', 'a-completer', 'backlog', 'blocages'];
+function replier(k, html, retards) {
+  if (!html || !REPLIABLES.includes(k) || S.reorg) return html;
+  const ouvert = S.tachesOuvertes?.has(k);
+  const pastille = retards ? ` <span class="nb-retard-repli">· ${retards} en retard</span>` : '';
+  return html
+    .replace('<section class="bloc"', `<section class="bloc repliable${ouvert ? '' : ' replie'}" data-repli="${k}"`)
+    .replace('</h2>', `${pastille}</h2>`)
+    .replace('</header>', `<button type="button" class="bascule-repli" aria-expanded="${ouvert ? 'true' : 'false'}" aria-label="${ouvert ? 'Replier' : 'Déplier'} « ${esc(ENCADRES[k])} »"><span aria-hidden="true">▾</span></button></header>`);
+}
+function brancherReplis(v) {
+  v.querySelectorAll('.bloc.repliable').forEach(sec => {
+    const k = sec.dataset.repli, entete = sec.querySelector(':scope > header'), btn = entete?.querySelector('.bascule-repli');
+    if (!entete || !btn) return;
+    const basculer = () => {
+      const ouvrir = sec.classList.contains('replie');
+      sec.classList.toggle('replie', !ouvrir);
+      S.tachesOuvertes = S.tachesOuvertes || new Set();
+      if (ouvrir) S.tachesOuvertes.add(k); else S.tachesOuvertes.delete(k);
+      btn.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+      btn.setAttribute('aria-label', `${ouvrir ? 'Replier' : 'Déplier'} « ${ENCADRES[k]} »`);
+    };
+    btn.onclick = e => { e.stopPropagation(); basculer(); };
+    // Toute la barre de titre déplie ou replie (sauf ses propres boutons, ex. « Agenda »), seulement sur mobile.
+    entete.addEventListener('click', e => {
+      if (e.target.closest('button, a, input, select') || !matchMedia('(max-width: 760px)').matches) return;
+      basculer();
+    });
+  });
 }
 // Boutons et liens des encadrés (accueil et tuiles du mode présentation). presentation : sans Spotify (tuile propre au mode).
 function brancherEncadres(v, { presentation = false } = {}) {
@@ -892,9 +933,9 @@ function brancherEncadres(v, { presentation = false } = {}) {
 }
 
 function vueAccueil(v) {
-  const { B, passes } = encadresAccueil();
+  const { B, passes, retardsRepli } = encadresAccueil();
   const dispo = dispositionAccueil();
-  const zone = (z, cls) => `<div class="zone-accueil ${cls}" data-zone="${z}" data-libelle="${esc(ZONES[z])}">${dispo[z].map(k => encadre(k, B[k])).join('')}</div>`;
+  const zone = (z, cls) => `<div class="zone-accueil ${cls}" data-zone="${z}" data-libelle="${esc(ZONES[z])}">${dispo[z].map(k => encadre(k, replier(k, B[k], retardsRepli[k]))).join('')}</div>`;
 
   // Bandeaux contextuels fixés en haut (non déplaçables) : mode hors travail, fermer ma journée, pneus, événements passés.
   v.innerHTML = `${L11.bandeauPlancher()}${L7.bandeauReprise()}${L6.bandeauMode()}${L6.blocFermeture()}
@@ -910,6 +951,7 @@ function vueAccueil(v) {
     </div>
     ${S.reorg ? '' : `<div class="pied-accueil"><button class="btn discret" id="reorg" title="Déplacer les encadrés de l’accueil">⠿ Réorganiser l’accueil</button></div>`}`;
   brancherEncadres(v);
+  brancherReplis(v);
   v.querySelector('.bloc.plan-du-jour')?.setAttribute('data-glisser', '');
   if (!S.reorg) brancherGlisser(v);
   brancherReorg(v);
