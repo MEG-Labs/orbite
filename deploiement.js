@@ -14,6 +14,10 @@
 //                « ✓ Étape pour la vague… » coche une étape pour tous les sites d’une vague d’un coup.
 //     Aperçu     bloc « Déploiement » (barre d’avancement et sites en support).
 //
+//   Vagues repliables (lot 37 b) : ▸/▾ devant le nom d’une vague (ou de « Sans vague ») la réduit à une ligne de résumé
+//                (barre d’avancement, nombres par statut, étapes par vague faites, cible dépassée). « Tout réduire » /
+//                « Tout déplier » dans la barre d’outils. L’état est gardé sur l’appareil (localStorage orbite-dp-replies).
+//
 //   Sans la migration, actif() est faux : ni case dans Modifier, ni onglet.
 
 const STATUTS = { a_faire: 'À faire', en_deploiement: 'En déploiement', deploye: 'Déployé', na: 'Non applicable' };
@@ -26,6 +30,11 @@ export function installerDeploiement(c) {
   const actif = () => [S.depProjets, S.depVagues, S.depEtapes, S.depSites, S.depCoches].every(Array.isArray);
   const estActive = p => actif() && !!p && S.depProjets.some(d => d.projet_id === p.id && d.actif);
   const choisis = new Map(); // projet_id → Set(site_id) cochés dans « Sans vague » (le temps de la session)
+  // Vagues réduites (ids de vagues, et « sans:<projet_id> » pour Sans vague), gardées sur cet appareil.
+  const CLE_REPLIS = 'orbite-dp-replies';
+  const replis = (() => { try { return new Set(JSON.parse(localStorage.getItem(CLE_REPLIS) || '[]')); } catch { return new Set(); } })();
+  const sauverReplis = () => { try { localStorage.setItem(CLE_REPLIS, JSON.stringify([...replis])); } catch { } };
+  const plier = (cle, reduit) => `<button type="button" class="dp-plier" data-dp="replier" data-dpid="${esc(cle)}" aria-expanded="${!reduit}" title="${reduit ? 'Déplier' : 'Réduire'}">${reduit ? '▸' : '▾'}</button>`;
 
   /* ================= Données ================= */
   const parNum = (a, b) => a.numero.localeCompare(b.numero, 'fr', { numeric: true });
@@ -99,7 +108,8 @@ export function installerDeploiement(c) {
     const nbF = { tous: k.total, a_faire: k.af, en_deploiement: k.sup, deploye: k.dep, na: k.na };
     const outils = `<div class="dp-outils">
       <div class="dp-gauche"><div class="onglets">${FILTRES.map(([f, l]) => `<button type="button" data-dp="filtre" data-f="${f}" aria-pressed="${filtre === f}">${l} ${nbF[f]}</button>`).join('')}</div>
-        <div class="onglets">${[['vagues', 'Par vague'], ['liste', 'Liste']].map(([m, l]) => `<button type="button" data-dp="vue" data-m="${m}" aria-pressed="${mode === m}">${l}</button>`).join('')}</div></div>
+        <div class="onglets">${[['vagues', 'Par vague'], ['liste', 'Liste']].map(([m, l]) => `<button type="button" data-dp="vue" data-m="${m}" aria-pressed="${mode === m}">${l}</button>`).join('')}</div>
+        ${mode === 'vagues' && vs.length ? `<div class="onglets"><button type="button" data-dp="replier-tout" data-m="1">▸ Tout réduire</button><button type="button" data-dp="replier-tout" data-m="0">▾ Tout déplier</button></div>` : ''}</div>
       <div class="gp-boutons"><button type="button" class="btn discret" data-dp="etapes">Étapes (${es.length})…</button><button type="button" class="btn" data-dp="nouvelle-vague">＋ Vague</button>
         <button type="button" class="btn" data-dp="coller">＋ Sites…</button><button type="button" class="btn" data-dp="nouveau-site">＋ Site</button></div></div>`;
     if (!ss.length) return `${outils}${bloc('Sites', 0, vide('Aucun site. « ＋ Sites… » colle une liste (un site par ligne : numéro, puis nom), « ＋ Site » en ajoute un.'))}`;
@@ -111,17 +121,28 @@ export function installerDeploiement(c) {
       for (const v of vs) {
         const tous = ss.filter(s => s.vague_id === v.id), l = tous.filter(passe);
         if (filtre !== 'tous' && !l.length) continue;
-        const sup = tous.filter(s => s.statut === 'en_deploiement').length, dep = tous.filter(s => s.statut === 'deploye').length;
-        const parVague = es.filter(e => e.portee === 'vague' && !e.auto).map(e => { const x = cocheVague(v, e); return `<span class="dp-pv ${x ? 'ok' : ''}" title="${esc(e.libelle)}">${x ? '✓' : '○'} ${esc(e.libelle)}${x?.valeur ? ` · ${esc(x.valeur)}` : ''}</span>`; }).join('');
-        corps += bloc(`${esc(v.nom)}${v.cible ? ` <span class="aide dp-cible">· cible ${esc(courtD(v.cible))}</span>` : ''}`, tous.length,
-          `${parVague ? `<div class="dp-pv-ligne">${parVague}</div>` : ''}${l.length ? `<ul class="lignes">${l.map(s => ligneSite(s, es)).join('')}</ul>` : vide('Aucun site dans cette vague. Coche des sites dans « Sans vague », puis « Mettre dans une vague… ».')}`,
-          `<span class="aide">${sup} en déploiement · ${dep} déployé${dep > 1 ? 's' : ''}</span><button type="button" class="btn discret" data-dp="etape-vague" data-dpid="${v.id}" title="Cocher une étape pour tous les sites de la vague">✓ Étape pour la vague…</button><button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`);
+        const n = st => tous.filter(s => s.statut === st).length;
+        const kv = { af: n('a_faire'), sup: n('en_deploiement'), dep: n('deploye'), na: n('na') }; kv.vises = tous.length - kv.na;
+        const { sup, dep } = kv, reduit = replis.has(v.id);
+        const esV = es.filter(e => e.portee === 'vague' && !e.auto);
+        const parVague = esV.map(e => { const x = cocheVague(v, e); return `<span class="dp-pv ${x ? 'ok' : ''}" title="${esc(e.libelle)}">${x ? '✓' : '○'} ${esc(e.libelle)}${x?.valeur ? ` · ${esc(x.valeur)}` : ''}</span>`; }).join('');
+        const enRetard = v.cible && v.cible < aujourdhui() && kv.af > 0;
+        const titre = `${plier(v.id, reduit)}${esc(v.nom)}${v.cible ? ` <span class="aide dp-cible ${enRetard ? 'retard' : ''}">· cible ${esc(courtD(v.cible))}</span>` : ''}`;
+        // Vague réduite : une ligne de résumé à la place des sites.
+        const resume = `<div class="dp-resume" data-dp="replier" data-dpid="${esc(v.id)}" title="Déplier">${barre(kv)}<div class="dp-legende"><span>${pct(sup + dep, kv.vises)} % mis en service</span><span>${kv.af} à faire</span><span>${sup} en déploiement</span><span>${dep} déployé${dep > 1 ? 's' : ''}</span>${kv.na ? `<span>${kv.na} N/A</span>` : ''}${esV.length ? `<span>étapes de vague ${esV.filter(e => cocheVague(v, e)).length}/${esV.length}</span>` : ''}${enRetard ? '<span class="retard">cible dépassée</span>' : ''}${filtre !== 'tous' ? `<span>${l.length} pour ce filtre</span>` : ''}</div></div>`;
+        corps += bloc(titre, tous.length,
+          reduit ? resume : `${parVague ? `<div class="dp-pv-ligne">${parVague}</div>` : ''}${l.length ? `<ul class="lignes">${l.map(s => ligneSite(s, es)).join('')}</ul>` : vide('Aucun site dans cette vague. Coche des sites dans « Sans vague », puis « Mettre dans une vague… ».')}`,
+          reduit ? `<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`
+            : `<span class="aide">${sup} en déploiement · ${dep} déployé${dep > 1 ? 's' : ''}</span><button type="button" class="btn discret" data-dp="etape-vague" data-dpid="${v.id}" title="Cocher une étape pour tous les sites de la vague">✓ Étape pour la vague…</button><button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`,
+          reduit ? 'dp-reduit' : '');
       }
       const sans = ss.filter(s => !s.vague_id && s.statut !== 'na' && passe(s));
       if (sans.length) {
         const sel = choisis.get(p.id) || new Set();
         [...sel].forEach(id => { if (!sans.some(s => s.id === id)) sel.delete(id); });
-        corps += bloc('Sans vague', sans.length, `<div class="dp-selection"><span>${sel.size ? `${sel.size} site${sel.size > 1 ? 's' : ''} choisi${sel.size > 1 ? 's' : ''}` : 'Coche des sites pour les mettre dans une vague.'}</span>
+        const cleSans = 'sans:' + p.id;
+        if (replis.has(cleSans)) corps += bloc(`${plier(cleSans, true)}Sans vague`, sans.length, `<div class="dp-resume" data-dp="replier" data-dpid="${esc(cleSans)}" title="Déplier"><div class="dp-legende"><span>${sans.length} site${sans.length > 1 ? 's' : ''} à mettre dans une vague</span></div></div>`, '', 'dp-reduit');
+        else corps += bloc(`${plier(cleSans, false)}Sans vague`, sans.length, `<div class="dp-selection"><span>${sel.size ? `${sel.size} site${sel.size > 1 ? 's' : ''} choisi${sel.size > 1 ? 's' : ''}` : 'Coche des sites pour les mettre dans une vague.'}</span>
           <span class="gp-boutons"><button type="button" class="btn discret" data-dp="tout-cocher">${sel.size === sans.length ? 'Tout décocher' : 'Tout cocher'}</button><button type="button" class="btn ${sel.size ? 'primaire' : ''}" data-dp="assigner" ${sel.size ? '' : 'disabled'}>Mettre dans une vague…</button></span></div>
           <ul class="lignes">${sans.map(s => ligneSite(s, es, { caseACocher: true, sel })).join('')}</ul>`);
       }
@@ -153,6 +174,8 @@ export function installerDeploiement(c) {
     const H = {
       filtre: el => { S.filtres = { ...S.filtres, dpFiltre: el.dataset.f }; rendre(); },
       vue: el => { S.filtres = { ...S.filtres, dpVue: el.dataset.m }; rendre(); },
+      replier: el => { const k = el.dataset.dpid; replis.has(k) ? replis.delete(k) : replis.add(k); sauverReplis(); rendre(); },
+      'replier-tout': el => { const cles = [...vagues(p.id).map(x => x.id), 'sans:' + p.id]; cles.forEach(k => el.dataset.m === '1' ? replis.add(k) : replis.delete(k)); sauverReplis(); rendre(); },
       site: el => { const s = parId(S.depSites, el.dataset.dpid); if (s) ficheSite(s); },
       'nouveau-site': () => ficheSite({ projet_id: p.id, statut: 'a_faire' }),
       coller: () => collerSites(p),

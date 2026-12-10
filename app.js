@@ -23,6 +23,7 @@ import { installerLot24 } from './lot24.js'; // lot 24 : rapports du Centre
 import { installerLot25 } from './lot25.js'; // lot 25 : horaires (semaine type, exceptions, calendrier scolaire)
 import { installerGestion } from './gestion.js'; // lots 29-35 : gestion de projet complète
 import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiement par sites (onglet Déploiement)
+import { installerSst } from './sst.js'; // lot 38 : module SST (rondes, demandes, enquêtes, cadenassage, comité)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
@@ -40,7 +41,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -49,6 +50,7 @@ const MODULES = [
   { k: 'portefeuille', l: 'Portefeuille', g: 'Pilotage' }, // lot 35 : tous les projets actifs, santé sur 5 axes
   { k: 'reunions', l: 'Réunions', g: 'Pilotage' }, // lot 34 : séries, comptes rendus, modèles Plaud
   { k: 'actions', l: 'Actions', g: 'Pilotage' },
+  { k: 'sst', l: 'SST', g: 'Pilotage' }, // lot 38 : santé et sécurité (rondes, demandes, enquêtes, cadenassage, comité)
   { k: 'delegations', l: 'Délégations', g: 'Pilotage' },
   { k: 'engagements', l: 'Engagements', g: 'Pilotage' },
   { k: 'revue', l: 'Revue hebdo', g: 'Pilotage' },
@@ -146,6 +148,7 @@ const ICONES = {
   horaires: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   portefeuille: '<rect x="3" y="7" width="18" height="13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 7V4h6v3M3 12h18" fill="none" stroke="currentColor" stroke-width="2"/>',
   reunions: '<circle cx="7" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20v-2a4 4 0 0 1 8 0v2M13 20v-2a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2"/>',
+  sst: '<path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="2"/>',
   moins: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
 };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
@@ -234,6 +237,17 @@ async function charger() {
     depEtapes: sb.from('deploiement_etapes').select('*').then(r => r.error ? { data: null } : r),
     depSites: sb.from('deploiement_sites').select('*').then(r => r.error ? { data: null } : r),
     depCoches: sb.from('deploiement_coches').select('*').then(r => r.error ? { data: null } : r),
+    // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
+    sstSecteurs: sb.from('sst_secteurs').select('*').order('ordre').then(r => r.error ? { data: null } : r),
+    sstRondes: sb.from('sst_rondes').select('*').order('ordre').then(r => r.error ? { data: null } : r),
+    sstPassages: sb.from('sst_passages').select('*').order('debut', { ascending: false }).limit(3000).then(r => r.error ? { data: null } : r),
+    sstDemandes: sb.from('sst_demandes').select('*').order('cree_le', { ascending: false }).then(r => r.error ? { data: null } : r),
+    sstEnquetes: sb.from('sst_enquetes').select('*').order('date_evenement', { ascending: false }).then(r => r.error ? { data: null } : r),
+    sstFiches: sb.from('sst_fiches_cad').select('*').then(r => r.error ? { data: null } : r),
+    sstCads: sb.from('sst_cadenassages').select('*').order('debut', { ascending: false }).limit(3000).then(r => r.error ? { data: null } : r),
+    sstMembres: sb.from('sst_membres').select('*').then(r => r.error ? { data: null } : r),
+    sstReunions: sb.from('sst_reunions').select('*').order('date', { ascending: false }).then(r => r.error ? { data: null } : r),
+    sstDossiers: sb.from('sst_dossiers').select('*').then(r => r.error ? { data: null } : r),
   };
   const cles = Object.keys(tables);
   let res;
@@ -385,7 +399,7 @@ function rendre() {
   $('#deco').onclick = async () => { await sb.auth.signOut(); };
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues,
+  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues, ...SST.vues,
     reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); L25.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
@@ -2155,7 +2169,7 @@ M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens
 
 L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, dialogue, rafraichir, ouvert,
   rendre: () => rendre(), ouvrirAction, ouvrirPersonne, ficheNote: n => L9.ouvrirNote(n), ficheAchat: a => M.ficheAchat(a), meteo: () => METEO.donnees,
-  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources(), ...L25.sources(), ...G.sources()],
+  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources(), ...L25.sources(), ...G.sources(), ...SST.sources()],
   horaires: () => L25 }); // lot 25 : conflits avec les horaires, barre de charge selon mon horaire
 
 X = installerExtras({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
@@ -2199,6 +2213,7 @@ L24 = installerLot24({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 L25 = installerLot25({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, moiTransport: () => L.moi() });
 // Lots 29-35 : gestion de projet; lot 34 : réunions. Installés en dernier : ils s’appuient sur les autres modules.
 D = installerDeploiement({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, jourDate });
+SST = installerSst({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, fmtHeure, ouvrirAction, ouvrirPersonne }); // lot 38
 G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour,
   liste, ouvert, enRetard, triOuvert, ouvrirAction, ouvrirPersonne, carteProjet, PRIOS, STATUTS_PROJET, vueProjets,
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });

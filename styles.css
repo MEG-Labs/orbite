@@ -2091,6 +2091,13 @@ b.gp-r { min-width: 22px; height: 22px; font-size: 12px; cursor: default; }
 .dp-apercu { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 .dp-apercu .dp-barre { margin: 0; }
 .dp-trait { border-top: 1px solid var(--acier); }
+/* Lot 37 b : vagues repliables */
+.dp-plier { background: none; border: 0; padding: 0 8px 0 0; margin: 0; color: var(--brume); font: inherit; cursor: pointer; line-height: 1; }
+.dp-plier:hover { color: var(--orange-pale); }
+.dp-resume { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.dp-resume:hover { background: var(--coque-2); }
+.dp-resume .dp-barre { margin: 0; }
+.dp-resume .retard, .dp-cible.retard { color: var(--rouge); }
 /* Fiches : étapes à cocher */
 .dp-check { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; border: 1px solid var(--acier); }
 .dp-check li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 12px; border-bottom: 1px solid var(--acier); }
