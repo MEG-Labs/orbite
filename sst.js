@@ -358,7 +358,7 @@ export function installerSst(c) {
   const lienAction = d => { const a = d.action_id && parId(S.actions || [], d.action_id); return a ? `<button type="button" class="sst-lien" data-sst-action="${a.id}">→ ${esc(numero('actions', a) || 'Action')}</button>` : ''; };
   function ligneDemande(d) {
     const P = PRIO[d.priorite] || PRIO.moyenne, St = DST[d.statut] || DST.nouvelle, ret = enRetardD(d);
-    return `<div class="ligne sst-ligne" data-sst-act="ouvrir-demande" data-id="${d.id}"><span></span><div><div class="titre">${tkn(d.numero)} ${esc(d.titre)}</div><div class="meta">${pas(P.l, P.c)}${d.statut !== 'nouvelle' ? pas(St.l, St.c) : ''}${d.echeance ? `<span class="${ret ? 'retard' : ''}">${ret ? 'échue' : 'éch.'} ${fdc(d.echeance)}</span>` : ''}${d.responsable_id ? `<span>→ ${esc(nomP(d.responsable_id))}</span>` : ''}${lienAction(d)}</div></div><div class="droite">${esc(libSource(d))}</div></div>`;
+    return `<div class="ligne sst-ligne" data-sst-act="ouvrir-demande" data-sid="${d.id}"><span></span><div><div class="titre">${tkn(d.numero)} ${esc(d.titre)}</div><div class="meta">${pas(P.l, P.c)}${d.statut !== 'nouvelle' ? pas(St.l, St.c) : ''}${d.echeance ? `<span class="${ret ? 'retard' : ''}">${ret ? 'échue' : 'éch.'} ${fdc(d.echeance)}</span>` : ''}${d.responsable_id ? `<span>→ ${esc(nomP(d.responsable_id))}</span>` : ''}${lienAction(d)}</div></div><div class="droite">${esc(libSource(d))}</div></div>`;
   }
   function vueDemandes() {
     const f = F(), ty = ['tous', 'danger', 'mesure', 'epi'].includes(f.sstDty) ? f.sstDty : 'tous', st = f.sstDst === 'fermees' ? 'fermees' : f.sstDst === 'toutes' ? 'toutes' : 'ouvertes', q = (f.sstDq || '').toLowerCase();
@@ -427,7 +427,7 @@ export function installerSst(c) {
   /* ================= Enquêtes ================= */
   function ligneEnquete(e) {
     const G = GRAV[e.gravite] || GRAV.quasi, St = ENQ_ST[e.statut] || ENQ_ST.ouverte, mcs = (S.sstDemandes || []).filter(d => d.source_type === 'enquete' && d.source_id === e.id);
-    return `<div class="ligne sst-ligne" data-sst-det="enquete" data-id="${e.id}"><span></span><div><div class="titre">${tkn(e.numero)} ${esc(e.titre || 'Événement')}</div><div class="meta">${pas(G.l, G.c)}${pas(St.l, St.c)}${e.zone ? `<span>${esc(e.zone)}</span>` : ''}<span>${(e.faits || []).length} faits</span>${mcs.length ? `<span>${mcs.filter(d => !OUVERTE(d)).length}/${mcs.length} mesures réalisées</span>` : ''}</div></div><div class="droite">${fd(e.date_evenement)}</div></div>`;
+    return `<div class="ligne sst-ligne" data-sst-det="enquete" data-sid="${e.id}"><span></span><div><div class="titre">${tkn(e.numero)} ${esc(e.titre || 'Événement')}</div><div class="meta">${pas(G.l, G.c)}${pas(St.l, St.c)}${e.zone ? `<span>${esc(e.zone)}</span>` : ''}<span>${(e.faits || []).length} faits</span>${mcs.length ? `<span>${mcs.filter(d => !OUVERTE(d)).length}/${mcs.length} mesures réalisées</span>` : ''}</div></div><div class="droite">${fd(e.date_evenement)}</div></div>`;
   }
   function vueEnquetes() {
     const l = [...(S.sstEnquetes || [])].sort((a, b) => (b.date_evenement || '').localeCompare(a.date_evenement || ''));
@@ -602,7 +602,7 @@ export function installerSst(c) {
   const fiches = () => [...(S.sstFiches || [])].sort((a, b) => (a.actif === false) - (b.actif === false) || (a.equipement || '').localeCompare(b.equipement || '', 'fr'));
   function ligneCad(x) {
     const enc = x.statut !== 'termine', long = enc && heuresDepuis(x.debut) >= 24;
-    return `<div class="ligne sst-ligne" data-sst-det="cad" data-id="${x.id}"><span></span><div><div class="titre">${tkn(x.numero)} ${esc(x.equipement)}</div><div class="meta">${enc ? pas(`En cours · ${cadPoses(x).length} cadenas`, long ? 'crit' : 'att') : pas('Terminé', 'ok')}${x.secteur ? `<span>${esc(x.secteur)}</span>` : ''}<span>${esc(x.motif || '')}</span><span>${(x.cadenas || []).length} intervenant(s)</span>${x.responsable_id ? `<span>→ ${esc(nomP(x.responsable_id))}</span>` : ''}</div></div><div class="droite">${fdt(x.debut)}</div></div>`;
+    return `<div class="ligne sst-ligne" data-sst-det="cad" data-sid="${x.id}"><span></span><div><div class="titre">${tkn(x.numero)} ${esc(x.equipement)}</div><div class="meta">${enc ? pas(`En cours · ${cadPoses(x).length} cadenas`, long ? 'crit' : 'att') : pas('Terminé', 'ok')}${x.secteur ? `<span>${esc(x.secteur)}</span>` : ''}<span>${esc(x.motif || '')}</span><span>${(x.cadenas || []).length} intervenant(s)</span>${x.responsable_id ? `<span>→ ${esc(nomP(x.responsable_id))}</span>` : ''}</div></div><div class="droite">${fdt(x.debut)}</div></div>`;
   }
   function vueCadenassage() {
     const f = F(), sous = ['cours', 'registre', 'fiches'].includes(f.sstCad) ? f.sstCad : 'cours', q = (f.sstCq || '').toLowerCase();
@@ -755,8 +755,8 @@ export function installerSst(c) {
     const tete = `<div class="outils">${onglets('sstCom', [['reunions', 'Réunions'], ['dossiers', 'Dossiers en cours', dOuv.length]], sous)}<span class="sst-ressort"></span>${sous === 'dossiers' ? '<button class="btn" data-sst-act="nouv-dossier">＋ Nouveau dossier</button>' : ''}<button class="btn primaire" data-sst-act="nouv-reunion">＋ Convoquer une réunion</button></div>`;
     if (!membres().length) return kpis + tete + bloc('Membres du comité', 0, vide('Ajoute d’abord les membres du comité dans Configuration › Comité (fiches Parties prenantes).'));
     if (sous === 'dossiers') { const all = f.sstDossTous === '1', liste = (S.sstDossiers || []).filter(d => all || d.statut !== 'ferme').sort((a, b) => (a.statut === 'ferme') - (b.statut === 'ferme') || (a.ordre ?? 0) - (b.ordre ?? 0));
-      return kpis + tete + bloc('Dossiers', liste.length, liste.length ? liste.map(d => { const ls = dernierSuivi(d); return `<div class="ligne sst-ligne" data-sst-act="modif-dossier" data-id="${d.id}"><span></span><div><div class="titre">${esc(d.titre)}</div><div class="meta">${d.statut === 'ferme' ? pas('Fermé', 'ok') : pas('En cours', 'info')}${d.responsable_id ? `<span>→ ${esc(nomP(d.responsable_id))}</span>` : ''}${(d.points || []).length ? `<span>${d.points.length} point(s) à suivre</span>` : ''}${ls ? `<span>Dernier suivi ${fdc(ls.date)} : ${esc(ls.note.slice(0, 90))}${ls.note.length > 90 ? '…' : ''}</span>` : ''}</div></div><div class="droite"></div></div>`; }).join('') : vide('Aucun dossier. Les dossiers ouverts sont repris à chaque réunion, au point « Suivi des dossiers en cours ».'), `<button class="btn discret" data-sst-f="sstDossTous" data-v="${all ? '0' : '1'}">${all ? 'Masquer les fermés' : 'Voir aussi les fermés'}</button>`); }
-    return kpis + tete + bloc('Réunions', l.length, l.length ? l.map(r => `<div class="ligne sst-ligne" data-sst-det="reunion" data-id="${r.id}"><span></span><div><div class="titre">${tkn(r.numero)} ${esc(titreReunion(r))}</div><div class="meta">${r.lieu ? `<span>${esc(r.lieu)}</span>` : ''}<span>${odj(r).length} points à l’ordre du jour</span></div></div><div class="droite">${r.statut === 'cloturee' ? pas('Procès-verbal clôturé', 'ok') : r.date < t ? pas('PV à compléter', 'att') : pas('Convoquée', 'info')}</div></div>`).join('') : vide('Aucune réunion. Convoque une réunion : l’ordre du jour standard est créé, avec le bilan des cas de SST et les dossiers en cours.'));
+      return kpis + tete + bloc('Dossiers', liste.length, liste.length ? liste.map(d => { const ls = dernierSuivi(d); return `<div class="ligne sst-ligne" data-sst-act="modif-dossier" data-sid="${d.id}"><span></span><div><div class="titre">${esc(d.titre)}</div><div class="meta">${d.statut === 'ferme' ? pas('Fermé', 'ok') : pas('En cours', 'info')}${d.responsable_id ? `<span>→ ${esc(nomP(d.responsable_id))}</span>` : ''}${(d.points || []).length ? `<span>${d.points.length} point(s) à suivre</span>` : ''}${ls ? `<span>Dernier suivi ${fdc(ls.date)} : ${esc(ls.note.slice(0, 90))}${ls.note.length > 90 ? '…' : ''}</span>` : ''}</div></div><div class="droite"></div></div>`; }).join('') : vide('Aucun dossier. Les dossiers ouverts sont repris à chaque réunion, au point « Suivi des dossiers en cours ».'), `<button class="btn discret" data-sst-f="sstDossTous" data-v="${all ? '0' : '1'}">${all ? 'Masquer les fermés' : 'Voir aussi les fermés'}</button>`); }
+    return kpis + tete + bloc('Réunions', l.length, l.length ? l.map(r => `<div class="ligne sst-ligne" data-sst-det="reunion" data-sid="${r.id}"><span></span><div><div class="titre">${tkn(r.numero)} ${esc(titreReunion(r))}</div><div class="meta">${r.lieu ? `<span>${esc(r.lieu)}</span>` : ''}<span>${odj(r).length} points à l’ordre du jour</span></div></div><div class="droite">${r.statut === 'cloturee' ? pas('Procès-verbal clôturé', 'ok') : r.date < t ? pas('PV à compléter', 'att') : pas('Convoquée', 'info')}</div></div>`).join('') : vide('Aucune réunion. Convoque une réunion : l’ordre du jour standard est créé, avec le bilan des cas de SST et les dossiers en cours.'));
   }
   function ouvrirReunion(r0) {
     const nouveau = !r0, r = r0 || { date: plusJours(aujourdhui(), 7), heure: '13:30', lieu: (reunions()[0]?.prochaine_lieu || reunions()[0]?.lieu || ''), convoque_ids: membres().map(m => m.personne_id), periode_debut: '', periode_fin: '' };
@@ -972,7 +972,7 @@ export function installerSst(c) {
     v.querySelectorAll('[data-sst-onglet]').forEach(b => b.onclick = () => { S.sstPresent = false; aller(b.dataset.sstOnglet); });
     v.querySelectorAll('[data-sst-retour]').forEach(b => b.onclick = () => { S.sstPresent = false; aller(b.dataset.sstRetour); });
     v.querySelectorAll('[data-sst-f]').forEach(b => b.onclick = () => { S.filtres = { ...F(), [b.dataset.sstF]: b.dataset.v }; rendre(); });
-    v.querySelectorAll('[data-sst-det]').forEach(b => b.onclick = () => aller(F().sstOnglet === 'tournee' ? 'rondes' : (F().sstOnglet || 'tableau'), { k: b.dataset.sstDet, id: b.dataset.id }));
+    v.querySelectorAll('[data-sst-det]').forEach(b => b.onclick = () => aller(F().sstOnglet === 'tournee' ? 'rondes' : (F().sstOnglet || 'tableau'), { k: b.dataset.sstDet, id: b.dataset.id || b.dataset.sid }));
     v.querySelectorAll('[data-sst-action]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const a = parId(S.actions, b.dataset.sstAction); if (a) c.ouvrirAction(a); });
     v.querySelectorAll('[data-sst-pers]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const p = parId(S.personnes, b.dataset.sstPers); if (p) c.ouvrirPersonne(p); });
     v.querySelectorAll('[data-sst-toc]').forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById('sstPt' + a.dataset.sstToc)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -997,7 +997,7 @@ export function installerSst(c) {
     v.querySelectorAll('[data-sst-act]').forEach(b => b.onclick = ev => { ev.stopPropagation(); agir(b); });
   }
   async function agir(b) {
-    const a = b.dataset.sstAct, id = b.dataset.id, t = T();
+    const a = b.dataset.sstAct, id = b.dataset.id || b.dataset.sid, t = T(); // data-sid sur les .ligne : app.js réserve .ligne[data-id] aux actions
     const D = t.draft;
     switch (a) {
       case 'tournee': S.sstTour = { phase: 'setup' }; return aller('tournee');
