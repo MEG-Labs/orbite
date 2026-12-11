@@ -1,24 +1,22 @@
 // ORBITE · Lot 38 : module SST (santé et sécurité du travail) (migration supabase/migrations/20261214_sst.sql).
 //
-//   Onglets : Tableau de bord · Rondes (Liste / Calendrier / Historique) · Demandes · Enquêtes · Cadenassage · Comité · Configuration.
-//   Tournée d’inspection plein écran (téléphone ou tablette), section par section, enregistrée au fur et à mesure.
+//   Onglets : Tableau de bord · Demandes · Enquêtes · Cadenassage · Comité · Configuration.
+//   Les rondes d’inspection ne se font pas dans ORBITE (retirées le 11 déc. 2026); les tables sst_rondes / sst_passages
+//   restent dans la base, inutilisées.
 //
-//   Numéros attribués par la base (AAAA = année) : RND passage de ronde · SD situation dangereuse · MC mesure corrective ·
+//   Numéros attribués par la base (AAAA = année) : SD situation dangereuse · MC mesure corrective ·
 //   EPI demande d’EPI · ENQ enquête · CAD cadenassage · CSS réunion du comité.
 //
 //   Liens avec le reste d’ORBITE (règles de la base) :
 //     - chaque demande SD / MC / EPI crée une Action liée (échéance selon la priorité : 1 / 7 / 30 / 60 jours);
 //       terminer l’Action complète la demande, et inversement;
-//     - chaque ronde active a une Action « Ronde · … » à son échéance (Agenda, 7 prochains jours, rappels);
-//       la cocher dans Actions = passage « sans détail »; l’annuler = sauter cette fois;
 //     - les personnes (inspecteurs, membres du comité, personnes impliquées, intervenants) sont des fiches Parties prenantes.
 //
-//   Aucune donnée de site dans ce fichier : rondes, secteurs, fiches et membres vivent dans Supabase.
+//   Aucune donnée de site dans ce fichier : secteurs, fiches et membres vivent dans Supabase.
 //   Sans la migration, actif() est faux : le module affiche la marche à suivre.
 
 import { numero } from './tickets.js'; // lot 22 : numéro des actions liées (TCH-0412)
 
-const FREQ = { hebdomadaire: { l: 'Hebdomadaire', j: 7 }, mensuelle: { l: 'Mensuelle', m: 1 }, trimestrielle: { l: 'Trimestrielle', m: 3 }, semestrielle: { l: 'Semestrielle', m: 6 }, annuelle: { l: 'Annuelle', m: 12 } };
 const GRAV = { quasi: { l: 'Quasi-accident', c: 'info' }, materiel: { l: 'Dommages matériels', c: 'info' }, ps: { l: 'Premiers soins', c: 'att' }, sm: { l: 'Soins médicaux', c: 'att' },
   asa: { l: 'Accident sans arrêt', c: 'att' }, at: { l: 'Assignation temporaire', c: 'crit' }, aaa: { l: 'Accident avec arrêt', c: 'crit' } };
 const ENQ_ST = { ouverte: { l: 'Ouverte', c: 'att' }, analyse: { l: 'Analyse en cours', c: 'info' }, mesures: { l: 'Mesures en cours', c: 'info' }, fermee: { l: 'Fermée', c: 'ok' } };
@@ -26,7 +24,7 @@ const DTYPE = { danger: { l: 'Situation dangereuse', p: 'SD', c: 'crit' }, mesur
 const DST = { nouvelle: { l: 'Nouvelle', c: '' }, en_cours: { l: 'En cours', c: 'info' }, en_attente: { l: 'En attente', c: 'att' }, completee: { l: 'Complétée', c: 'ok' }, annulee: { l: 'Annulée', c: '' } };
 const PRIO = { critique: { l: 'Critique', c: 'crit', j: 1 }, haute: { l: 'Haute', c: 'att', j: 7 }, moyenne: { l: 'Moyenne', c: 'info', j: 30 }, basse: { l: 'Basse', c: '', j: 60 } };
 const NIVEAU = { elimination: 'Élimination', substitution: 'Substitution', ingenierie: 'Contrôle d’ingénierie', administratif: 'Mesure administrative', epi: 'EPI' };
-const SRC = { manuel: 'Saisie directe', ronde: 'Ronde', enquete: 'Enquête', comite: 'Comité SST' };
+const SRC = { manuel: 'Saisie directe', ronde: 'Ronde (ancienne)', enquete: 'Enquête', comite: 'Comité SST' };
 const EPI_ART = ['Bottes de sécurité', 'Gants', 'Lunettes de sécurité', 'Veste haute visibilité', 'Casque', 'Protection auditive', 'Manteau d’hiver haute visibilité', 'Autre'];
 const ENERGIES = { electrique: 'Électrique', pneumatique: 'Pneumatique', hydraulique: 'Hydraulique', mecanique: 'Mécanique (pièces en mouvement)', gravitationnelle: 'Gravitationnelle (charge suspendue)',
   thermique: 'Thermique', chimique: 'Chimique', residuelle: 'Énergie résiduelle (ressorts, condensateurs)' };
@@ -35,19 +33,17 @@ const PARTIE = { employeur: 'Employeur', travailleurs: 'Travailleurs', externe: 
 const PRES = { present: { l: 'Présent', c: 'p' }, absent: { l: 'Absent', c: 'a' }, excuse: { l: 'Excusé', c: 'e' } };
 const ODJ_KINDS = { std: 'Point de séance', pv: 'Procès-verbal', cas: 'Cas de SST', dossiers: 'Dossiers en cours', point: 'Nouveau point', alarme: 'Exercices d’alarme', divers: 'Questions diverses', prochaine: 'Prochaine rencontre' };
 const REPORTABLE = ['point', 'divers', 'alarme'];
-const ONGLETS = [['tableau', 'Tableau de bord'], ['rondes', 'Rondes'], ['demandes', 'Demandes'], ['enquetes', 'Enquêtes'], ['cadenassage', 'Cadenassage'], ['comite', 'Comité'], ['config', 'Configuration']];
+const ONGLETS = [['tableau', 'Tableau de bord'], ['demandes', 'Demandes'], ['enquetes', 'Enquêtes'], ['cadenassage', 'Cadenassage'], ['comite', 'Comité'], ['config', 'Configuration']];
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const MSG_MIGRATION = 'Le module SST demande sa migration Supabase : exécute <b>supabase/migrations/20261214_sst.sql</b> dans Supabase › SQL Editor, puis recharge ORBITE. Ensuite, ajoute tes rondes et secteurs dans SST › Configuration (ou charge-les par ton script SQL).';
-const CLE_FILE = 'orbite-sst-file'; // sections de tournée pas encore envoyées (hors réseau)
+const MSG_MIGRATION = 'Le module SST demande sa migration Supabase : exécute <b>supabase/migrations/20261214_sst.sql</b> dans Supabase › SQL Editor, puis recharge ORBITE. Ensuite, ajoute tes secteurs et les membres du comité dans SST › Configuration.';
 
 export function installerSst(c) {
   const { sb, S, esc, toast, parId, dialogue, rafraichir, aujourdhui, plusJours } = c;
   const rendre = () => c.rendre();
-  const TABLES = ['sstSecteurs', 'sstRondes', 'sstPassages', 'sstDemandes', 'sstEnquetes', 'sstFiches', 'sstCads', 'sstMembres', 'sstReunions', 'sstDossiers'];
+  const TABLES = ['sstSecteurs', 'sstDemandes', 'sstEnquetes', 'sstFiches', 'sstCads', 'sstMembres', 'sstReunions', 'sstDossiers'];
   const actif = () => TABLES.every(k => Array.isArray(S[k]));
   const F = () => S.filtres || (S.filtres = {});
-  const T = () => S.sstTour || (S.sstTour = { phase: 'setup' });
 
   /* ================= Utilitaires ================= */
   const fd = d => { if (!d) return '—'; const [y, m, j] = String(d).slice(0, 10).split('-').map(Number); return `${j} ${MOIS[m - 1]} ${y}`; };
@@ -55,13 +51,10 @@ export function installerSst(c) {
   const fdt = iso => { if (!iso) return '—'; const x = new Date(iso); return `${fd(c.cleJour(x))} ${c.fmtHeure.format(x)}`; };
   const hh = t => t ? String(t).slice(0, 5).replace(':', ' h ') : '';
   const ecart = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
-  const plusMois = (d, m) => { const [y, mo, j] = d.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + m, 1, 12)); const der = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0, 12)).getUTCDate(); t.setUTCDate(Math.min(j, der)); return t.toISOString().slice(0, 10); };
-  const plusPeriode = (d, f) => { const x = FREQ[f] || FREQ.mensuelle; return x.j ? plusJours(d, x.j) : plusMois(d, x.m); };
   const dansPeriode = (d, a, b) => !!d && d.slice(0, 10) >= a && d.slice(0, 10) <= b;
   const pas = (txt, cls = '') => `<span class="pastille ${cls ? 'sst-' + cls : ''}">${esc(txt)}</span>`;
   const tkn = n => n ? `<span class="tk" translate="no">${esc(n)}</span>` : '';
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  const pluriel = u => { u = String(u || 'emplacement'); return /[sx]$/.test(u) ? u : u + 's'; };
   const OUVERTE = d => !['completee', 'annulee'].includes(d.statut);
   const enRetardD = d => OUVERTE(d) && d.echeance && d.echeance < aujourdhui();
   const erreur = e => { const m = (e?.message || String(e)).replace(/^.*?ERROR:\s*/, ''); toast('Échec : ' + m); return false; };
@@ -104,31 +97,6 @@ export function installerSst(c) {
   }
   const optSecteurs = val => { const l = (S.sstSecteurs || []).filter(z => z.actif !== false).sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(z => z.nom); if (val && !l.includes(val)) l.push(val); return `<option value="">—</option>` + l.map(z => `<option ${z === val ? 'selected' : ''}>${esc(z)}</option>`).join(''); };
 
-  /* ================= Rondes : calculs ================= */
-  const rondes = () => [...(S.sstRondes || [])].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || a.nom.localeCompare(b.nom, 'fr'));
-  const rondesActives = () => rondes().filter(r => r.actif !== false);
-  const ronde = id => parId(S.sstRondes || [], id);
-  const sections = r => (r?.sections || []).map(s => ({ ...s, points: Array.isArray(s.points) ? s.points : [], items: Array.isArray(s.items) ? s.items : [] }));
-  const secPts = s => (s.points || []).reduce((n, p) => n + (p.q || 1), 0);
-  const rondePts = r => sections(r).reduce((n, s) => n + secPts(s), 0);
-  const secNC = s => (s.items || []).filter(i => i.r === 'NC').length + (s.nc || []).length;
-  const passNC = x => Object.values(x.secteurs || {}).reduce((n, s) => n + secNC(s), 0);
-  const passFaits = x => Object.values(x.secteurs || {}).filter(s => s.fait).length;
-  const terminees = () => (S.sstPassages || []).filter(x => x.statut === 'terminee');
-  const dernier = rid => terminees().filter(x => x.ronde_id === rid && x.date).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
-  const derniereDate = r => { const a = dernier(r.id)?.date || null, b = r.reprise || null; return a && b ? (a > b ? a : b) : (a || b); };
-  const echeance = r => { const l = derniereDate(r); return l ? plusPeriode(l, r.frequence) : null; };
-  const enCours = rid => (S.sstPassages || []).filter(x => x.ronde_id === rid && x.statut === 'en_cours').sort((a, b) => (b.debut || '').localeCompare(a.debut || ''))[0] || null;
-  function etat(r) {
-    const t = aujourdhui(), due = echeance(r); let s;
-    if (!due) s = { k: 'jamais', l: 'Jamais faite', c: 'crit' };
-    else if (due < t) s = { k: 'retard', l: `En retard ${ecart(due, t)} j`, c: 'crit' };
-    else if (ecart(t, due) <= (r.frequence === 'hebdomadaire' ? 2 : 7)) s = { k: 'bientot', l: due === t ? 'Due aujourd’hui' : `À faire ${fdc(due)}`, c: 'att' };
-    else s = { k: 'ok', l: `À jour · ${fdc(due)}`, c: 'ok' };
-    s.due = due; s.cur = enCours(r.id); return s;
-  }
-  const enRetardR = () => rondesActives().filter(r => ['retard', 'jamais'].includes(etat(r).k));
-  const listeNC = x => { const r = ronde(x.ronde_id); const out = []; sections(r).forEach(s => { const res = x.secteurs?.[s.id]; if (!res) return; (res.items || []).forEach(i => { if (i.r === 'NC') out.push({ sec: s.nom, l: i.q, note: i.note }); }); (res.nc || []).forEach(n => out.push({ sec: s.nom, l: n.l, note: n.note })); }); return out; };
   const derniereLTA = () => { const l = (S.sstEnquetes || []).filter(e => e.gravite === 'aaa' && e.date_evenement).map(e => e.date_evenement).sort(); return l.length ? l[l.length - 1] : null; };
   const derniereLTAenq = () => (S.sstEnquetes || []).filter(e => e.gravite === 'aaa').sort((a, b) => (b.date_evenement || '').localeCompare(a.date_evenement || ''))[0];
   const cadEnCours = () => (S.sstCads || []).filter(x => x.statut !== 'termine');
@@ -137,216 +105,43 @@ export function installerSst(c) {
 
   /* ================= Vue principale ================= */
   function vueSst(v) {
-    const tete = `<div class="entete-vue"><div><h1>Santé et sécurité</h1><p class="sous-titre">Rondes d’inspection, événements, demandes, cadenassage et comité.</p></div></div>`;
+    const tete = `<div class="entete-vue"><div><h1>Santé et sécurité</h1><p class="sous-titre">Événements et enquêtes, demandes, cadenassage et comité.</p></div></div>`;
     if (!actif()) { v.innerHTML = tete + bloc('Module SST', null, vide(MSG_MIGRATION)); return; }
     const f = F();
-    if (f.sstOnglet === 'tournee') { v.innerHTML = vueTournee(); brancher(v); return; }
     const o = ONGLETS.some(([k]) => k === f.sstOnglet) ? f.sstOnglet : 'tableau';
-    const nb = { rondes: enRetardR().length, demandes: (S.sstDemandes || []).filter(d => OUVERTE(d) && (d.priorite === 'critique' || enRetardD(d))).length, cadenassage: cadEnCours().length };
+    const nb = { demandes: (S.sstDemandes || []).filter(d => OUVERTE(d) && (d.priorite === 'critique' || enRetardD(d))).length, cadenassage: cadEnCours().length };
     const det = f.sstDet;
-    const corps = det ? ({ passage: vuePassage, enquete: vueEnquete, cad: vueCad, reunion: vueReunion }[det.k] || (() => ''))(det.id)
-      : ({ tableau: vueTableau, rondes: vueRondes, demandes: vueDemandes, enquetes: vueEnquetes, cadenassage: vueCadenassage, comite: vueComite, config: vueConfig }[o])();
+    const corps = det ? ({ enquete: vueEnquete, cad: vueCad, reunion: vueReunion }[det.k] || (() => ''))(det.id)
+      : ({ tableau: vueTableau, demandes: vueDemandes, enquetes: vueEnquetes, cadenassage: vueCadenassage, comite: vueComite, config: vueConfig }[o])();
     v.innerHTML = (S.sstPresent ? '' : tete + `<nav class="sst-onglets" aria-label="Sections SST">${ONGLETS.map(([k, l]) => `<button type="button" data-sst-onglet="${k}" ${o === k ? 'aria-current="page"' : ''}>${l}${nb[k] ? ` <span class="n">${nb[k]}</span>` : ''}</button>`).join('')}</nav>`) + corps;
     brancher(v);
   }
 
   /* ================= Tableau de bord ================= */
   function vueTableau() {
-    const t = aujourdhui(), rs = rondesActives().map(r => ({ r, s: etat(r) }));
-    const late = rs.filter(x => ['retard', 'jamais'].includes(x.s.k));
+    const t = aujourdhui();
     const dem = S.sstDemandes || [], ouv = dem.filter(OUVERTE), urg = ouv.filter(d => d.priorite === 'critique' || enRetardD(d));
     const mcRet = ouv.filter(d => d.type === 'mesure' && enRetardD(d));
-    const enqOuv = (S.sstEnquetes || []).filter(e => e.statut !== 'fermee');
+    const enqOuv = (S.sstEnquetes || []).filter(e => e.statut !== 'fermee').sort((a, b) => (b.date_evenement || '').localeCompare(a.date_evenement || ''));
     const lta = derniereLTA(), jours = lta ? ecart(lta, t) : null, ltaE = derniereLTAenq();
-    const aFaire = rs.filter(x => x.s.k !== 'ok' || x.s.cur).sort((a, b) => (a.s.due || '0').localeCompare(b.s.due || '0'));
     const listeUrg = ouv.filter(d => d.priorite === 'critique' || d.priorite === 'haute' || enRetardD(d)).sort((a, b) => (a.echeance || '9').localeCompare(b.echeance || '9')).slice(0, 8);
-    const mois = []; { const [y, m] = t.split('-').map(Number); for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(y, m - 1 - i, 1, 12)); mois.push(d.toISOString().slice(0, 7)); } }
-    const conf = mois.map(k => { let n = 0, ok = 0; terminees().filter(x => (x.date || '').startsWith(k)).forEach(x => Object.values(x.secteurs || {}).forEach(s => { if (!s.fait) return; n++; if (!secNC(s)) ok++; })); return { k, n, p: n ? Math.round(ok / n * 100) : null }; });
     const cads = cadEnCours();
-    return `<div class="outils"><button class="btn" data-sst-act="tournee">▶ Tournée d’inspection</button><button class="btn" data-sst-act="nouv-demande" data-type="danger">＋ Signaler une situation</button><button class="btn primaire" data-sst-act="nouv-enquete">＋ Déclarer un événement</button></div>
+    const proch = (S.sstReunions || []).filter(r => r.statut !== 'cloturee' && r.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+    return `<div class="outils"><button class="btn" data-sst-act="nouv-demande" data-type="danger">＋ Signaler une situation</button><button class="btn primaire" data-sst-act="nouv-enquete">＋ Déclarer un événement</button></div>
     <div class="sst-kpis">
       <div class="sst-kpi heros"><span>Jours sans accident avec arrêt</span><strong>${jours ?? '—'}</strong><small>${lta ? `Dernier : ${fd(lta)}${ltaE?.numero ? ' · ' + esc(ltaE.numero) : ''}` : 'Aucun accident avec arrêt enregistré'}</small></div>
-      <div class="sst-kpi ${late.length ? 'crit' : 'ok'}"><span>Rondes en retard</span><strong>${late.length}</strong><small>sur ${rs.length} ronde${rs.length > 1 ? 's' : ''} active${rs.length > 1 ? 's' : ''}</small></div>
       <div class="sst-kpi ${urg.length ? 'att' : 'ok'}"><span>Demandes ouvertes</span><strong>${ouv.length}</strong><small>${urg.length ? `dont ${urg.length} critique${urg.length > 1 ? 's' : ''} ou échue${urg.length > 1 ? 's' : ''}` : 'aucune urgente'}</small></div>
       <div class="sst-kpi ${mcRet.length ? 'crit' : 'ok'}"><span>Mesures en retard</span><strong>${mcRet.length}</strong><small>échéance dépassée</small></div>
       <div class="sst-kpi ${enqOuv.length ? 'att' : 'ok'}"><span>Enquêtes ouvertes</span><strong>${enqOuv.length}</strong><small>${enqOuv.length ? esc(ENQ_ST[enqOuv[0].statut]?.l.toLowerCase() || '') : 'aucune'}</small></div>
+      <div class="sst-kpi"><span>Prochain comité</span><strong class="moyen">${proch ? fd(proch.date) : '—'}</strong><small>${proch ? esc([proch.numero, proch.lieu].filter(Boolean).join(' · ')) : 'aucun convoqué'}</small></div>
     </div>
     <div class="grille"><div class="sst-pile">
-      ${bloc('Rondes à faire', aFaire.length, aFaire.length ? tableRondes(aFaire, true) : vide(rs.length ? 'Toutes les rondes sont à jour.' : 'Aucune ronde. Ajoute-les dans Configuration.'), `<button class="btn discret" data-sst-onglet="rondes">Toutes</button>`)}
-      ${bloc('Conformité des sections · 6 mois', null, `<div class="sst-barres">${conf.map(x => `<div title="${x.n} section(s) inspectée(s)"><b>${x.p === null ? '—' : x.p + ' %'}</b><i class="${x.p !== null && x.p < 85 ? 'bas' : ''}" style="height:${x.p === null ? 2 : Math.max(4, x.p * .8)}%"></i>${MOIS[+x.k.slice(5) - 1]}</div>`).join('')}</div>`, '<span class="aide">% des sections inspectées sans non-conformité</span>')}
-      ${cads.length ? bloc('Cadenassages en cours', cads.length, cads.map(ligneCad).join(''), `<button class="btn discret" data-sst-onglet="cadenassage">Registre</button>`, 'signal') : ''}
+      ${bloc('Demandes urgentes', listeUrg.length, listeUrg.length ? listeUrg.map(ligneDemande).join('') : vide('Aucune demande critique, haute ou échue.'), `<button class="btn discret" data-sst-onglet="demandes">Toutes</button>`)}
+      ${bloc('Enquêtes ouvertes', enqOuv.length, enqOuv.length ? enqOuv.slice(0, 6).map(ligneEnquete).join('') : vide('Aucune enquête ouverte.'), `<button class="btn discret" data-sst-onglet="enquetes">Toutes</button>`)}
     </div>
-    ${bloc('Demandes urgentes', listeUrg.length, listeUrg.length ? listeUrg.map(ligneDemande).join('') : vide('Aucune demande critique, haute ou échue.'), `<button class="btn discret" data-sst-onglet="demandes">Toutes</button>`)}
+    ${cads.length ? bloc('Cadenassages en cours', cads.length, cads.map(ligneCad).join(''), `<button class="btn discret" data-sst-onglet="cadenassage">Registre</button>`, 'signal') : bloc('Cadenassages en cours', 0, vide('Aucun cadenassage en cours.'), `<button class="btn discret" data-sst-onglet="cadenassage">Registre</button>`)}
     </div>`;
   }
-  function tableRondes(liste, court = false) {
-    return `<div class="sst-defile"><table class="sst-table"><thead><tr><th>Ronde</th>${court ? '' : '<th>Fréquence</th>'}<th>Dernière</th><th>Prochaine</th><th>État</th><th></th></tr></thead><tbody>${liste.map(({ r, s }) => {
-      const cur = s.cur, n = sections(r).length;
-      return `<tr><td><b>${esc(r.court || r.nom)}</b><br><small class="aide">${cur ? `En cours : ${passFaits(cur)} / ${n} sections` : `${rondePts(r) ? rondePts(r) + ' ' + esc(pluriel(r.unite)) + ' · ' : ''}${n} section${n > 1 ? 's' : ''}`}</small>${cur ? `<div class="sst-avance" style="width:140px;margin-top:4px"><i style="width:${Math.round(passFaits(cur) / Math.max(1, n) * 100)}%"></i></div>` : ''}</td>
-      ${court ? '' : `<td>${esc(FREQ[r.frequence]?.l || '')}</td>`}<td class="n">${derniereDate(r) ? fdc(derniereDate(r)) : '—'}</td><td class="n ${s.k === 'retard' ? 'rouge' : ''}">${s.due ? fdc(s.due) : '—'}</td>
-      <td>${cur ? pas(`En cours ${passFaits(cur)}/${n}`, 'info') : pas(s.l, s.c)}</td><td class="d"><button class="btn" data-sst-act="demarrer" data-id="${r.id}">${cur ? 'Reprendre' : 'Démarrer'}</button></td></tr>`;
-    }).join('')}</tbody></table></div>`;
-  }
-
-  /* ================= Rondes ================= */
-  function vueRondes() {
-    const f = F(), sous = ['liste', 'calendrier', 'historique'].includes(f.sstRondes) ? f.sstRondes : 'liste';
-    const tete = `<div class="outils">${onglets('sstRondes', [['liste', 'Liste'], ['calendrier', 'Calendrier'], ['historique', 'Historique']], sous)}<span class="sst-ressort"></span>${sous === 'historique' ? '<button class="btn" data-sst-act="export-passages">Exporter (CSV)</button>' : ''}<button class="btn primaire" data-sst-act="tournee">▶ Tournée d’inspection</button></div>`;
-    if (sous === 'calendrier') return tete + vueCalendrier();
-    if (sous === 'historique') return tete + vueHistorique();
-    const rs = rondesActives().map(r => ({ r, s: etat(r) }));
-    return tete + bloc('Rondes actives', rs.length, rs.length ? tableRondes(rs) : vide('Aucune ronde active. Ajoute tes rondes dans l’onglet Configuration.'))
-      + `<p class="aide">Chaque ronde active a une action « Ronde · … » à son échéance (Agenda, accueil). La cocher dans Actions la note comme faite sans détail; l’annuler saute cette fois.</p>`;
-  }
-  function vueCalendrier() {
-    const f = F(), t = aujourdhui(), mois = /^\d{4}-\d{2}$/.test(f.sstMois || '') ? f.sstMois : t.slice(0, 7);
-    const [y, m] = mois.split('-').map(Number), prem = `${mois}-01`, nbj = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const dec = (new Date(prem + 'T12:00:00Z').getUTCDay() + 6) % 7; // lundi = 0
-    // Échéances : chaque ronde active, projetée sur le mois (plusieurs fois si hebdomadaire).
-    const ev = {}; const ajoute = (d, h) => { (ev[d] = ev[d] || []).push(h); };
-    const fin = `${mois}-${String(nbj).padStart(2, '0')}`;
-    rondesActives().forEach(r => { let d = echeance(r) || t; let n = 0; while (d <= fin && n++ < 60) { if (d >= prem) ajoute(d, `<button type="button" class="sst-cal-ev ${d < t ? 'rouge' : ''}" data-sst-act="demarrer" data-id="${r.id}">◆ ${esc(r.court || r.nom)}</button>`); d = plusPeriode(d, r.frequence); } });
-    terminees().filter(x => dansPeriode(x.date, prem, fin)).forEach(x => ajoute(x.date, `<button type="button" class="sst-cal-ev fait" data-sst-det="passage" data-id="${x.id}">✓ ${esc(ronde(x.ronde_id)?.court || ronde(x.ronde_id)?.nom || 'Ronde')}</button>`));
-    (S.sstDemandes || []).filter(d => OUVERTE(d) && dansPeriode(d.echeance, prem, fin)).forEach(d => ajoute(d.echeance, `<button type="button" class="sst-cal-ev dem" data-sst-act="ouvrir-demande" data-id="${d.id}">${esc(d.numero)}</button>`));
-    const cases = [...Array(dec)].map(() => '<div class="sst-cal-j vide"></div>').join('') + [...Array(nbj)].map((_, i) => { const d = `${mois}-${String(i + 1).padStart(2, '0')}`; return `<div class="sst-cal-j ${d === t ? 'auj' : ''}"><span class="no">${i + 1}</span>${(ev[d] || []).join('')}</div>`; }).join('');
-    const prec = plusMois(prem, -1).slice(0, 7), suiv = plusMois(prem, 1).slice(0, 7);
-    return `<div class="outils"><button class="btn" data-sst-f="sstMois" data-v="${prec}">‹</button><b class="sst-mois">${MOIS_LONG[m - 1]} ${y}</b><button class="btn" data-sst-f="sstMois" data-v="${suiv}">›</button><button class="btn discret" data-sst-f="sstMois" data-v="${t.slice(0, 7)}">Ce mois-ci</button></div>
-      <div class="sst-cal"><div class="sst-cal-t">lun.</div><div class="sst-cal-t">mar.</div><div class="sst-cal-t">mer.</div><div class="sst-cal-t">jeu.</div><div class="sst-cal-t">ven.</div><div class="sst-cal-t">sam.</div><div class="sst-cal-t">dim.</div>${cases}</div>
-      <p class="aide">◆ échéance de ronde · ✓ ronde faite · numéro : échéance d’une demande ouverte.</p>`;
-  }
-  function vueHistorique() {
-    const l = [...(S.sstPassages || [])].sort((a, b) => (b.date || b.debut || '').localeCompare(a.date || a.debut || ''));
-    return bloc('Passages', l.length, l.length ? `<div class="sst-defile"><table class="sst-table"><thead><tr><th>N°</th><th>Ronde</th><th>Date</th><th>Sections</th><th>Non-conf.</th><th>Inspecteurs</th><th>Statut</th></tr></thead><tbody>${l.map(x => { const r = ronde(x.ronde_id); return `<tr class="cliquable" data-sst-det="passage" data-id="${x.id}"><td class="n">${esc(x.numero || '')}</td><td>${esc(r?.court || r?.nom || 'Ronde retirée')}</td><td class="n">${fd(x.date || x.debut)}</td><td class="n">${x.sans_detail ? '—' : `${passFaits(x)} / ${sections(r).length}`}</td><td class="n ${passNC(x) ? 'rouge' : ''}">${x.sans_detail ? '—' : passNC(x)}</td><td>${esc(noms(x.inspecteur_ids))}</td><td>${x.statut === 'terminee' ? pas(x.sans_detail ? 'Faite (sans détail)' : passNC(x) ? 'Non conforme' : 'Conforme', x.sans_detail ? '' : passNC(x) ? 'crit' : 'ok') : x.statut === 'en_cours' ? pas('En cours', 'info') : pas('Abandonnée')}</td></tr>`; }).join('')}</tbody></table></div>` : vide('Aucun passage pour l’instant.'));
-  }
-  function vuePassage(id) {
-    const x = parId(S.sstPassages || [], id); const retour = `<div class="outils"><button class="btn discret" data-sst-retour="rondes">‹ Rondes</button></div>`;
-    if (!x) return retour + vide('Passage introuvable.');
-    const r = ronde(x.ronde_id), ncs = listeNC(x), mcs = (S.sstDemandes || []).filter(d => d.source_type === 'ronde' && d.source_id === x.id);
-    return retour + `<div class="entete-vue"><div><h1>${tkn(x.numero)} ${esc(r?.nom || 'Ronde')}</h1><p class="sous-titre">${fd(x.date || x.debut)} · ${esc(noms(x.inspecteur_ids))}${x.fin ? ' · terminée ' + fdt(x.fin) : ''}</p></div>
-      <div class="boutons">${x.statut === 'en_cours' ? `<button class="btn" data-sst-act="abandonner" data-id="${x.id}">Abandonner</button><button class="btn primaire" data-sst-act="demarrer" data-id="${x.ronde_id}">Reprendre</button>` : ''}<button class="btn danger" data-sst-act="suppr-passage" data-id="${x.id}">Supprimer</button></div></div>
-      ${x.sans_detail ? bloc('Passage sans détail', null, vide(esc(x.commentaires || 'Marquée faite depuis Actions.'))) : `
-      ${bloc('Sections', sections(r).length, `<div class="sst-defile"><table class="sst-table"><thead><tr><th>Section</th><th>Résultat</th><th>Non-conformités</th><th>Commentaire</th></tr></thead><tbody>${sections(r).map(s => { const res = x.secteurs?.[s.id]; return `<tr><td>${esc(s.nom)}</td><td>${res?.fait ? (secNC(res) ? pas('Non conforme', 'crit') : pas('Conforme', 'ok')) : pas('Non inspectée')}</td><td class="n">${res?.fait ? secNC(res) : '—'}</td><td>${esc(res?.com || '')}</td></tr>`; }).join('')}</tbody></table></div>`)}
-      ${bloc('Non-conformités', ncs.length, ncs.length ? `<ol class="sst-ol">${ncs.map(n => `<li><b>${esc(n.sec)}</b> › ${esc(n.l)}${n.note ? ` — ${esc(n.note)}` : ''}</li>`).join('')}</ol>` : vide('Aucune.'), ncs.length ? `<button class="btn" data-sst-act="nouv-demande" data-type="mesure" data-source="ronde" data-source-id="${x.id}">＋ Mesure corrective</button>` : '')}
-      ${mcs.length ? bloc('Mesures correctives', mcs.length, mcs.map(ligneDemande).join('')) : ''}
-      ${x.commentaires ? bloc('Commentaires', null, `<p class="sst-texte">${esc(x.commentaires)}</p>`) : ''}`}`;
-  }
-
-  /* ================= Tournée d’inspection ================= */
-  const tourRonde = () => ronde(T().rondeId);
-  const tourPassage = () => parId(S.sstPassages || [], T().passageId);
-  function premiereAFaire(r, x) { const i = sections(r).findIndex(s => !x?.secteurs?.[s.id]?.fait); return i < 0 ? 0 : i; }
-  function chargerBrouillon() {
-    const t = T(), r = tourRonde(), sec = r && sections(r)[t.i]; if (!sec) { t.draft = null; return; }
-    const sv = tourPassage()?.secteurs?.[sec.id];
-    t.draft = { secId: sec.id, items: sec.items.map((q, k) => { const s = sv?.items?.[k]; const meme = s && s.q === q; return { q, r: meme ? s.r : null, note: meme ? (s.note || '') : '' }; }),
-      nc: Object.fromEntries((sv?.nc || []).filter(n => sec.points.some(p => p.l === n.l)).map(n => [n.l, n.note || ''])), com: sv?.com || '' };
-  }
-  async function demarrer(rid, inspecteurs) {
-    const r = ronde(rid); if (!r) return;
-    if (!sections(r).length) { toast('Cette ronde n’a aucune section : complète-la dans Configuration.'); return; }
-    let x = enCours(rid);
-    if (!x) {
-      const ids = inspecteurs || (moiId() ? [moiId()] : []);
-      const data = await ecrire(sb.from('sst_passages').insert({ ronde_id: rid, statut: 'en_cours', inspecteur_ids: ids }).select('*').single());
-      if (!data) return; x = data; S.sstPassages.push(x);
-    }
-    S.sstTour = { phase: 'run', rondeId: rid, passageId: x.id, i: premiereAFaire(r, x), draft: null, mc: true, com: x.commentaires || '' };
-    chargerBrouillon(); aller('tournee'); veille();
-  }
-  function choisirRonde(rid) {
-    const r = ronde(rid); if (enCours(rid)) return demarrer(rid);
-    const d = dialogue(`<form><div class="tete-d"><h2>Démarrer : ${esc(r.court || r.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
-      <div class="corps"><div class="champ large"><span>Inspecteurs (Parties prenantes)</span>${choixPersonnes('insp', moiId() ? [moiId()] : [])}</div>
-      <p class="aide champ large">${sections(r).length} sections · ${rondePts(r)} ${esc(pluriel(r.unite))}. Chaque section est enregistrée dès qu’elle est terminée : la ronde peut se faire en plusieurs fois.</p></div>
-      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">▶ Commencer</button></div></form>`,
-    async fd => { const ids = await lirePersonnes(fd, 'insp'); d.close(); demarrer(rid, ids); return false; });
-    brancherChoix(d);
-  }
-  function vueTournee() {
-    const t = T();
-    const barre = (titre, extra = '', boutons = '') => `<div class="sst-tbar"><div class="sst-tbar-h"><b>${esc(titre)}</b><span class="sst-ressort"></span>${boutons}<button class="btn" data-sst-act="tour-quitter">Quitter</button></div>${extra}</div>`;
-    if (t.phase === 'setup' || !tourRonde()) {
-      const rs = rondesActives();
-      return barre('Tournée d’inspection') + `<div class="sst-tcorps"><h2 class="sst-gros">Choisir une ronde</h2><div class="sst-rpick">${rs.map(r => { const s = etat(r), cur = s.cur; return `<button type="button" data-sst-act="choisir" data-id="${r.id}"><span>${cur ? pas(`En cours · ${passFaits(cur)}/${sections(r).length}`, 'info') : pas(s.l, s.c)} ${pas(FREQ[r.frequence]?.l || '')}</span><span class="n">${esc(r.court || r.nom)}</span><span class="aide">${sections(r).length} sections · ${rondePts(r)} ${esc(pluriel(r.unite))}${s.due ? ' · due ' + fd(s.due) : ''}</span></button>`; }).join('') || vide('Aucune ronde active.')}</div></div>`;
-    }
-    const r = tourRonde(), x = tourPassage(), secs = sections(r);
-    if (!x) return barre(r.court || r.nom) + vide('Passage introuvable : il a peut-être été abandonné.');
-    const fait = passFaits(x), tot = secs.length;
-    const prog = `<div class="sst-avance"><i style="width:${Math.round(fait / Math.max(1, tot) * 100)}%"></i></div><small class="aide">${esc(x.numero || '')} · ${fait} / ${tot} sections</small>`;
-    if (t.phase === 'fin' || t.phase === 'fini') {
-      const ncs = listeNC(x), reste = secs.filter(s => !x.secteurs?.[s.id]?.fait);
-      if (t.phase === 'fini') return barre(r.court || r.nom) + `<div class="sst-tcorps"><h2 class="sst-gros">Ronde terminée</h2><div class="sst-kpis deux"><div class="sst-kpi ok"><span>Sections inspectées</span><strong>${fait}/${tot}</strong></div><div class="sst-kpi ${ncs.length ? 'crit' : 'ok'}"><span>Non-conformités</span><strong>${ncs.length}</strong><small>${t.nbMc ? t.nbMc + ' mesure(s) corrective(s) créée(s)' : ''}</small></div></div>
-        <div class="sst-gros-boutons"><button class="btn primaire" data-sst-act="tour-setup">Autre ronde</button><button class="btn" data-sst-act="tour-rapport" data-id="${x.id}">Voir le rapport</button></div></div>`;
-      return barre(r.court || r.nom, prog) + `<div class="sst-tcorps"><h2 class="sst-gros">Terminer la ronde</h2>
-        <div class="sst-kpis deux"><div class="sst-kpi ${reste.length ? 'att' : 'ok'}"><span>Sections inspectées</span><strong>${fait}/${tot}</strong><small>${reste.length ? reste.length + ' non inspectée(s)' : 'ronde complète'}</small></div><div class="sst-kpi ${ncs.length ? 'crit' : 'ok'}"><span>Non-conformités</span><strong>${ncs.length}</strong></div></div>
-        ${reste.length ? `<div class="bloc signal"><div class="vide">Sections non inspectées : ${esc(reste.map(s => s.nom).join(' · '))}. Elles seront notées non faites; la ronde comptera comme faite pour l’échéance.</div></div>` : ''}
-        ${ncs.length ? bloc('Non-conformités', ncs.length, `<ol class="sst-ol">${ncs.map(n => `<li><b>${esc(n.sec)}</b> › ${esc(n.l)}${n.note ? ` — ${esc(n.note)}` : ''}</li>`).join('')}</ol>`) + `<label class="champ case"><input type="checkbox" id="sstTourMc" ${t.mc ? 'checked' : ''}><span>Créer une mesure corrective par non-conformité (priorité haute, échéance 7 jours, Action dans ORBITE)</span></label>` : ''}
-        <label class="champ"><span>Commentaires généraux</span><textarea id="sstTourCom">${esc(t.com || '')}</textarea></label>
-        <div class="sst-gros-boutons"><button class="btn" data-sst-act="tour-retour">‹ Retour à la ronde</button><span class="sst-ressort"></span><button class="btn primaire" data-sst-act="tour-terminer">✓ Terminer la ronde</button></div></div>`;
-    }
-    const sec = secs[t.i], D = t.draft, sv = x.secteurs?.[sec.id];
-    const ncPts = Object.keys(D.nc), ncIt = D.items.filter(i => i.r === 'NC').length, nFait = D.items.filter(i => i.r).length;
-    const tousOk = nFait === D.items.length && !ncIt && !ncPts.length;
-    const liste = `<aside class="sst-tliste">${secs.map((s, k) => { const res = x.secteurs?.[s.id]; const st = res?.fait ? (secNC(res) ? 'nc' : 'ok') : ''; return `<button type="button" class="sst-arret" data-sst-act="tour-aller" data-k="${k}" aria-current="${k === t.i}"><span class="st ${st}">${st === 'ok' ? '✓' : st === 'nc' ? '!' : k + 1}</span><span><b>${esc(s.nom)}</b><small class="aide">${secPts(s) ? secPts(s) + ' ' + esc(pluriel(r.unite)) + ' · ' : ''}${s.items.length} vérif.</small></span></button>`; }).join('')}</aside>`;
-    return barre(r.court || r.nom, prog, `<button class="btn" data-sst-act="tour-fin">Terminer la ronde</button>`) + `<div class="sst-tour">${liste}<div class="sst-tcarte">
-      <div class="sst-point"><span class="gros">${String(t.i + 1).padStart(2, '0')}/${String(tot).padStart(2, '0')}</span><div><b>${esc(sec.nom)}</b><br><small class="aide">${esc(r.nom)}${secPts(sec) ? ' · ' + secPts(sec) + ' ' + esc(pluriel(r.unite)) : ''}</small></div><span class="sst-ressort"></span>${sv?.fait ? pas('Déjà enregistrée', secNC(sv) ? 'crit' : 'ok') : pas('À inspecter', 'att')}</div>
-      ${sec.points.length ? `<div class="bloc"><header><h2>Emplacements</h2><span class="aide">Touche un emplacement non conforme ou absent</span></header><div class="sst-pts">${sec.points.map((p, k) => `<button type="button" data-sst-act="tour-pt" data-k="${k}" class="${D.nc[p.l] !== undefined ? 'nc' : ''}" aria-pressed="${D.nc[p.l] !== undefined}">${D.nc[p.l] !== undefined ? '<b>!</b> ' : ''}${esc(p.l)}${(p.q || 1) > 1 ? ` <i>×${p.q}</i>` : ''}</button>`).join('')}</div>
-        ${sec.points.map((p, k) => D.nc[p.l] !== undefined ? `<label class="champ sst-ncnote"><span>Non-conformité — ${esc(p.l)}</span><input data-sst-pnote="${k}" id="sstPn${k}" value="${esc(D.nc[p.l])}" placeholder="Décrire le problème (obligatoire)"></label>` : '').join('')}</div>` : ''}
-      <div class="sst-ligne-b"><button class="btn" data-sst-act="tour-toutc">✓ Tout conforme</button><span class="aide">${nFait}/${D.items.length} vérifications${ncIt + ncPts.length ? ` · <b class="rouge">${ncIt + ncPts.length} non-conformité${ncIt + ncPts.length > 1 ? 's' : ''}</b>` : ''}</span></div>
-      ${D.items.map((it, k) => `<div class="sst-q ${it.r === 'NC' ? 'nc' : ''}"><p>${esc(it.q)}</p><div class="sst-tri" role="group" aria-label="Vérification ${k + 1}">${['C', 'NC', 'NA'].map(v => `<button type="button" class="${v === 'C' ? 'c' : v === 'NC' ? 'nc' : 'so'}" data-sst-act="tour-r" data-k="${k}" data-v="${v}" aria-pressed="${it.r === v}">${v === 'NA' ? 'S.O.' : v}</button>`).join('')}</div>
-        ${it.r === 'NC' ? `<input data-sst-inote="${k}" id="sstIn${k}" value="${esc(it.note)}" placeholder="Décrire la non-conformité (obligatoire)">` : ''}</div>`).join('')}
-      ${tousOk ? `<div class="sst-tout-ok">✓ ${secPts(sec) ? `Les ${secPts(sec)} ${esc(pluriel(r.unite))} sont présents et conformes.` : 'Section conforme.'}</div>` : ''}
-      <label class="champ"><span>Commentaires</span><textarea data-sst-com>${esc(D.com)}</textarea></label>
-      <div class="sst-gros-boutons collant"><button class="btn" data-sst-act="tour-passer">Passer</button><span class="sst-ressort"></span><button class="btn primaire" data-sst-act="tour-enreg">✓ Enregistrer la section</button></div>
-    </div></div>`;
-  }
-  function tourSuivante() { const t = T(), r = tourRonde(), x = tourPassage(), n = sections(r).length; for (let k = 1; k <= n; k++) { const j = (t.i + k) % n; if (!x?.secteurs?.[sections(r)[j].id]?.fait) { t.i = j; chargerBrouillon(); return true; } } return false; }
-  // File hors réseau : dernière version complète des sections de chaque passage.
-  const lireFile = () => { try { return JSON.parse(localStorage.getItem(CLE_FILE) || '{}'); } catch { return {}; } };
-  const ecrireFile = f => { try { localStorage.setItem(CLE_FILE, JSON.stringify(f)); } catch { } };
-  async function viderFile() {
-    const f = lireFile(); let n = 0;
-    for (const [id, secteurs] of Object.entries(f)) { const { error } = await sb.from('sst_passages').update({ secteurs, nb_nc: Object.values(secteurs).reduce((a, s) => a + secNC(s), 0) }).eq('id', id); if (!error) { delete f[id]; n++; } }
-    ecrireFile(f); if (n) toast(`Tournée : ${n} passage(s) envoyé(s) au retour du réseau.`);
-  }
-  window.addEventListener('online', () => { if (Object.keys(lireFile()).length) viderFile(); });
-  async function enregistrerSection(bouton) {
-    const t = T(), r = tourRonde(), x = tourPassage(), sec = sections(r)[t.i], D = t.draft;
-    const manque = D.items.findIndex(i => !i.r); if (manque >= 0) { toast(`La vérification ${manque + 1} n’a pas de résultat.`); return; }
-    const sansNote = D.items.findIndex(i => i.r === 'NC' && !i.note.trim()); if (sansNote >= 0) { toast(`Décris la non-conformité de la vérification ${sansNote + 1}.`); document.getElementById('sstIn' + sansNote)?.focus(); return; }
-    const pk = sec.points.findIndex(p => D.nc[p.l] !== undefined && !String(D.nc[p.l]).trim()); if (pk >= 0) { toast(`Décris la non-conformité de « ${sec.points[pk].l} ».`); document.getElementById('sstPn' + pk)?.focus(); return; }
-    const res = { nom: sec.nom, ordre: t.i, fait: true, items: D.items.map(i => ({ q: i.q, r: i.r, note: i.note.trim() })), nc: sec.points.filter(p => D.nc[p.l] !== undefined).map(p => ({ l: p.l, note: String(D.nc[p.l]).trim() })), com: D.com.trim(), le: new Date().toISOString() };
-    const secteurs = { ...(x.secteurs || {}), [sec.id]: res }, nb = Object.values(secteurs).reduce((a, s) => a + secNC(s), 0);
-    bouton.disabled = true;
-    const { error } = await sb.from('sst_passages').update({ secteurs, nb_nc: nb }).eq('id', x.id);
-    if (error) {
-      if (!navigator.onLine || /fetch|network|load failed/i.test(error.message || '')) { const f = lireFile(); f[x.id] = secteurs; ecrireFile(f); toast('Hors réseau : section gardée sur l’appareil, envoyée au retour du réseau.'); }
-      else { bouton.disabled = false; return erreur(error); }
-    } else toast(secNC(res) ? `Section enregistrée · ${secNC(res)} non-conformité(s)` : 'Section enregistrée · conforme');
-    x.secteurs = secteurs; x.nb_nc = nb;
-    if (!tourSuivante()) t.phase = 'fin';
-    rendre(); window.scrollTo(0, 0);
-  }
-  async function terminerRonde(bouton) {
-    const t = T(), r = tourRonde(), x = tourPassage(); if (!x) return;
-    if (Object.keys(lireFile()).length) await viderFile();
-    t.com = document.getElementById('sstTourCom')?.value || t.com || ''; t.mc = !!document.getElementById('sstTourMc')?.checked;
-    const ncs = listeNC(x), reste = sections(r).filter(s => !x.secteurs?.[s.id]?.fait).map(s => s.nom);
-    bouton.disabled = true;
-    const ok = await ecrire(sb.from('sst_passages').update({ statut: 'terminee', fin: new Date().toISOString(), date: aujourdhui(), nb_nc: ncs.length, non_faits: reste, commentaires: String(t.com).trim() || null }).eq('id', x.id));
-    if (!ok) { bouton.disabled = false; return; }
-    let nbMc = 0;
-    if (ncs.length && t.mc) {
-      const lignes = ncs.map(n => { const titre = `${r.court || r.nom} — ${n.sec} — ${n.l}`; return { type: 'mesure', titre: titre.length > 200 ? titre.slice(0, 197) + '…' : titre, description: n.note || null, priorite: 'haute', echeance: plusJours(aujourdhui(), 7), source_type: 'ronde', source_id: x.id }; });
-      const { error } = await sb.from('sst_demandes').insert(lignes); if (error) erreur(error); else nbMc = lignes.length;
-    }
-    toast(ncs.length ? `Ronde terminée · ${ncs.length} non-conformité(s)` : 'Ronde terminée · conforme');
-    t.phase = 'fini'; t.nbMc = nbMc; lacher(); await rafraichir();
-  }
-  let verrou = null; // écran allumé pendant la tournée
-  async function veille() { try { if (navigator.wakeLock && !verrou) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch { } }
-  const lacher = () => { try { verrou?.release(); } catch { } verrou = null; };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.vue === 'sst' && F().sstOnglet === 'tournee' && T().phase === 'run') veille(); });
 
   /* ================= Demandes ================= */
   const libSource = d => {
@@ -727,15 +522,6 @@ export function installerSst(c) {
     [...(S.sstCads || [])].sort((a, b) => (b.debut || '').localeCompare(a.debut || '')).forEach(x => ((x.cadenas || []).length ? x.cadenas : [{}]).forEach(k => L.push([x.numero, x.equipement, x.code || '', x.secteur || '', x.motif || '', x.travaux || '', nomP(x.responsable_id), fx(x.debut), fx(x.fin), x.statut === 'termine' ? 'Terminé' : 'En cours', k.nom || '', k.numero || '', fx(k.pose), fx(k.retire), k.force ? `${k.force.motif} (autorisé par ${k.force.autorise})` : '', x.verif?.fait ? `${fx(x.verif.le)} ${x.verif.methode || ''}`.trim() : '', x.remise ? fx(x.remise.le) : ''])));
     telecharger(`registre-cadenassage-${aujourdhui()}.csv`, csv(L));
   }
-  function exporterPassages() {
-    const L = [['N°', 'Ronde', 'Date', 'Statut', 'Section', 'Résultat', 'Vérification ou emplacement', 'Non-conformité', 'Commentaire', 'Inspecteurs']];
-    [...(S.sstPassages || [])].sort((a, b) => (b.date || b.debut || '').localeCompare(a.date || a.debut || '')).forEach(x => { const r = ronde(x.ronde_id), base = [x.numero, r?.nom || '', x.date || '', x.statut];
-      const secs = sections(r).filter(s => x.secteurs?.[s.id]); if (!secs.length) { L.push([...base, '', x.sans_detail ? 'Sans détail' : '', '', '', x.commentaires || '', noms(x.inspecteur_ids)]); return; }
-      secs.forEach(s => { const res = x.secteurs[s.id]; const ncs = [...(res.items || []).filter(i => i.r === 'NC').map(i => [i.q, i.note]), ...(res.nc || []).map(n => [n.l, n.note])];
-        if (!ncs.length) L.push([...base, s.nom, 'Conforme', '', '', res.com || '', noms(x.inspecteur_ids)]); else ncs.forEach(([q, n]) => L.push([...base, s.nom, 'Non conforme', q, n || '', res.com || '', noms(x.inspecteur_ids)])); }); });
-    telecharger(`historique-rondes-${aujourdhui()}.csv`, csv(L));
-  }
-
   /* ================= Comité SST ================= */
   const odjDefaut = () => [['std', 'Ouverture de la séance'], ['std', 'Adoption de l’ordre du jour'], ['pv', 'Approbation du procès-verbal de la dernière rencontre'], ['cas', 'Suivi des cas de SST'],
     ['dossiers', 'Suivi des dossiers en cours'], ['divers', 'Questions diverses'], ['prochaine', 'Date et lieu de la prochaine rencontre'], ['std', 'Clôture de la séance']].map(([kind, titre]) => ({ id: 'p' + uid().slice(0, 7), kind, titre, points: [], notes: '', decisions: '' }));
@@ -790,10 +576,9 @@ export function installerSst(c) {
   }
   function bilan(a, b) {
     const ev = (S.sstEnquetes || []).filter(e => dansPeriode(e.date_evenement, a, b)).sort((x, y) => (x.date_evenement || '').localeCompare(y.date_evenement || ''));
-    const pass = terminees().filter(x => dansPeriode(x.date, a, b)); let n = 0, ok = 0; pass.forEach(x => Object.values(x.secteurs || {}).forEach(s => { if (!s.fait) return; n++; if (!secNC(s)) ok++; }));
     const dem = S.sstDemandes || [];
     const parG = {}; ev.forEach(e => { parG[e.gravite] = (parG[e.gravite] || 0) + 1; });
-    return { ev, pass, nc: pass.filter(x => passNC(x) > 0), recues: dem.filter(d => dansPeriode(d.cree_le, a, b)), fermees: dem.filter(d => d.statut === 'completee' && dansPeriode(d.complete_le, a, b)), retard: dem.filter(enRetardD), parG, conf: n ? Math.round(ok / n * 100) : null };
+    return { ev, recues: dem.filter(d => dansPeriode(d.cree_le, a, b)), fermees: dem.filter(d => d.statut === 'completee' && dansPeriode(d.complete_le, a, b)), retard: dem.filter(enRetardD), parG };
   }
   function corpsPoint(r, p, i) {
     const lecture = r.statut === 'cloturee', per = periode(r); let auto = '';
@@ -805,9 +590,9 @@ export function installerSst(c) {
     if (p.kind === 'cas') {
       const B = bilan(per.a, per.b), lta = derniereLTA();
       const mcO = (S.sstDemandes || []).filter(d => d.type === 'mesure' && OUVERTE(d)).sort((a, b) => enRetardD(b) - enRetardD(a) || (a.echeance || '9').localeCompare(b.echeance || '9'));
-      auto = `<p class="aide">Période du ${fd(per.a)} au ${fd(per.b)}</p><div class="sst-kpis quatre"><div class="sst-kpi"><span>Jours sans accident avec arrêt</span><strong>${lta ? ecart(lta, aujourdhui()) : '—'}</strong></div><div class="sst-kpi ${B.ev.length ? 'att' : 'ok'}"><span>Événements</span><strong>${B.ev.length}</strong><small>${Object.entries(B.parG).map(([k, n]) => `${n} ${GRAV[k]?.l.toLowerCase()}`).join(' · ') || 'aucun'}</small></div><div class="sst-kpi"><span>Rondes réalisées</span><strong>${B.pass.length}</strong><small>${B.conf === null ? '—' : B.conf + ' % des sections conformes'}</small></div><div class="sst-kpi ${B.retard.length ? 'crit' : ''}"><span>Demandes en retard</span><strong>${B.retard.length}</strong><small>${B.recues.length} reçue(s) · ${B.fermees.length} complétée(s)</small></div></div>
+      auto = `<p class="aide">Période du ${fd(per.a)} au ${fd(per.b)}</p><div class="sst-kpis quatre"><div class="sst-kpi"><span>Jours sans accident avec arrêt</span><strong>${lta ? ecart(lta, aujourdhui()) : '—'}</strong></div><div class="sst-kpi ${B.ev.length ? 'att' : 'ok'}"><span>Événements</span><strong>${B.ev.length}</strong><small>${Object.entries(B.parG).map(([k, n]) => `${n} ${GRAV[k]?.l.toLowerCase()}`).join(' · ') || 'aucun'}</small></div><div class="sst-kpi"><span>Demandes reçues</span><strong>${B.recues.length}</strong><small>${B.fermees.length} complétée(s) durant la période</small></div><div class="sst-kpi ${B.retard.length ? 'crit' : ''}"><span>Demandes en retard</span><strong>${B.retard.length}</strong><small>échéance dépassée</small></div></div>
         ${B.ev.length ? B.ev.map(ligneEnquete).join('') : ''}
-        ${B.nc.length ? `<details class="sst-guide"><summary>Non-conformités relevées aux rondes (${B.nc.reduce((n, x) => n + passNC(x), 0)})</summary><ol class="sst-ol">${B.nc.flatMap(x => listeNC(x).map(n => `<li>${esc(ronde(x.ronde_id)?.court || '')} › ${esc(n.sec)} › ${esc(n.l)}${n.note ? ' — ' + esc(n.note) : ''}</li>`)).join('')}</ol></details>` : ''}
+
         <div class="sst-sous-t"><b>Mesures correctives ouvertes</b> <span class="aide">${mcO.length} · ${mcO.filter(enRetardD).length} en retard</span></div>
         ${mcO.map(d => { const mine = d.suivis?.[r.id], prev = dernierSuivi(d, r.id); return `<div class="sst-dossier ${enRetardD(d) ? 'retard' : ''}"><div class="sst-ligne-b">${tkn(d.numero)}<b>${esc(d.titre)}</b><span class="sst-ressort"></span><button type="button" class="btn discret" data-sst-act="ouvrir-demande" data-id="${d.id}">Ouvrir</button></div><div class="meta">${esc(libSource(d))} · → ${esc(d.responsable_id ? nomP(d.responsable_id) : 'responsable à désigner')} · échéance ${fd(d.echeance)} ${enRetardD(d) ? pas('En retard', 'crit') : ''}</div>${prev ? `<p class="aide">Dernier avancement (${fd(prev.date)}) : ${esc(prev.note)}</p>` : ''}<textarea data-sst-msuivi="${d.id}" placeholder="Où en est cette mesure?" ${lecture ? 'disabled' : ''}>${esc(mine?.note || '')}</textarea></div>`; }).join('') || '<p class="aide">Aucune mesure corrective ouverte.</p>'}`;
     }
@@ -884,58 +669,13 @@ export function installerSst(c) {
 
   /* ================= Configuration ================= */
   function vueConfig() {
-    const f = F(), sous = ['rondes', 'secteurs', 'comite'].includes(f.sstCfg) ? f.sstCfg : 'rondes';
-    const tete = `<div class="outils">${onglets('sstCfg', [['rondes', 'Rondes'], ['secteurs', 'Secteurs'], ['comite', 'Comité et réglages']], sous)}<span class="sst-ressort"></span>${sous === 'rondes' ? '<button class="btn primaire" data-sst-act="nouv-ronde">＋ Nouvelle ronde</button>' : sous === 'secteurs' ? '<button class="btn primaire" data-sst-act="nouv-secteur">＋ Secteur</button>' : '<button class="btn primaire" data-sst-act="nouv-membre">＋ Membre</button>'}</div>`;
+    const f = F(), sous = f.sstCfg === 'comite' ? 'comite' : 'secteurs';
+    const tete = `<div class="outils">${onglets('sstCfg', [['secteurs', 'Secteurs'], ['comite', 'Comité et réglages']], sous)}<span class="sst-ressort"></span>${sous === 'secteurs' ? '<button class="btn primaire" data-sst-act="nouv-secteur">＋ Secteur</button>' : '<button class="btn primaire" data-sst-act="nouv-membre">＋ Membre</button>'}</div>`;
     if (sous === 'secteurs') { const l = [...(S.sstSecteurs || [])].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
       return tete + bloc('Secteurs', l.length, l.length ? `<div class="sst-defile"><table class="sst-table"><thead><tr><th>Ordre</th><th>Secteur</th><th>État</th><th></th></tr></thead><tbody>${l.map((z, i) => `<tr class="${z.actif === false ? 'pale' : ''}"><td class="n">${i + 1}</td><td>${esc(z.nom)}</td><td>${z.actif === false ? pas('Inactif') : pas('Actif', 'ok')}</td><td class="d"><button class="btn discret" data-sst-act="secteur-bouger" data-id="${z.id}" data-d="-1" aria-label="Monter">↑</button><button class="btn discret" data-sst-act="secteur-bouger" data-id="${z.id}" data-d="1" aria-label="Descendre">↓</button><button class="btn discret" data-sst-act="modif-secteur" data-id="${z.id}">Modifier</button></td></tr>`).join('')}</tbody></table></div>` : vide('Aucun secteur. Les secteurs servent aux demandes, enquêtes et fiches de cadenassage.')); }
     if (sous === 'comite') { const l = [...(S.sstMembres || [])].sort((a, b) => (a.actif === false) - (b.actif === false) || (a.ordre ?? 0) - (b.ordre ?? 0));
-      return tete + bloc('Ma fiche', null, `<div class="sst-pad"><label class="champ"><span>Ta propre fiche dans Parties prenantes. Elle est proposée d’office comme inspecteur (tournées), enquêteur (enquêtes) et responsable (cadenassages). Laisse « — » si tu ne veux rien de proposé.</span><select data-sst-moi><option value="">—</option>${gens().map(p => `<option value="${p.id}" ${p.id === moiId() ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label></div>`)
+      return tete + bloc('Ma fiche', null, `<div class="sst-pad"><label class="champ"><span>Ta propre fiche dans Parties prenantes. Elle est proposée d’office comme enquêteur (enquêtes) et comme responsable et premier intervenant (cadenassages). Laisse « — » si tu ne veux rien de proposé.</span><select data-sst-moi><option value="">—</option>${gens().map(p => `<option value="${p.id}" ${p.id === moiId() ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label></div>`)
         + bloc('Membres du comité', l.length, l.length ? `<div class="sst-defile"><table class="sst-table"><thead><tr><th>Membre</th><th>Partie</th><th>Rôle</th><th>État</th><th></th></tr></thead><tbody>${l.map(m => `<tr class="${m.actif === false ? 'pale' : ''}"><td>${lienP(m.personne_id)}</td><td>${esc(PARTIE[m.partie] || '')}</td><td>${esc(m.role || '—')}</td><td>${m.actif === false ? pas('Inactif') : pas('Actif', 'ok')}</td><td class="d"><button class="btn discret" data-sst-act="modif-membre" data-id="${m.id}">Modifier</button></td></tr>`).join('')}</tbody></table></div>` : vide('Aucun membre. Chaque membre est une fiche Parties prenantes (ajout rapide si la personne n’existe pas).')); }
-    const l = rondes();
-    return tete + bloc('Rondes', l.length, l.length ? `<div class="sst-defile"><table class="sst-table"><thead><tr><th>Ronde</th><th>Fréquence</th><th>Référence</th><th>Sections</th><th>Points</th><th>Dernière hors ORBITE</th><th>État</th></tr></thead><tbody>${l.map(r => `<tr class="cliquable ${r.actif === false ? 'pale' : ''}" data-sst-act="modif-ronde" data-id="${r.id}"><td><b>${esc(r.nom)}</b>${r.court ? `<br><small class="aide">${esc(r.court)}</small>` : ''}</td><td>${esc(FREQ[r.frequence]?.l || '')}</td><td>${esc(r.reference || '—')}</td><td class="n">${sections(r).length}</td><td class="n">${rondePts(r)}</td><td class="n">${r.reprise ? fd(r.reprise) : '—'}</td><td>${r.actif === false ? pas('Inactive') : pas('Active', 'ok')}</td></tr>`).join('')}</tbody></table></div>` : vide('Aucune ronde. Crée une ronde ici, ou charge tes rondes par ton script SQL (hors dépôt).'));
-  }
-  const texteVersPoints = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = /^\(\s*x\s*(\d+)\s*\)\s*(.+)$/i.exec(x); return m ? { l: m[2].trim(), q: +m[1] } : { l: x }; });
-  const pointsVersTexte = pts => (pts || []).map(p => (p.q || 1) > 1 ? `(x${p.q}) ${p.l}` : p.l).join('\n');
-  function ouvrirRonde(r0) {
-    const nouveau = !r0, r = r0 || { nom: '', court: '', frequence: 'mensuelle', reference: '', unite: 'emplacement', actif: true, ordre: (S.sstRondes || []).length, sections: [], reprise: null };
-    const secs = sections(r).map(s => ({ ...s }));
-    const d = dialogue(`<form class="sst-large"><div class="tete-d"><h2>${nouveau ? 'Nouvelle ronde' : esc(r.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
-      <div class="corps">
-        <label class="champ large"><span>Nom</span><input name="nom" required value="${esc(r.nom)}" ${nouveau ? 'autofocus' : ''}></label>
-        <label class="champ"><span>Nom court (tuiles, action)</span><input name="court" value="${esc(r.court || '')}"></label>
-        <label class="champ"><span>Fréquence</span><select name="frequence">${Object.entries(FREQ).map(([k, x]) => `<option value="${k}" ${k === r.frequence ? 'selected' : ''}>${x.l}</option>`).join('')}</select></label>
-        <label class="champ"><span>Référence (norme, source)</span><input name="reference" value="${esc(r.reference || '')}"></label>
-        <label class="champ"><span>Unité inspectée (au singulier)</span><input name="unite" value="${esc(r.unite || 'emplacement')}" placeholder="extincteur, quai, rangée…"></label>
-        <label class="champ"><span>Dernière inspection faite hors ORBITE</span><input type="date" name="reprise" value="${esc(r.reprise || '')}" max="${aujourdhui()}"><small class="aide">Point de départ de l’échéance tant qu’aucun passage plus récent n’existe.</small></label>
-        <label class="champ"><span>Ordre</span><input type="number" name="ordre" value="${esc(r.ordre ?? 0)}"></label>
-        ${nouveau ? '' : `<label class="champ case large"><input type="checkbox" name="inactive" ${r.actif === false ? 'checked' : ''}><span>Inactive (plus d’échéance ni d’action)</span></label>`}
-        <div class="champ large"><span>Sections</span><p class="aide">Emplacements : un par ligne; « (x3) Libellé » pour plusieurs unités au même endroit. Vérifications : une par ligne, répondues Conforme / Non conforme / S.O. pour toute la section.</p><div data-sst-secs class="sst-pile-s"></div><button type="button" class="btn" data-sst-ajsec>＋ Section</button></div>
-      </div>
-      <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-sst-suppr>Supprimer</button><button type="button" class="btn" data-sst-dupl>Dupliquer</button>'}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`,
-    async fd => {
-      lireSecs();
-      const ligne = { nom: fd.get('nom').trim(), court: (fd.get('court') || '').trim() || null, frequence: fd.get('frequence'), reference: (fd.get('reference') || '').trim() || null, unite: (fd.get('unite') || '').trim() || 'emplacement',
-        reprise: fd.get('reprise') || null, ordre: +fd.get('ordre') || 0, actif: !fd.get('inactive'), sections: secs.filter(s => s.nom.trim()).map(s => ({ id: s.id, nom: s.nom.trim(), points: s.points, items: s.items })) };
-      if (!await ecrire(nouveau ? sb.from('sst_rondes').insert(ligne) : sb.from('sst_rondes').update(ligne).eq('id', r.id), nouveau ? 'Ronde créée · action ajoutée' : 'Ronde enregistrée')) return false; rafraichir();
-    });
-    const zone = d.querySelector('[data-sst-secs]');
-    const dessiner = () => { zone.innerHTML = secs.map((s, i) => `<details class="sst-sec" ${s.ouvert ? 'open' : ''} data-i="${i}"><summary><b>${String(i + 1).padStart(2, '0')}</b> <span data-titre>${esc(s.nom || 'Nouvelle section')}</span> <span class="aide">· ${secPts(s)} empl. · ${s.items.length} vérif.</span></summary>
-      <div class="sst-grille2"><label class="champ large"><span>Nom de la section</span><input data-nom value="${esc(s.nom)}"></label><label class="champ"><span>Emplacements</span><textarea data-pts rows="5">${esc(pointsVersTexte(s.points))}</textarea></label><label class="champ"><span>Vérifications</span><textarea data-its rows="5">${esc(s.items.join('\n'))}</textarea></label>
-      <div class="champ large sst-ligne-b"><button type="button" class="btn discret" data-haut>↑ Monter</button><button type="button" class="btn discret" data-bas>↓ Descendre</button><button type="button" class="btn discret" data-copie>Dupliquer</button><span class="sst-ressort"></span><button type="button" class="btn danger" data-ret>Retirer la section</button></div></div></details>`).join('') || '<p class="aide">Aucune section.</p>'; };
-    function lireSecs() { zone.querySelectorAll('.sst-sec').forEach(el => { const s = secs[+el.dataset.i]; s.nom = el.querySelector('[data-nom]').value; s.points = texteVersPoints(el.querySelector('[data-pts]').value); s.items = el.querySelector('[data-its]').value.split('\n').map(x => x.trim()).filter(Boolean); s.ouvert = el.open; }); }
-    zone.addEventListener('input', ev => { if (ev.target.matches('[data-nom]')) ev.target.closest('.sst-sec').querySelector('[data-titre]').textContent = ev.target.value || 'Nouvelle section'; });
-    zone.addEventListener('click', ev => { const el = ev.target.closest('.sst-sec'); if (!el) return; const i = +el.dataset.i; const b = ev.target.closest('[data-haut],[data-bas],[data-copie],[data-ret]'); if (!b) return; lireSecs();
-      if (b.matches('[data-haut]') && i > 0) [secs[i - 1], secs[i]] = [secs[i], secs[i - 1]];
-      if (b.matches('[data-bas]') && i < secs.length - 1) [secs[i + 1], secs[i]] = [secs[i], secs[i + 1]];
-      if (b.matches('[data-copie]')) secs.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(secs[i])), id: 's' + uid(), nom: secs[i].nom + ' (copie)', ouvert: true });
-      if (b.matches('[data-ret]')) { if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Confirmer le retrait'; return; } secs.splice(i, 1); }
-      dessiner(); });
-    d.querySelector('[data-sst-ajsec]').onclick = () => { lireSecs(); secs.push({ id: 's' + uid(), nom: '', points: [], items: secs[secs.length - 1]?.items.slice() || [], ouvert: true }); dessiner(); zone.lastElementChild?.querySelector('[data-nom]')?.focus(); };
-    d.querySelector('[data-sst-suppr]')?.addEventListener('click', async ev => { if ((S.sstPassages || []).some(x => x.ronde_id === r.id)) { toast('Cette ronde a des passages : rends-la inactive plutôt.'); return; } if (!confirmer(ev.currentTarget)) return;
-      if (r.action_id) await sb.from('sst_rondes').update({ actif: false }).eq('id', r.id);
-      if (await ecrire(sb.from('sst_rondes').delete().eq('id', r.id), 'Ronde supprimée')) { d.close(); rafraichir(); } });
-    d.querySelector('[data-sst-dupl]')?.addEventListener('click', async () => { lireSecs(); const { id, action_id, cree_le, maj_le, code, ...rest } = r; if (await ecrire(sb.from('sst_rondes').insert({ ...rest, nom: r.nom + ' (copie)', actif: false, sections: secs.map(s => ({ id: 's' + uid(), nom: s.nom, points: s.points, items: s.items })) }), 'Ronde dupliquée (inactive)')) { d.close(); rafraichir(); } });
-    dessiner();
   }
   function ouvrirSecteur(z0) {
     const nouveau = !z0, z = z0 || { nom: '', actif: true, ordre: (S.sstSecteurs || []).length };
@@ -972,18 +712,12 @@ export function installerSst(c) {
     v.querySelectorAll('[data-sst-onglet]').forEach(b => b.onclick = () => { S.sstPresent = false; aller(b.dataset.sstOnglet); });
     v.querySelectorAll('[data-sst-retour]').forEach(b => b.onclick = () => { S.sstPresent = false; aller(b.dataset.sstRetour); });
     v.querySelectorAll('[data-sst-f]').forEach(b => b.onclick = () => { S.filtres = { ...F(), [b.dataset.sstF]: b.dataset.v }; rendre(); });
-    v.querySelectorAll('[data-sst-det]').forEach(b => b.onclick = () => aller(F().sstOnglet === 'tournee' ? 'rondes' : (F().sstOnglet || 'tableau'), { k: b.dataset.sstDet, id: b.dataset.id || b.dataset.sid }));
+    v.querySelectorAll('[data-sst-det]').forEach(b => b.onclick = () => aller(F().sstOnglet || 'tableau', { k: b.dataset.sstDet, id: b.dataset.id || b.dataset.sid }));
     v.querySelectorAll('[data-sst-action]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const a = parId(S.actions, b.dataset.sstAction); if (a) c.ouvrirAction(a); });
     v.querySelectorAll('[data-sst-pers]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const p = parId(S.personnes, b.dataset.sstPers); if (p) c.ouvrirPersonne(p); });
     v.querySelectorAll('[data-sst-toc]').forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById('sstPt' + a.dataset.sstToc)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const recherche = (id, cle) => { const i = v.querySelector('#' + id); if (i) i.oninput = () => { clearTimeout(i.t); i.t = setTimeout(() => { S.filtres = { ...F(), [cle]: i.value }; rendre(); const n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; };
     recherche('sstDq', 'sstDq'); recherche('sstCq', 'sstCq');
-    // Tournée : saisie sans redessiner
-    v.querySelectorAll('[data-sst-inote]').forEach(i => i.oninput = () => { T().draft.items[+i.dataset.sstInote].note = i.value; });
-    v.querySelectorAll('[data-sst-pnote]').forEach(i => i.oninput = () => { const p = sections(tourRonde())[T().i].points[+i.dataset.sstPnote]; T().draft.nc[p.l] = i.value; });
-    v.querySelector('[data-sst-com]')?.addEventListener('input', e => { T().draft.com = e.target.value; });
-    v.querySelector('#sstTourCom')?.addEventListener('input', e => { T().com = e.target.value; });
-    v.querySelector('#sstTourMc')?.addEventListener('change', e => { T().mc = e.target.checked; });
     // Comité : saisie enregistrée à la sortie du champ
     const rid = F().sstDet?.k === 'reunion' ? F().sstDet.id : null;
     if (rid) {
@@ -997,27 +731,8 @@ export function installerSst(c) {
     v.querySelectorAll('[data-sst-act]').forEach(b => b.onclick = ev => { ev.stopPropagation(); agir(b); });
   }
   async function agir(b) {
-    const a = b.dataset.sstAct, id = b.dataset.id || b.dataset.sid, t = T(); // data-sid sur les .ligne : app.js réserve .ligne[data-id] aux actions
-    const D = t.draft;
+    const a = b.dataset.sstAct, id = b.dataset.id || b.dataset.sid; // data-sid sur les .ligne : app.js réserve .ligne[data-id] aux actions
     switch (a) {
-      case 'tournee': S.sstTour = { phase: 'setup' }; return aller('tournee');
-      case 'choisir': return choisirRonde(id);
-      case 'demarrer': return choisirRonde(id);
-      case 'tour-setup': S.sstTour = { phase: 'setup' }; return rendre();
-      case 'tour-quitter': S.sstTour = { phase: 'setup' }; lacher(); return aller('rondes');
-      case 'tour-aller': t.i = +b.dataset.k; chargerBrouillon(); rendre(); return window.scrollTo(0, 0);
-      case 'tour-fin': t.phase = 'fin'; rendre(); return window.scrollTo(0, 0);
-      case 'tour-retour': t.phase = 'run'; chargerBrouillon(); rendre(); return window.scrollTo(0, 0);
-      case 'tour-pt': { const p = sections(tourRonde())[t.i].points[+b.dataset.k]; if (D.nc[p.l] !== undefined) delete D.nc[p.l]; else D.nc[p.l] = ''; rendre(); if (D.nc[p.l] !== undefined) document.getElementById('sstPn' + b.dataset.k)?.focus(); return; }
-      case 'tour-r': { const k = +b.dataset.k, it = D.items[k]; it.r = it.r === b.dataset.v ? null : b.dataset.v; rendre(); if (it.r === 'NC') document.getElementById('sstIn' + k)?.focus(); return; }
-      case 'tour-toutc': D.items.forEach(x => { if (!x.r) x.r = 'C'; }); return rendre();
-      case 'tour-passer': { const avant = t.i; if (!tourSuivante() || t.i === avant) { t.i = (t.i + 1) % sections(tourRonde()).length; chargerBrouillon(); } rendre(); return window.scrollTo(0, 0); }
-      case 'tour-enreg': return enregistrerSection(b);
-      case 'tour-terminer': return terminerRonde(b);
-      case 'tour-rapport': S.sstTour = { phase: 'setup' }; return aller('rondes', { k: 'passage', id });
-      case 'abandonner': if (!confirmer(b)) return; if (await ecrire(sb.from('sst_passages').update({ statut: 'abandonnee', fin: new Date().toISOString() }).eq('id', id), 'Passage abandonné')) rafraichir(); return;
-      case 'suppr-passage': if (!confirmer(b)) return; if (await ecrire(sb.from('sst_passages').delete().eq('id', id), 'Passage supprimé')) { await rafraichir(); aller('rondes'); } return;
-      case 'export-passages': return exporterPassages();
       case 'nouv-demande': return ouvrirDemande(null, { type: b.dataset.type || 'danger', source_type: b.dataset.source || 'manuel', source_id: b.dataset.sourceId || null });
       case 'ouvrir-demande': { const d = parId(S.sstDemandes, id); if (d) ouvrirDemande(d); return; }
       case 'nouv-enquete': return ouvrirEnquete(null);
@@ -1049,8 +764,6 @@ export function installerSst(c) {
       case 'point-dossier': { const r = parId(S.sstReunions, b.dataset.r), p = odj(r)[+b.dataset.p]; return ouvrirDossier(null, { titre: p.titre, points: p.points || [] }); }
       case 'reporter': await majOdj(b.dataset.r, +b.dataset.p, 'reporte', true); toast('Point reporté au prochain comité'); return rendre();
       case 'annuler-report': await majOdj(b.dataset.r, +b.dataset.p, 'reporte', false); return rendre();
-      case 'nouv-ronde': return ouvrirRonde(null);
-      case 'modif-ronde': return ouvrirRonde(ronde(id));
       case 'nouv-secteur': return ouvrirSecteur(null);
       case 'modif-secteur': return ouvrirSecteur(parId(S.sstSecteurs, id));
       case 'secteur-bouger': return bougerSecteur(id, +b.dataset.d);
@@ -1066,14 +779,12 @@ export function installerSst(c) {
     return [
       ['SST · Demandes', S.sstDemandes, d => [d.numero, d.titre, d.description, d.zone, nomP(d.responsable_id)], d => `${d.numero} · ${d.titre}`, d => [DTYPE[d.type]?.l, DST[d.statut]?.l, d.echeance && 'éch. ' + fd(d.echeance)].filter(Boolean).join(' · '), d => { aller('demandes'); ouvrirDemande(d); }, d => OUVERTE(d) ? 0 : 1],
       ['SST · Enquêtes', S.sstEnquetes, e => [e.numero, e.titre, e.description, e.lieu, e.zone, noms(e.personne_ids)], e => `${e.numero} · ${e.titre || 'Événement'}`, e => [GRAV[e.gravite]?.l, fd(e.date_evenement)].join(' · '), e => aller('enquetes', { k: 'enquete', id: e.id })],
-      ['SST · Rondes', S.sstPassages, x => [x.numero, ronde(x.ronde_id)?.nom, ronde(x.ronde_id)?.court], x => `${x.numero} · ${ronde(x.ronde_id)?.nom || 'Ronde'}`, x => fd(x.date || x.debut), x => aller('rondes', { k: 'passage', id: x.id })],
       ['SST · Cadenassages', S.sstCads, x => [x.numero, x.equipement, x.code, x.secteur, (x.cadenas || []).map(k => k.nom + ' ' + k.numero).join(' ')], x => `${x.numero} · ${x.equipement}`, x => (x.statut === 'termine' ? 'Terminé · ' : 'En cours · ') + fdt(x.debut), x => aller('cadenassage', { k: 'cad', id: x.id })],
       ['SST · Comité', S.sstReunions, r => [r.numero, r.lieu, 'comité', fd(r.date)], r => `${r.numero} · ${titreReunion(r)}`, r => r.statut === 'cloturee' ? 'Clôturée' : 'Convoquée', r => aller('comite', { k: 'reunion', id: r.id })],
     ];
   }
-  // Pastille de l’onglet (rondes en retard + demandes critiques ou échues), pour un futur encadré d’accueil.
-  const compteAlerte = () => actif() ? enRetardR().length + (S.sstDemandes || []).filter(d => OUVERTE(d) && (d.priorite === 'critique' || enRetardD(d))).length : 0;
+  // Pastille (demandes critiques ou échues), pour un futur encadré d’accueil.
+  const compteAlerte = () => actif() ? (S.sstDemandes || []).filter(d => OUVERTE(d) && (d.priorite === 'critique' || enRetardD(d))).length : 0;
 
-  if (Object.keys(lireFile()).length && navigator.onLine) setTimeout(viderFile, 4000);
   return { actif, vues: { sst: vueSst }, sources, compteAlerte };
 }

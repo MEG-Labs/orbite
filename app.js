@@ -23,7 +23,7 @@ import { installerLot24 } from './lot24.js'; // lot 24 : rapports du Centre
 import { installerLot25 } from './lot25.js'; // lot 25 : horaires (semaine type, exceptions, calendrier scolaire)
 import { installerGestion } from './gestion.js'; // lots 29-35 : gestion de projet complète
 import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiement par sites (onglet Déploiement)
-import { installerSst } from './sst.js'; // lot 38 : module SST (rondes, demandes, enquêtes, cadenassage, comité)
+import { installerSst } from './sst.js'; // lot 38 : module SST (demandes, enquêtes, cadenassage, comité)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
@@ -50,7 +50,7 @@ const MODULES = [
   { k: 'portefeuille', l: 'Portefeuille', g: 'Pilotage' }, // lot 35 : tous les projets actifs, santé sur 5 axes
   { k: 'reunions', l: 'Réunions', g: 'Pilotage' }, // lot 34 : séries, comptes rendus, modèles Plaud
   { k: 'actions', l: 'Actions', g: 'Pilotage' },
-  { k: 'sst', l: 'SST', g: 'Pilotage' }, // lot 38 : santé et sécurité (rondes, demandes, enquêtes, cadenassage, comité)
+  { k: 'sst', l: 'SST', g: 'Pilotage' }, // lot 38 : santé et sécurité (demandes, enquêtes, cadenassage, comité)
   { k: 'delegations', l: 'Délégations', g: 'Pilotage' },
   { k: 'engagements', l: 'Engagements', g: 'Pilotage' },
   { k: 'revue', l: 'Revue hebdo', g: 'Pilotage' },
@@ -239,8 +239,6 @@ async function charger() {
     depCoches: sb.from('deploiement_coches').select('*').then(r => r.error ? { data: null } : r),
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
     sstSecteurs: sb.from('sst_secteurs').select('*').order('ordre').then(r => r.error ? { data: null } : r),
-    sstRondes: sb.from('sst_rondes').select('*').order('ordre').then(r => r.error ? { data: null } : r),
-    sstPassages: sb.from('sst_passages').select('*').order('debut', { ascending: false }).limit(3000).then(r => r.error ? { data: null } : r),
     sstDemandes: sb.from('sst_demandes').select('*').order('cree_le', { ascending: false }).then(r => r.error ? { data: null } : r),
     sstEnquetes: sb.from('sst_enquetes').select('*').order('date_evenement', { ascending: false }).then(r => r.error ? { data: null } : r),
     sstFiches: sb.from('sst_fiches_cad').select('*').then(r => r.error ? { data: null } : r),
