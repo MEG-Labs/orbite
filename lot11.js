@@ -1,4 +1,5 @@
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 // ORBITE · Lot 11 (migration supabase/migrations/20261124_bacs_plancher_feuille.sql)
 // 1. Bacs à sable : à qui appartient chaque processus de l’équipe (avec l’historique des propriétaires),
 //    et un avertissement quand le titre d’une tâche ou d’un projet touche au processus de quelqu’un d’autre.
@@ -116,7 +117,7 @@ export function installerLot11(c) {
         </ul><p class="aide" style="margin:4px 0 0">Changer le propriétaire ajoute l’ancien à cet historique automatiquement.</p></div>`}
       </div>
       <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-suppr>Supprimer</button>'}
-        <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
+        ${nouveau ? '' : boutonPdf('bacs_sable', b.id)}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async fd => {
       const ligne = { nom: fd.get('nom').trim(), proprietaire_id: fd.get('proprietaire_id') || null, actif: fd.get('actif') === 'on',
         description: (fd.get('description') || '').trim() || null,

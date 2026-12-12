@@ -23,7 +23,8 @@
 //   Tags NFC, vérifications  lot21.js (migration 20261206) : sections « Tag NFC » et « Vérifications » de la fiche,
 //                            colonne 🏷 et filtre de la liste, fréquence de vérification de la famille, liens #objet= / #tag=.
 // Où ça s’affiche : module « Registre » (Repères), Réglages › Registre, recherche globale (Ctrl K).
-import { etatValidite, dateLongue, RENOUVELER_AVANT_JOURS, telechargerTxt, imprimerHtml, aujourdhuiISO } from './lot15.js';
+import { etatValidite, dateLongue, RENOUVELER_AVANT_JOURS, telechargerTxt, aujourdhuiISO } from './lot15.js';
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 // Lot 21 : tags NFC et vérifications (migration 20261206). Sans la migration, rien de ce lot n’apparaît.
 import { installerLot21, frequenceDe, delaiAlerte } from './lot21.js';
 
@@ -348,7 +349,7 @@ export function installerLot17(c) {
         ${nouveau ? '' : T.sectionVerifs(o) + T.sectionTag(o)}
         ${nouveau ? '<p class="aide champ large">Les liens vers d’autres objets s’ajoutent ensuite, en rouvrant la fiche depuis la liste.</p>' : `<p class="section-fiche">Lié à</p><div class="champ large reg-liens"></div>`}
       </div>
-      <div class="pied">${nouveau ? '' : '<button type="button" class="btn gauche" data-reg-txt>⬇ Fiche .txt</button><button type="button" class="btn" data-reg-imprimer>🖨 Imprimer</button>'}
+      <div class="pied">${nouveau ? '' : '<button type="button" class="btn gauche" data-reg-txt>⬇ Fiche .txt</button>' + boutonPdf('registre_objets', o.id)}
         <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async fd => {
       const fam = nouveau ? famille(fd.get('famille_id')) : fa;
@@ -429,7 +430,6 @@ export function installerLot17(c) {
     const bp = d.querySelector('[data-ouvrir-pers]'); if (bp) bp.onclick = () => { const p = parId(S.personnes, o.personne_id); if (p) { d.close(); ouvrirPersonne(p); } };
     if (!nouveau) {
       d.querySelector('[data-reg-txt]').onclick = () => telechargerTxt(`registre-${o.numero_enregistrement}.txt`, texteObjet(o));
-      d.querySelector('[data-reg-imprimer]').onclick = () => imprimerHtml(htmlImpression(o));
       brancherLiens(d, o, () => modifie);
       // Lot 21 : la base change l’objet (tag écrit, vérification) sans passer par « Enregistrer » : la liste est redessinée
       // à la fermeture, et le formulaire reçoit les nouvelles valeurs pour qu’un « Enregistrer » ne les écrase pas.
@@ -569,17 +569,7 @@ export function installerLot17(c) {
     L.push('', `Exporté d’ORBITE le ${dateLongue(aujourdhuiISO())}`);
     return L.join('\n') + '\n';
   }
-  function htmlImpression(o) {
-    const x = contenuObjet(o), rang = ([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v || '—')}</td></tr>`;
-    return `<div class="impression-registre">
-      <h1>${esc(o.numero_enregistrement)} · ${esc(o.libelle)}</h1>
-      <table>${x.socle.map(rang).join('')}</table>
-      <h2>Champs de la famille</h2>${x.specifiques.length ? `<table>${x.specifiques.map(rang).join('')}</table>` : '<p>(aucun)</p>'}
-      <h2>Liens</h2>${x.liens.length ? `<ul>${x.liens.map(l => `<li>${esc(phraseLien(l))}${l.l.notes ? ` <i>(${esc(l.l.notes)})</i>` : ''}</li>`).join('')}</ul>` : '<p>(aucun)</p>'}
-      ${x.historique.length ? `<h2>Propriétaires précédents</h2><ul>${x.historique.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
-      ${x.verifs.length ? `<h2>Vérifications</h2><ul>${x.verifs.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : ''}
-      ${o.notes ? `<h2>Notes</h2><p class="notes">${esc(o.notes)}</p>` : ''}</div>`;
-  }
+  // Lot 39 : l’impression de la fiche est remplacée par le PDF (bouton « PDF ▾ », pdf-fiches.js › ficheObjet).
 
   /* =====================================================================
      RÉGLAGES › REGISTRE : familles, sous-familles, divisions
@@ -774,5 +764,5 @@ export function installerLot17(c) {
     return (S.regObjets || []).map(o => ({ o, e: alerte(o) })).filter(x => x.e).sort((a, b) => a.e.jours - b.e.jours)
       .map(({ o, e }) => ({ objet: o, numero: o.numero_enregistrement, libelle: o.libelle, date: o.date_echeance, jours: e.jours, statut: e.statut, pastille: pastilleEch(o) }));
   }
-  return { actif, vues: { registre: vueRegistre }, complementReglages, ouvrirObjet, sources, lienDirect, echeancesProches };
+  return { actif, vues: { registre: vueRegistre }, complementReglages, ouvrirObjet, sources, lienDirect, echeancesProches, contenuObjet, nomFamille: f => nomFamille(f), famille: id => famille(id) }; // lot 39 : contenuObjet pour le PDF
 }

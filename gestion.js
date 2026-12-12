@@ -1,4 +1,6 @@
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
+import { boutonPdf, memoriserChamps } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
+const TABLES_PDF = ['livrables', 'risques', 'bloquants', 'decisions_a_prendre', 'demandes_changement', 'lecons', 'hypotheses']; // lot 39
 import { imprimerHtml } from './lot15.js';
 // ORBITE · Lots 29 à 35 : gestion de projet complète (migration supabase/migrations/20261212_gestion_projet.sql).
 // Sans la migration, actif() est faux et ORBITE garde l’ancienne page projet.
@@ -56,6 +58,8 @@ const COLONNES = [
 ];
 const ETATS = { ok: ['●', 'En santé'], risque: ['▲', 'À surveiller'], ko: ['■', 'En difficulté'], na: ['—', 'Sans objet'] };
 const ORDRE_ETAT = { na: 0, ok: 1, risque: 2, ko: 3 };
+// Lot 39 : libellés repris par le PDF des fiches (pdf-fiches.js).
+export const LIBELLES_GP = { ONGLETS, ROLES, NIVEAU3, NIVEAU3_M, ATTITUDES, STRATEGIES, STATUTS_RISQUE, STATUTS_LIVRABLE, STATUTS_HYP, ESCALADES, OBJETS_DMC, CATEGORIES_LECON, PROBAS, IMPACTS, ETATS };
 
 export function installerGestion(c) {
   const { sb, S, esc, toast, parId, dialogue, rafraichir, aujourdhui, plusJours, jourDate } = c;
@@ -117,10 +121,12 @@ export function installerGestion(c) {
   // Ouvre une fiche. table : insertion / mise à jour directe; sinon enregistrer(val) fait le travail (renvoie false = rester ouvert).
   function fiche({ titre, table, ligne = {}, champs, avant, apres, enregistrer, supprimer, pied = '', boutons = '', brancher, large = false }) {
     const nouveau = !ligne.id;
+    const pdf = !nouveau && TABLES_PDF.includes(table); // lot 39 : bouton « PDF ▾ »
+    if (pdf) memoriserChamps(table, ligne, titre, champs);
     const d = dialogue(`<form>
       <div class="tete-d"><h2>${ligne.id && table ? tk(table, ligne) : ''}${esc(titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">${champs.map(f => f.section ? `<p class="section-fiche">${esc(f.section)}</p>` : f.html ? f.html : champHtml(f, ligne[f.k])).join('')}${pied}</div>
-      <div class="pied">${!nouveau && supprimer ? `<button type="button" class="btn danger gauche" data-gp-suppr>${esc(supprimer.lib || 'Supprimer')}</button>` : ''}${boutons}
+      <div class="pied">${!nouveau && supprimer ? `<button type="button" class="btn danger gauche" data-gp-suppr>${esc(supprimer.lib || 'Supprimer')}</button>` : ''}${boutons}${pdf ? boutonPdf(table, ligne.id) : ''}
         <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async (fd, dlg) => {
       const val = {};
@@ -515,7 +521,7 @@ export function installerGestion(c) {
       <div class="gp-tete">
         <div class="gp-titre"><h1>${tk('projets', p)}${esc(p.titre)}</h1>
           <div class="meta"><button class="gp-etat gp-gab" data-gp="gabarit" title="Changer de gabarit">${esc(g ? GABARITS[g].l : 'Gabarit ?')}</button><span>${esc(p.statut)}</span>${p.cible ? `<span>Cible : ${esc(courtD(p.cible))}</span>` : ''}${resp ? `<span>Responsable : ${esc(resp.nom)}</span>` : ''}${dom ? `<span>Domaine : ${esc(dom.nom)}</span>` : ''}${p.priorite ? `<span>Priorité ${esc(c.PRIOS[p.priorite] || p.priorite)}</span>` : ''}</div></div>
-        <div class="gp-boutons"><button class="btn" data-gp="rapport">Rapport d’état</button><button class="btn" data-gp="modifier">Modifier</button>
+        <div class="gp-boutons">${boutonPdf('projets', p.id)}<button class="btn" data-gp="rapport">Rapport d’état</button><button class="btn" data-gp="modifier">Modifier</button>
           ${p.archive_le ? '' : '<button class="btn" data-gp="archiver">Archiver</button>'}${clos ? '' : '<button class="btn primaire" data-gp="ajout-action">＋ Action</button>'}</div>
       </div>
       <nav class="onglets gp-onglets" aria-label="Sections du projet">${ongl.map(k => `<button data-gp="onglet" data-o="${k}" ${k === o ? 'aria-current="page" aria-pressed="true"' : 'aria-pressed="false"'}>${ONGLETS[k]}</button>`).join('')}

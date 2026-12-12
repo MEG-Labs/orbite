@@ -13,6 +13,7 @@
 //   Sceau          sceau.js. Apposé seulement sur un acte enregistré (décision, clôture, attribution, rapport émis); chaque
 //                  apposition est consignée dans sceaux_apposes (ajout seulement).
 import { tk, numero, avecNumero } from './tickets.js';
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 import { sceauSVG, sceauReduitSVG, telechargerPNG } from './sceau.js';
 import { dateLongue, aujourdhuiISO, imprimerHtml, plaquetteSVG } from './lot15.js';
 
@@ -174,7 +175,7 @@ export function installerLot23(c) {
         <div class="champ large"><span>Signé par le Centre</span><div>${signatureHtml(nouveau ? '' : jour(d.cree_le))}</div></div>
       </div>
       <div class="pied">${!nouveau && !fige ? '<button type="button" class="btn danger gauche" data-annuler>Annuler la décision…</button>' : ''}
-        ${nouveau ? '' : '<button type="button" class="btn" data-acte>🖨 Acte scellé</button><button type="button" class="btn discret" data-png title="Sceau daté de la décision, en image (Word, PDF)">Sceau PNG</button>'}
+        ${nouveau ? '' : boutonPdf('decisions', d.id)}${nouveau ? '' : '<button type="button" class="btn" data-acte>🖨 Acte scellé</button><button type="button" class="btn discret" data-png title="Sceau daté de la décision, en image (Word, PDF)">Sceau PNG</button>'}
         <button type="button" class="btn" data-fermer>${fige ? 'Fermer' : 'Annuler'}</button>${fige ? '' : '<button type="submit" class="btn primaire">Enregistrer</button>'}</div>
     </form>`, async fd => {
       if (fige) return;
@@ -363,7 +364,7 @@ export function installerLot23(c) {
   function ouvrirDossierClos(p) {
     const d = dialogue(`<form><div class="tete-d"><h2><span class="tk">${esc(p.numero_dossier)}</span>${esc(p.titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps"><p class="champ large">🔒 Dossier clos le <b>${esc(p.date_cloture)}</b> : il est en lecture seule. Pour le modifier, rouvre-le (la réouverture est consignée comme décision DCS).</p></div>
-      <div class="pied"><button type="button" class="btn" data-fermer>Fermer</button><button type="button" class="btn primaire" data-rouvrir>Rouvrir le dossier…</button></div></form>`, () => {});
+      <div class="pied">${boutonPdf('projets', p.id)}<button type="button" class="btn" data-fermer>Fermer</button><button type="button" class="btn primaire" data-rouvrir>Rouvrir le dossier…</button></div></form>`, () => {});
     d.querySelector('[data-rouvrir]').onclick = () => { d.close(); ouvrirReouverture(p); };
   }
   // Champs de l’acte d’ouverture dans le formulaire du projet (création ou modification).

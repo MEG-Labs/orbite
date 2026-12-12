@@ -2128,3 +2128,16 @@ b.gp-r { min-width: 22px; height: 22px; font-size: 12px; cursor: default; }
   .dp-check li { grid-template-columns: 22px minmax(0, 1fr); }
   .dp-check .dp-quand { grid-column: 2; }
 }
+
+/* ---------- Lot 39 : bouton « PDF ▾ » des fiches et son menu ---------- */
+.pdf-groupe { display: inline-flex; align-items: stretch; flex: none; }
+.pdf-groupe .btn { border-radius: 0; }
+.pdf-groupe .btn:first-child { border-top-left-radius: var(--r); border-bottom-left-radius: var(--r); }
+.pdf-groupe .pdf-fleche { border-left-width: 0; padding-inline: 9px; border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
+.pdf-groupe .btn:disabled { opacity: .6; cursor: progress; }
+.pdf-menu { z-index: 1000; min-width: 260px; max-width: calc(100vw - 16px); padding: 4px; display: grid; gap: 2px;
+  background: var(--coque); color: var(--craie); border: 1px solid var(--acier); border-radius: var(--r); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.pdf-menu button { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 44px; border: 0; border-radius: var(--r); background: none; cursor: pointer; }
+.pdf-menu button:hover, .pdf-menu button:focus-visible { background: var(--coque-2); }
+.pdf-menu b { font-family: var(--mono); font-size: 14px; }
+.pdf-menu small { color: var(--brume); font-size: 12px; line-height: 1.35; white-space: normal; }

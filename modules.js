@@ -1,4 +1,7 @@
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
+import { boutonPdf, memoriserChamps } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
+// Lot 39 : fiches qui ont un PDF (les autres fiches génériques sont des réglages : postes, unités, budget, cahiers).
+const TABLES_PDF = ['vehicules', 'entretiens', 'interventions', 'livres', 'achats', 'abonnements', 'trajets', 'routines', 'notes'];
 // Modules ORBITE : véhicules, achats, abonnements, transports, bibliothèque, carnet, routines, revue, organigramme.
 export function installerModules(c) {
   const { sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, fmtHeure, versLocal, depuisLocal, dialogue, rafraichir, liste, ouvert, enRetard, manquants } = c;
@@ -75,11 +78,13 @@ export function installerModules(c) {
   // « Supprimer » effacerait alors toute la ligne (le projet entier), pas seulement ce champ.
   function fiche({ titre, table, champs, ligne = {}, apres, avant, pied = '', supprimable = true }) {
     const nouveau = !ligne.id;
+    const pdf = !nouveau && supprimable && TABLES_PDF.includes(table); // lot 39 : bouton « PDF ▾ »
+    if (pdf) memoriserChamps(table, ligne, titre, champs);
     const d = dialogue(`<form>
       <div class="tete-d"><h2>${ligne.id ? tk(table, ligne) : ''}${esc(titre)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">${champs.map(f => f.section ? `<p class="section-fiche">${esc(f.section)}</p>` : champHTML(f, ligne[f.k])).join('')}${pied}</div>
       <div class="pied">${nouveau || !supprimable ? '' : '<button type="button" class="btn danger gauche" data-suppr>Supprimer</button>'}
-        <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
+        ${pdf ? boutonPdf(table, ligne.id) : ''}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async (fd, dlg) => {
       const val = {};
       champs.filter(f => f.k && !f.virtuel).forEach(f => { val[f.k] = lire(f, fd); });

@@ -16,6 +16,7 @@
 //   Sans la migration, actif() est faux : le module affiche la marche à suivre.
 
 import { numero } from './tickets.js'; // lot 22 : numéro des actions liées (TCH-0412)
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 
 const GRAV = { quasi: { l: 'Quasi-accident', c: 'info' }, materiel: { l: 'Dommages matériels', c: 'info' }, ps: { l: 'Premiers soins', c: 'att' }, sm: { l: 'Soins médicaux', c: 'att' },
   asa: { l: 'Accident sans arrêt', c: 'att' }, at: { l: 'Assignation temporaire', c: 'crit' }, aaa: { l: 'Accident avec arrêt', c: 'crit' } };
@@ -36,6 +37,8 @@ const REPORTABLE = ['point', 'divers', 'alarme'];
 const ONGLETS = [['tableau', 'Tableau de bord'], ['demandes', 'Demandes'], ['enquetes', 'Enquêtes'], ['cadenassage', 'Cadenassage'], ['comite', 'Comité'], ['config', 'Configuration']];
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+// Lot 39 : libellés repris par le PDF des fiches (pdf-fiches.js).
+export const LIBELLES_SST = { GRAV, ENQ_ST, DTYPE, DST, PRIO, NIVEAU, SRC, ENERGIES, PARTIE, PRES, ODJ_KINDS };
 const MSG_MIGRATION = 'Le module SST demande sa migration Supabase : exécute <b>supabase/migrations/20261214_sst.sql</b> dans Supabase › SQL Editor, puis recharge ORBITE. Ensuite, ajoute tes secteurs et les membres du comité dans SST › Configuration.';
 
 export function installerSst(c) {
@@ -194,7 +197,7 @@ export function installerSst(c) {
         <details class="champ large"><summary class="aide">Historique (${hist.length})</summary><ul class="sst-ol">${hist.map(h => `<li>${fdt(h.le)} · ${esc(h.msg)}</li>`).join('')}</ul></details>`}
         ${nouveau ? '<p class="aide champ large">Une Action liée est créée (domaine Travail) : la terminer complète la demande, et inversement.</p>' : ''}
       </div>
-      <div class="pied">${nouveau ? '' : `<button type="button" class="btn danger gauche" data-sst-suppr>Supprimer</button>${d.action_id ? '<button type="button" class="btn" data-sst-voir-action>Voir l’action</button>' : ''}`}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">${nouveau ? 'Créer' : 'Enregistrer'}</button></div></form>`,
+      <div class="pied">${nouveau ? '' : `<button type="button" class="btn danger gauche" data-sst-suppr>Supprimer</button>${d.action_id ? '<button type="button" class="btn" data-sst-voir-action>Voir l’action</button>' : ''}${boutonPdf('sst_demandes', d.id)}`}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">${nouveau ? 'Créer' : 'Enregistrer'}</button></div></form>`,
     async fd => {
       const type = nouveau ? fd.get('type') : d.type;
       const ligne = { titre: fd.get('titre').trim(), description: (fd.get('description') || '').trim() || null, zone: fd.get('zone') || null, priorite: fd.get('priorite'),
@@ -234,7 +237,7 @@ export function installerSst(c) {
     if (!e) return retour + vide('Enquête introuvable.');
     const G = GRAV[e.gravite] || GRAV.quasi, St = ENQ_ST[e.statut] || ENQ_ST.ouverte, mcs = (S.sstDemandes || []).filter(d => d.source_type === 'enquete' && d.source_id === e.id);
     return retour + `<div class="entete-vue"><div><h1>${tkn(e.numero)} ${esc(e.titre || 'Événement')}</h1><p class="sous-titre">${pas(G.l, G.c)} ${pas(St.l, St.c)} · ${fd(e.date_evenement)}${e.heure ? ', ' + hh(e.heure) : ''}</p></div>
-      <div class="boutons"><button class="btn" data-sst-act="imprimer-enquete" data-id="${e.id}">Imprimer / PDF</button><button class="btn danger" data-sst-act="suppr-enquete" data-id="${e.id}">Supprimer</button><button class="btn" data-sst-act="nouv-demande" data-type="mesure" data-source="enquete" data-source-id="${e.id}">＋ Mesure corrective</button><button class="btn primaire" data-sst-act="modif-enquete" data-id="${e.id}">Poursuivre l’enquête</button></div></div>
+      <div class="boutons">${boutonPdf('sst_enquetes', e.id)}<button class="btn" data-sst-act="imprimer-enquete" data-id="${e.id}">Imprimer (avec l’arbre)</button><button class="btn danger" data-sst-act="suppr-enquete" data-id="${e.id}">Supprimer</button><button class="btn" data-sst-act="nouv-demande" data-type="mesure" data-source="enquete" data-source-id="${e.id}">＋ Mesure corrective</button><button class="btn primaire" data-sst-act="modif-enquete" data-id="${e.id}">Poursuivre l’enquête</button></div></div>
       ${e.gravite === 'aaa' ? `<div class="bloc signal"><div class="vide">Accident avec arrêt : l’employeur doit transmettre l’avis de l’employeur à l’organisme de santé et sécurité dans les délais applicables.</div></div>` : ''}
       <div class="sst-fiche"><div class="sst-pile">
         ${bloc('Arbre des causes', (e.faits || []).length, (e.faits || []).length > 1 ? `${legendeArbre()}<div class="sst-arbre-boite">${arbreSVG(e.faits)}</div>` : vide('Aucun fait relié. Ouvre « Poursuivre l’enquête » pour construire l’arbre en partant de ce qui est arrivé.'))}
@@ -424,7 +427,7 @@ export function installerSst(c) {
         <label class="champ"><span>Révisée le</span><input type="date" name="revise" value="${esc(x.revise || '')}" max="${aujourdhui()}"></label>
         ${nouveau ? '' : `<label class="champ case large"><input type="checkbox" name="inactive" ${x.actif === false ? 'checked' : ''}><span>Désactivée (équipement retiré)</span></label>`}
       </div>
-      <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-sst-suppr>Supprimer</button>'}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`,
+      <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-sst-suppr>Supprimer</button>' + boutonPdf('sst_fiches_cad', x.id)}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`,
     async fd => {
       const ligne = { equipement: fd.get('equipement').trim(), code: (fd.get('code') || '').trim() || null, secteur: fd.get('secteur') || null, energies: fd.getAll('energies'),
         points: (fd.get('points') || '').split('\n').map(s => s.trim()).filter(Boolean), etapes: (fd.get('etapes') || '').trim() || null, epi: (fd.get('epi') || '').trim() || null, revise: fd.get('revise') || null, actif: !fd.get('inactive') };
@@ -488,7 +491,7 @@ export function installerSst(c) {
     const x = parId(S.sstCads || [], id); const retour = `<div class="outils"><button class="btn discret" data-sst-retour="cadenassage">‹ Cadenassage</button></div>`;
     if (!x) return retour + vide('Cadenassage introuvable.');
     const enc = x.statut !== 'termine', poses = cadPoses(x), h = heuresDepuis(x.debut);
-    return retour + `<div class="entete-vue"><div><h1>${tkn(x.numero)} ${esc(x.equipement)}</h1><p class="sous-titre">${fdt(x.debut)}${x.fin ? ' → ' + fdt(x.fin) : ''} · ${enc ? pas(`En cours · ${poses.length} cadenas posé(s)`, h >= 24 ? 'crit' : 'att') : pas('Terminé', 'ok')}</p></div><div class="boutons"><button class="btn danger" data-sst-act="suppr-cad" data-id="${x.id}">Supprimer</button></div></div>
+    return retour + `<div class="entete-vue"><div><h1>${tkn(x.numero)} ${esc(x.equipement)}</h1><p class="sous-titre">${fdt(x.debut)}${x.fin ? ' → ' + fdt(x.fin) : ''} · ${enc ? pas(`En cours · ${poses.length} cadenas posé(s)`, h >= 24 ? 'crit' : 'att') : pas('Terminé', 'ok')}</p></div><div class="boutons">${boutonPdf('sst_cadenassages', x.id)}<button class="btn danger" data-sst-act="suppr-cad" data-id="${x.id}">Supprimer</button></div></div>
       ${enc && h >= 24 ? `<div class="bloc signal"><div class="vide">Cadenassage en cours depuis ${h} h. Vérifie qu’il est toujours requis et que chaque intervenant est informé.</div></div>` : ''}
       <div class="sst-fiche"><div class="sst-pile">
       ${bloc('Cadenas', (x.cadenas || []).length, `<div class="sst-defile"><table class="sst-table"><thead><tr><th>Intervenant</th><th>N° cadenas</th><th>Posé</th><th>Retiré</th><th></th></tr></thead><tbody>${(x.cadenas || []).map(k => `<tr><td><b>${k.personne_id ? lienP(k.personne_id) : esc(k.nom)}</b></td><td class="n">${esc(k.numero)}</td><td class="n">${fdt(k.pose)}</td><td>${k.retire ? `<span class="n">${fdt(k.retire)}</span>${k.force ? `<br>${pas('Retrait forcé', 'crit')} <small class="aide">${esc(k.force.motif)} — autorisé par ${esc(k.force.autorise)}</small>` : ''}` : pas('Posé', 'att')}</td><td class="d">${!k.retire && enc ? `<button class="btn" data-sst-act="cad-retirer" data-id="${x.id}" data-k="${k.id}">✓ Retirer</button> <button class="btn discret" data-sst-act="cad-force" data-id="${x.id}" data-k="${k.id}">Retrait forcé…</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`, enc ? `<button class="btn" data-sst-act="cad-ajoutp" data-id="${x.id}">＋ Intervenant</button>` : '')}
@@ -617,7 +620,7 @@ export function installerSst(c) {
     const vus = pres ? [[o[S.sstSlide], S.sstSlide]] : o.map((p, i) => [p, i]);
     const presents = Object.entries(r.presences || {}).filter(([, v]) => v === 'present').map(([k]) => nomP(k));
     return (pres ? '' : retour) + `<div class="entete-vue"><div><h1>${tkn(r.numero)} ${esc(titreReunion(r))}</h1><p class="sous-titre">${esc([r.lieu, `Période du ${fd(periode(r).a)} au ${fd(periode(r).b)}`].filter(Boolean).join(' · '))} ${r.statut === 'cloturee' ? pas('Clôturée', 'ok') : ''}</p></div>
-      <div class="boutons">${pres ? '<button class="btn" data-sst-act="present-off">Quitter la présentation</button>' : `<button class="btn" data-sst-act="convocation" data-id="${r.id}">Convocation</button><button class="btn" data-sst-act="pv" data-id="${r.id}">Procès-verbal</button><button class="btn" data-sst-act="odj" data-id="${r.id}">Ordre du jour</button><button class="btn" data-sst-act="modif-reunion" data-id="${r.id}">Modifier</button><button class="btn primaire" data-sst-act="present-on">▶ Animer la réunion</button>`}</div></div>
+      <div class="boutons">${pres ? '<button class="btn" data-sst-act="present-off">Quitter la présentation</button>' : `${boutonPdf('sst_reunions', r.id)}<button class="btn" data-sst-act="convocation" data-id="${r.id}">Convocation</button><button class="btn" data-sst-act="pv" data-id="${r.id}">Procès-verbal</button><button class="btn" data-sst-act="odj" data-id="${r.id}">Ordre du jour</button><button class="btn" data-sst-act="modif-reunion" data-id="${r.id}">Modifier</button><button class="btn primaire" data-sst-act="present-on">▶ Animer la réunion</button>`}</div></div>
       ${pres ? '' : `<p class="aide">${presents.length ? `<b>Présents :</b> ${esc(presents.join(', '))}` : `<b>Convoqués :</b> ${esc(noms(r.convoque_ids))}`}</p><nav class="sst-toc">${o.map((p, i) => `<a href="#sstPt${i}" data-sst-toc="${i}">${i + 1}. ${esc(p.titre)}${p.reporte ? ' ⤳' : ''}</a>`).join('')}</nav>`}
       <div class="sst-deck ${pres ? 'pres' : ''}">${vus.map(([p, i]) => `<section class="bloc sst-diapo" id="sstPt${i}"><header><h2><span class="sst-no">${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}</span> ${esc(p.titre)}</h2></header><div class="sst-pad">${corpsPoint(r, p, i)}</div></section>`).join('')}</div>
       ${pres ? `<div class="sst-gros-boutons"><button class="btn" data-sst-act="diapo" data-d="-1" ${S.sstSlide === 0 ? 'disabled' : ''}>‹ Précédent</button><span class="aide">${S.sstSlide + 1} / ${n}</span><button class="btn primaire" data-sst-act="diapo" data-d="1" ${S.sstSlide === n - 1 ? 'disabled' : ''}>Suivant ›</button></div>` : ''}`;

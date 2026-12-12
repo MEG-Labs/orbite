@@ -1,4 +1,5 @@
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 // ORBITE · Lot 9
 // 1. Onglets comme dans un navigateur (barre sous l’en-tête, Ctrl+clic ou clic du milieu pour ouvrir en arrière-plan).
 // 2. Notes en pleine page, chacune dans son onglet, avec un éditeur visuel (gras, listes, cases, titres, séparateurs…).
@@ -375,6 +376,7 @@ export function installerLot9(c) {
         <div class="boutons-entete">
           ${evt && evt.type === 'Événement' ? `<button type="button" class="btn discret" data-ouvrir-evt>Événement</button>` : ''}
           <button type="button" class="btn" data-creer-taches title="Chaque case « - [ ] » devient une tâche">Créer les tâches${issues ? ` · ${issues} déjà` : ''}</button>
+          ${estNouvelle(id) ? '' : boutonPdf('notes', id)}
           ${estNouvelle(id) ? '' : '<button type="button" class="btn danger" data-suppr-note>Supprimer</button>'}
         </div>
       </div>
@@ -729,7 +731,7 @@ export function installerLot9(c) {
         <label class="champ large"><span>Notes</span><textarea name="notes" rows="3">${esc(ct?.notes)}</textarea></label>
         <p class="aide champ large" style="margin:0">La compagnie apparaît dans l’organigramme et dans les listes « Délégué à », « Promis à » et parties prenantes, sous son nom.</p>
       </div>
-      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`, async fd => {
+      <div class="pied">${nouveau ? '' : boutonPdf('compagnie', u.id)}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`, async fd => {
       const t = k => (fd.get(k) || '').trim() || null;
       const ligneU = { nom: t('nom'), code: t('code'), mandat: t('mandat'), actif: fd.get('actif') === 'on', categorie: 'Organisation' };
       const r = nouveau ? await sb.from('unites').insert(ligneU).select('id').single() : await sb.from('unites').update(ligneU).eq('id', u.id).select('id').single();

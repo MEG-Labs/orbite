@@ -22,8 +22,9 @@
 //   Réglages (table reglages) : horaires_lieux = [{ nom, bloque }], horaires_responsables = { « Papa » : personne_id },
 //   horaires_couleurs = { personne_id : couleur pâle des cours }.
 import { numero } from './tickets.js';
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 
-const TYPES = { vacances: 'Vacances', conge: 'Congé', maladie: 'Maladie', horaire: 'Horaire modifié', lieu: 'Lieu modifié' };
+export const TYPES = { vacances: 'Vacances', conge: 'Congé', maladie: 'Maladie', horaire: 'Horaire modifié', lieu: 'Lieu modifié' };
 const SANS_HORAIRE = ['vacances', 'conge', 'maladie'];
 const STATUTS = { classe: 'Jour de classe', pedagogique: 'Journée pédagogique', conge: 'Congé scolaire', reprise_tempete: 'Pas de classe (reprise si tempête)', accueil: 'Accueil de l’élève' };
 const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -442,7 +443,7 @@ export function installerLot25(c) {
         <p class="aide champ large" data-hor-sans>Vacances, congé et maladie : la personne n’a pas d’horaire ces jours-là (et n’est en conflit avec aucun trajet).</p>
         <label class="champ large"><span>Note</span><input name="note" value="${esc(x.note || '')}" maxlength="200"></label>
       </div>
-      <div class="pied">${nouveau ? '' : '<button type="button" class="btn gauche" data-hor-suppr style="color:var(--rouge)">Supprimer l’exception</button>'}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer l’exception</button></div>
+      <div class="pied">${nouveau ? '' : '<button type="button" class="btn gauche" data-hor-suppr style="color:var(--rouge)">Supprimer l’exception</button>'}${nouveau ? '' : boutonPdf('horaires_exceptions', x.id)}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer l’exception</button></div>
     </form>`, async fd => {
       const t = fd.get('type'), modif = !SANS_HORAIRE.includes(t);
       const lieu = fd.get('lieu');

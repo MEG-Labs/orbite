@@ -1,4 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { installerPdf } from './pdf-fiches.js'; // lot 39 : export PDF des fiches
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 import { SUPABASE_URL, SUPABASE_KEY, FUSEAU } from './config.js';
 import { installerModules } from './modules.js';
 import { installerExtras } from './extras.js';
@@ -1873,6 +1875,7 @@ function ouvrirAction(a) {
     <div class="pied">
       ${nouveau ? '' : '<button type="button" class="btn danger gauche" id="suppr">Supprimer</button>'}
       ${!nouveau ? R.boutonEvenement(a) : ''}
+      ${nouveau ? '' : boutonPdf('actions', a.id)}
       ${!nouveau && a.type === 'Événement' ? `<button type="button" class="btn" id="cr" title="Note de rencontre : préparation en haut, compte rendu en bas">${esc(L.libRencontre(a))}</button>` : ''}
       ${a.note_id && parId(S.notes, a.note_id) ? '<button type="button" class="btn discret" id="voirNote">Note d’origine</button>' : ''}
       ${!nouveau && a.recurrence && ouvert(a) ? '<button type="button" class="btn" id="sauter" title="Passer à l’occurrence suivante sans marquer celle-ci comme faite">Sauter cette fois</button>' : ''}
@@ -1942,7 +1945,7 @@ function ouvrirProjet(p) {
       ${D.champProjet(p)}
     </div>
     <div class="pied">${nouveau ? '' : G.actif() ? `<button type="button" class="btn gauche" id="archP">${p.archive_le ? 'Désarchiver' : 'Archiver'}</button>` : '<button type="button" class="btn danger gauche" id="supprP">Supprimer</button>'}
-      <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
+      ${nouveau ? '' : boutonPdf('projets', p.id)}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
   </form>`, async fd => {
     const vide = k => (fd.get(k) || '').trim() || null;
     const ligne = { titre: fd.get('titre').trim(), statut: fd.get('statut'), nature: fd.get('nature'), niveau: fd.get('niveau'),
@@ -1992,7 +1995,7 @@ function ouvrirPersonne(p) {
       ${L15.sectionFiche(p)}
       ${L19.sectionDecorations(p)}
     </div>
-    <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
+    <div class="pied">${nouveau ? '' : boutonPdf('personnes', p.id)}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
   </form>`, async fd => {
     const vide = k => (fd.get(k) || '').trim() || null;
     const ligne = { nom: fd.get('nom').trim(), nature: fd.get('nature'), courriel: vide('courriel'), telephone: vide('telephone'), notes: vide('notes'), compagnie_id: vide('compagnie_id'), departement_id: vide('departement_id') };
@@ -2212,6 +2215,7 @@ L25 = installerLot25({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 // Lots 29-35 : gestion de projet; lot 34 : réunions. Installés en dernier : ils s’appuient sur les autres modules.
 D = installerDeploiement({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, jourDate });
 SST = installerSst({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, fmtHeure, ouvrirAction, ouvrirPersonne }); // lot 38
+installerPdf({ sb, S, parId, toast, libRecurrence, G: () => G, L17: () => L17 }); // lot 39 : bouton « PDF ▾ » de chaque fiche
 G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour,
   liste, ouvert, enRetard, triOuvert, ouvrirAction, ouvrirPersonne, carteProjet, PRIOS, STATUTS_PROJET, vueProjets,
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });

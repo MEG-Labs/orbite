@@ -1,4 +1,5 @@
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
+import { boutonPdf } from './pdf.js'; // lot 39 : bouton « PDF ▾ » des fiches
 // ORBITE · Lot 14 : tâche en pleine page, pour documenter.
 // Un clic sur une tâche ouvre toujours l’aperçu centré (fenêtre). Depuis l’aperçu, « ⤢ Pleine page » l’ouvre dans son
 // propre onglet; Ctrl+clic, Cmd+clic ou clic du milieu sur une tâche l’ouvre directement en pleine page, en arrière-plan.
@@ -58,6 +59,7 @@ export function installerLot14(c) {
           ${evt ? `<button type="button" class="btn" data-cr title="Note de rencontre : préparation en haut, compte rendu en bas">${esc(c.libRencontre(a))}</button>` : ''}
           ${a.note_id && parId(S.notes, a.note_id) ? '<button type="button" class="btn discret" data-note-origine>Note d’origine</button>' : ''}
           ${a.recurrence && ouvert(base) ? '<button type="button" class="btn" data-sauter title="Passer à l’occurrence suivante sans marquer celle-ci comme faite">Sauter cette fois</button>' : ''}
+          ${boutonPdf('actions', id)}
           <button type="button" class="btn danger" data-suppr>Supprimer</button>
         </div>
       </div>
