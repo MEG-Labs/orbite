@@ -27,6 +27,7 @@ import { installerGestion } from './gestion.js'; // lots 29-35 : gestion de proj
 import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiement par sites (onglet Déploiement)
 import { installerSst } from './sst.js'; // lot 38 : module SST (demandes, enquêtes, cadenassage, comité)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
+import { installerTourDeTable } from './tourdetable.js'; // lot 41 : tour de table de la réunion d’équipe
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -43,7 +44,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -233,6 +234,8 @@ async function charger() {
     reunionsPresences: sb.from('reunions_presences').select('*').then(r => r.error ? { data: null } : r),
     reunionsElements: sb.from('reunions_elements').select('*').order('cree_le').then(r => r.error ? { data: null } : r),
     melees: sb.from('melees_perso').select('*').order('jour', { ascending: false }).limit(60).then(r => r.error ? { data: null } : r),
+    // Lot 41 : tours de table. Table absente (migration 20261216 pas encore faite) → null : pas d’encadré, l’onglet affiche la marche à suivre.
+    tours: sb.from('tours_de_table').select('*').order('cree_le', { ascending: false }).limit(1000).then(r => r.error ? { data: null } : r),
     // Lot 37 : déploiement par sites. Tables absentes (migration 20261213 pas encore faite) → null : pas de case ni d’onglet.
     depProjets: sb.from('deploiements').select('*').then(r => r.error ? { data: null } : r),
     depVagues: sb.from('deploiement_vagues').select('*').then(r => r.error ? { data: null } : r),
@@ -699,9 +702,9 @@ const ENCADRES = {
   priorites: 'Priorités de la semaine (point projets)', evenements: 'Aujourd’hui (événements et charge)', conflits: 'Conflits famille et travail', compteurs: 'Compteurs', horaires: 'Qui est où (horaires)',
   plan: 'Aujourd’hui, je fais', spotify: 'Spotify', habitudes: 'Habitudes du jour', 'en-cours': 'En cours', planifiees: 'Tâches planifiées · 7 jours',
   'a-completer': 'À compléter', backlog: 'Backlog et engagements', transports: 'Transports du jour', promesses: 'Promesses à tenir', surveiller: 'À surveiller',
-  gestion: 'Bloquants et décisions (projets)', blocages: 'Blocages et relances', projets: 'Projets en mouvement (Kanban)' };
+  gestion: 'Bloquants et décisions (projets)', tour: 'Tour de table (réunion d’équipe)', blocages: 'Blocages et relances', projets: 'Projets en mouvement (Kanban)' };
 const ZONES = { haut: 'Haut · pleine largeur', gauche: 'Colonne de gauche', droite: 'Colonne de droite', bas: 'Bas · pleine largeur' };
-const DISPO_DEFAUT = { haut: ['priorites', 'evenements', 'conflits', 'compteurs'], gauche: ['plan', 'spotify', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
+const DISPO_DEFAUT = { haut: ['priorites', 'tour', 'evenements', 'conflits', 'compteurs'], gauche: ['plan', 'spotify', 'habitudes', 'en-cours', 'planifiees', 'a-completer', 'backlog'],
   droite: ['horaires', 'transports', 'promesses', 'surveiller', 'gestion', 'blocages'], bas: ['projets'] };
 function dispositionAccueil() {
   const r = S.reglages.find(x => x.cle === 'disposition_accueil')?.valeur;
@@ -884,6 +887,7 @@ function encadresAccueil() {
     transports: M.encartTransports(),
     promesses: L7.encartPromesses(),
     surveiller: M.encartSurveiller(),
+    tour: T.encartAccueil(), // lot 41 : tour de table le jour de la réunion
     gestion: G.encartAccueil(), // lots 31-34 : bloquants anciens, décisions en retard, revues de risques, comptes rendus
     blocages: bloques.length ? `<section class="bloc"><header><h2>Blocages et relances <span class="nb">${bloques.length}</span></h2></header>${liste(bloques, '')}</section>` : '',
     projets: kanbanProjets(actifs),
@@ -942,6 +946,7 @@ function brancherEncadres(v, { presentation = false } = {}) {
   L13.brancher(v);
   L18.brancher(v);
   G.brancherAccueil(v);
+  T.brancherAccueil(v); // lot 41
   const pt = v.querySelector('details.plus-tard'); if (pt) pt.ontoggle = () => { S.evtOuverts = pt.open; };
   const cp = v.querySelector('#choisirPlan'); if (cp) cp.onclick = () => X.choisirPlan();
   v.querySelectorAll('[data-cible]').forEach(b => b.onclick = () => {
@@ -2220,7 +2225,8 @@ G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, 
   liste, ouvert, enRetard, triOuvert, ouvrirAction, ouvrirPersonne, carteProjet, PRIOS, STATUTS_PROJET, vueProjets,
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });
 R = installerReunions({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure,
-  ouvert, ouvrirAction, ouvrirNote: n => L9.ouvrirNote(n), G: () => G });
+  ouvert, ouvrirAction, ouvrirNote: n => L9.ouvrirNote(n), G: () => G, T: () => T });
+T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, ouvert }); // lot 41
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;

@@ -616,8 +616,8 @@ export function installerReunions(c) {
     if (!actif()) { v.innerHTML = `<h1>Réunions</h1><div class="bloc"><div class="vide">Les réunions structurées demandent la migration <code>20261212_gestion_projet.sql</code> (dossier supabase/migrations). Exécute-la dans Supabase › SQL Editor, puis recharge ORBITE.</div></div>`; return; }
     const o = S.filtres?.reOnglet || 'suivis';
     v.innerHTML = `<h1>Réunions</h1><p class="sous-titre">Séries, comptes rendus à faire, actions issues des réunions, modèles Plaud.</p>
-      <div class="outils"><div class="onglets">${[['suivis', 'Suivis'], ['series', 'Séries'], ['modeles', 'Modèles Plaud']].map(([k, l]) => `<button data-re-o="${k}" aria-pressed="${o === k}">${l}</button>`).join('')}</div><button class="btn primaire" data-re-nouvelle-serie>＋ Nouvelle série</button></div>
-      ${({ suivis: ongletSuivis, series: ongletSeries, modeles: ongletModeles })[o]()}`;
+      <div class="outils"><div class="onglets">${[['suivis', 'Suivis'], ['tours', 'Tours de table'], ['series', 'Séries'], ['modeles', 'Modèles Plaud']].map(([k, l]) => `<button data-re-o="${k}" aria-pressed="${o === k}">${l}</button>`).join('')}</div><button class="btn primaire" data-re-nouvelle-serie>＋ Nouvelle série</button></div>
+      ${({ suivis: ongletSuivis, tours: () => c.T?.()?.ongletReunions?.() || '', series: ongletSeries, modeles: ongletModeles })[o]?.() || ongletSuivis()}`; // lot 41 : Tours de table
     v.querySelectorAll('[data-re-o]').forEach(b => b.onclick = () => { S.filtres = { ...S.filtres, reOnglet: b.dataset.reO }; rendre(); });
     v.querySelector('[data-re-nouvelle-serie]').onclick = () => ficheSerie({ type: 'revue', actif: true, participants: [] });
     v.querySelectorAll('[data-re-evt]').forEach(el => { const go = () => { const a = parId(S.actions, el.dataset.reEvt); if (a) ouvrirReunion(a); }; el.onclick = e => { if (e.target.closest('[data-re-sanscr]')) return; go(); }; el.onkeydown = e => { if (e.key === 'Enter') go(); }; });
@@ -631,6 +631,7 @@ export function installerReunions(c) {
     v.querySelectorAll('[data-re-serie]').forEach(el => { const go = () => { const s = parId(S.series, el.dataset.reSerie); if (s) ficheSerie(s); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; });
     v.querySelectorAll('[data-re-action]').forEach(el => { const go = () => { const a = parId(S.actions, el.dataset.reAction); if (a) c.ouvrirAction(a); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; });
     v.querySelectorAll('[data-re-modele]').forEach(b => b.onclick = () => copier(MODELES_PLAUD[b.dataset.reModele], 'Modèle copié'));
+    if (o === 'tours') c.T?.()?.brancherOnglet?.(v); // lot 41
     const gr = v.querySelector('[data-re-groupe]'); if (gr) gr.onchange = () => { S.filtres = { ...(S.filtres || {}), reGroupe: gr.value }; rendre(); };
   }
   function ongletSuivis() {
@@ -667,12 +668,14 @@ export function installerReunions(c) {
         <label class="champ"><span>Durée (min)</span><input type="number" name="duree_min" value="${esc(s.duree_min ?? '')}"></label>
         <label class="champ"><span>Lieu</span><input name="lieu" value="${esc(s.lieu || '')}"></label>
         <label class="champ case"><input type="checkbox" name="actif" ${s.actif !== false ? 'checked' : ''}><span>Série active</span></label>
+        ${c.T?.()?.caseSerie?.(s) || ''}
         <fieldset class="champ large"><legend>Participants habituels</legend><div class="gp-cases re-participants">${personnesActives().map(x => `<label class="champ case"><input type="checkbox" name="part" value="${x.id}" ${(s.participants || []).includes(x.id) ? 'checked' : ''}><span>${esc(x.nom)}</span></label>`).join('')}</div></fieldset>
       </div>
       <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div></form>`, async fd => {
       const parts = fd.getAll('part');
       const ligne = { titre: fd.get('titre').trim(), type: fd.get('type'), projet_id: fd.get('projet_id') || null, frequence: (fd.get('frequence') || '').trim() || null, duree_min: fd.get('duree_min') ? +fd.get('duree_min') : null, lieu: (fd.get('lieu') || '').trim() || null, actif: fd.get('actif') === 'on', participants: parts,
         personne_id: fd.get('type') === 'tete' ? parts.find(id => id !== moiId()) || null : null };
+      if (d.querySelector('[name=tour_de_table]')) ligne.tour_de_table = fd.get('tour_de_table') === 'on'; // lot 41
       const q = s.id ? await sb.from('reunions_series').update(ligne).eq('id', s.id) : await sb.from('reunions_series').insert(ligne);
       if (q.error) { toast('Échec : ' + q.error.message); return false; }
       toast(s.id ? 'Série enregistrée' : 'Série créée'); await rafraichir();

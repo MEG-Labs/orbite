@@ -350,3 +350,16 @@ html[data-theme^="registre40"] .lvp-bande > i { background: repeating-linear-gra
 html[data-theme^="registre40"] .lvg-l { border-bottom-style: dotted; }
 html[data-theme^="registre40"] .lvg-sans { font-family: var(--sans); font-style: normal; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
 html[data-theme^="registre40"] .lvg-alerte { font-family: var(--mono); }
+
+/* ================= Lot 41 : Tour de table — couleurs en coups de tampon ================= */
+html[data-theme^="registre40"] .tdt-tampon { font-family: var(--sans); font-weight: 400; letter-spacing: .16em; border-radius: 0; outline: 1px dashed color-mix(in srgb, var(--tdt) 40%, transparent); outline-offset: -5px; }
+html[data-theme^="registre40"] .tdt-tampon small { font-family: var(--mono); }
+html[data-theme^="registre40"] .tdt-tampon[aria-checked="true"] { background: transparent; outline: 1px solid var(--tdt); transform: rotate(-3deg) scale(1.06); font-weight: 700; }
+html[data-theme^="registre40"] .tdt-gros { font-family: var(--sans); border-radius: 0; outline: 1.5px solid var(--tdt); outline-offset: -6px; transform: rotate(-2deg); }
+html[data-theme^="registre40"] .tdt-mini { font-family: var(--sans); font-weight: 400; border-width: 1.5px; border-radius: 0; outline: 1px solid currentColor; outline-offset: -4px; padding: 1px 7px; transform: rotate(-1.5deg); }
+html[data-theme^="registre40"] .tdt-encart-corps { border: 1.5px solid var(--craie); outline: 1px solid var(--craie); outline-offset: -5px; }
+html[data-theme^="registre40"] .tdt-encart-ico { font-family: var(--mono); }
+html[data-theme^="registre40"] :is(.tdt-groupe, .tdt-cols h3) { border-bottom-style: dotted; border-color: var(--trait-fort); }
+html[data-theme^="registre40"] .tdt-item .tdt-tx, html[data-theme^="registre40"] .tdt-cols li { font-family: var(--sans); }
+html[data-theme^="registre40"] .tdt-vues button[aria-pressed="true"] { color: var(--r40-papier); }
+html[data-theme^="registre40"] .tdt-pourquoi input { font-family: var(--sans); }

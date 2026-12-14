@@ -2280,3 +2280,80 @@ html body .pastille.lv-pas.lv-a_faire:not(.pastille-cal) { border-style: dashed;
   .lvg-tete, .lvg-corps { min-width: 640px; }
   .lvg-num { display: none; }
 }
+
+/* ================= Lot 41 : Tour de table (réunion d'équipe) =================
+   Les trois couleurs reprennent les encres des statuts de livrable de chaque thème (lot 40) : vert = --lv-accepte, jaune = --lv-livre, rouge = --lv-refuse. */
+.tdt-vert { --tdt: var(--lv-accepte); } .tdt-jaune { --tdt: var(--lv-livre); } .tdt-rouge { --tdt: var(--lv-refuse); }
+.tdt-encart-corps { display: flex; gap: 14px; align-items: center; padding: 12px 16px; flex-wrap: wrap; }
+.tdt-encart-corps > div { flex: 1 1 260px; }
+.tdt-encart-corps b { display: block; }
+.tdt-encart-ico { width: 40px; height: 40px; display: grid; place-items: center; border: 1.5px solid var(--craie); border-radius: 50%; font-size: 20px; transform: rotate(-6deg); flex: none; }
+.tdt-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid var(--acier); padding-bottom: 10px; margin-bottom: 14px; }
+.tdt-sur { font: 12px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--brume); }
+.tdt-h { margin: 4px 0 2px; text-transform: capitalize; }
+.tdt-meta { display: flex; gap: 14px; flex-wrap: wrap; font: 13px var(--mono); color: var(--brume); }
+.tdt-meta b { color: var(--craie); }
+.tdt-tete-d { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.tdt-serie { margin: 0; }
+.tdt-vues { display: inline-flex; border: 1px solid var(--acier); }
+.tdt-vues button { background: none; border: 0; padding: 6px 16px; cursor: pointer; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--brume); }
+.tdt-vues button[aria-pressed="true"] { background: var(--craie); color: var(--nuit); }
+.tdt-jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.tdt-choix { padding: 14px 16px; margin: 0; }
+.tdt-q { font: 700 14px var(--mono); margin-bottom: 10px; }
+.tdt-tampons { display: flex; gap: 10px; flex-wrap: wrap; }
+.tdt-tampon { color: var(--tdt); background: none; cursor: pointer; border: 1.5px dashed color-mix(in srgb, var(--tdt) 55%, transparent); padding: 8px 16px; font: 600 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; opacity: .6; border-radius: var(--r); transition: transform .12s, opacity .12s; }
+.tdt-tampon small { display: block; font: italic 400 11px var(--mono); letter-spacing: .02em; text-transform: none; margin-top: 2px; }
+.tdt-tampon:hover { opacity: .9; }
+.tdt-tampon[aria-checked="true"] { opacity: 1; border-style: solid; border-color: var(--tdt); background: color-mix(in srgb, var(--tdt) 14%, transparent); transform: scale(1.05); }
+.tdt-pourquoi { display: flex; gap: 8px; align-items: center; margin-top: 12px; font: 12px var(--mono); color: var(--brume); }
+.tdt-pourquoi input { flex: 1; min-width: 0; }
+.tdt-prive { font: 700 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--brume); border: 1px solid var(--brume); padding: 0 5px; }
+.tdt-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.tdt-liste { margin: 0; }
+.tdt-liste > header { flex-wrap: wrap; }
+.tdt-groupe { border-bottom: 1px solid var(--acier); }
+.tdt-groupe:last-of-type { border-bottom: 0; }
+.tdt-groupe h3 { margin: 0; padding: 8px 16px 2px; font: 700 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--brume); }
+.tdt-item { display: grid; grid-template-columns: 22px 92px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 16px; cursor: pointer; }
+.tdt-item:hover { background: color-mix(in srgb, var(--acier) 20%, transparent); }
+.tdt-item input { margin: 0; }
+.tdt-suppr { padding: 0 4px; }
+.tdt-no { font: 12px var(--mono); color: var(--brume); border: 1px dotted var(--brume); padding: 0 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tdt-tx { font-size: 14px; min-width: 0; }
+.tdt-tx em { display: block; font: italic 12px var(--mono); color: var(--brume); }
+.tdt-qd { font: 12px var(--mono); color: var(--brume); white-space: nowrap; }
+.tdt-item.retire .tdt-tx, .tdt-item.retire .tdt-no { opacity: .4; text-decoration: line-through; }
+.tdt-item.retard .tdt-qd { color: var(--lv-refuse); }
+.tdt-mini { display: inline-block; font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 0 6px; margin-left: 6px; border: 1px solid currentColor; border-radius: var(--r); vertical-align: 1px; color: var(--brume); }
+.tdt-t-jalon, .tdt-t-accepte { color: var(--lv-accepte); } .tdt-t-livre { color: var(--lv-livre); } .tdt-t-retard { color: var(--lv-refuse); }
+.tdt-t-decision, .tdt-t-cible, .tdt-t-evt { color: var(--lv-en_cours); }
+.tdt-pied { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--acier); }
+.tdt-figer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: 14px 0; flex-wrap: wrap; }
+.tdt-lecture { padding: 20px 24px; margin: 0 0 14px; }
+.tdt-couleurs { display: flex; gap: 40px; flex-wrap: wrap; margin-bottom: 18px; font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--brume); }
+.tdt-gros { display: inline-block; margin-top: 6px; font: 700 20px var(--mono); letter-spacing: .16em; color: var(--tdt); border: 2px solid var(--tdt); padding: 6px 18px; border-radius: var(--r); }
+.tdt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.tdt-cols h3 { margin: 0 0 6px; font: 700 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid var(--acier); padding-bottom: 4px; }
+.tdt-cols ul { margin: 0; padding-left: 18px; font-size: 16px; line-height: 1.7; }
+.tdt-cols li b { font: 700 13px var(--mono); color: var(--brume); }
+.tdt-retard { color: var(--lv-refuse); font-size: 13px; }
+.tdt-prive-note { margin-top: -6px; }
+.tdt-histo { margin: 14px 0 0; }
+.tdt-courbe { display: grid; grid-template-columns: 130px repeat(var(--n), minmax(36px, 1fr)); gap: 4px 6px; align-items: center; padding: 14px 16px 4px; overflow-x: auto; }
+.tdt-lib { font: 12px var(--mono); color: var(--brume); }
+.tdt-sem { font: 11px var(--mono); color: var(--brume); text-align: center; white-space: nowrap; }
+.tdt-pt { height: 22px; display: grid; place-items: center; }
+.tdt-pt i, .tdt-leg i, .tdt-dot { display: inline-block; width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--tdt, var(--acier)); background: color-mix(in srgb, var(--tdt, transparent) 45%, transparent); }
+.tdt-pt i.tdt-sans, .tdt-leg i.tdt-sans { border: 1.5px dashed var(--brume); background: none; }
+.tdt-leg { display: flex; gap: 16px; flex-wrap: wrap; padding: 6px 16px 12px; font: 12px var(--mono); color: var(--brume); }
+.tdt-leg span { display: inline-flex; gap: 6px; align-items: center; }
+.tdt-dot { width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+.tdt-table td { vertical-align: middle; }
+@media (max-width: 900px) {
+  .tdt-jauges, .tdt-grille, .tdt-cols { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .tdt-item { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .tdt-no { display: none; }
+}

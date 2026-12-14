@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr-CA" data-theme="registre40">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Tour de table (ORBITE)</title>
+<link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+html[data-theme="registre40"] { --nuit:#2a241c; --coque:#342c22; --coque-2:#3d3326; --carton:#1f1a14; --acier:#4a3e2e; --fort:#6b5a42; --craie:#e8dcbf; --brume:#b3a587;
+  --vert:#9fd0a9; --jaune:#e3b96a; --rouge:#ec8f7e; --bleu:#9cbbe6; }
+html[data-theme="registre40-clair"] { --nuit:#e9ddc0; --coque:#f2e9d3; --coque-2:#e3d4b0; --carton:#cdb88c; --acier:#bba674; --fort:#6e604a; --craie:#2b231a; --brume:#5f523e;
+  --vert:#2f5a3a; --jaune:#8a5a12; --rouge:#982c23; --bleu:#24406b; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--nuit); color:var(--craie); font:15px/1.45 "Special Elite","Courier New",monospace; }
+.m { font-family:"Old Standard TT",Georgia,serif; }
+.page { max-width:1400px; margin:0 auto; padding:22px 28px 60px; }
+.note { font:italic 13px "Old Standard TT",serif; color:var(--brume); border:1px dashed var(--acier); padding:6px 10px; margin-bottom:18px; display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.note button, .btn { background:none; border:1px solid var(--fort); padding:6px 12px; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.12em; text-transform:uppercase; color:var(--craie); }
+.btn.primaire { background:var(--craie); color:var(--nuit); font-weight:700; }
+h2.sec { font:700 12px "Old Standard TT",serif; letter-spacing:.2em; text-transform:uppercase; color:var(--brume); margin:26px 0 8px; }
+.bloc { border:1px solid var(--acier); background:var(--coque); }
+.bloc > header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--acier); }
+.bloc > header h3 { margin:0; font:700 13px "Old Standard TT",serif; letter-spacing:.16em; text-transform:uppercase; }
+.bloc > header h3 span { font-weight:400; color:var(--brume); margin-left:6px; }
+.aide { font:12px "Old Standard TT",serif; color:var(--brume); }
+
+/* Encadré d'accueil */
+.encadre { display:flex; gap:16px; align-items:center; padding:14px 18px; border:1.5px solid var(--craie); outline:1px solid var(--craie); outline-offset:-5px; background:var(--coque); max-width:760px; }
+.encadre .ico { font:700 26px "Old Standard TT",serif; width:46px; height:46px; display:grid; place-items:center; border:1.5px solid var(--craie); border-radius:50%; transform:rotate(-6deg); }
+.encadre b { font:700 15px "Old Standard TT",serif; letter-spacing:.06em; }
+.encadre .aide { display:block; margin-top:2px; }
+.encadre .btn { margin-left:auto; }
+
+/* Tête de la fiche */
+.tete { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; border-bottom:2px solid var(--acier); padding-bottom:10px; }
+.tete .sur { font:12px "Old Standard TT",serif; letter-spacing:.2em; text-transform:uppercase; color:var(--brume); }
+.tete h1 { margin:4px 0 0; font:700 26px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; }
+.tete .meta { display:flex; gap:16px; flex-wrap:wrap; font:13px "Old Standard TT",serif; color:var(--brume); margin-top:4px; }
+.tete .meta b { color:var(--craie); }
+
+/* Grille principale */
+.grille { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-top:16px; }
+.pleine { grid-column:1 / -1; }
+
+/* Choix des couleurs : tampons */
+.jauges { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.choix { padding:16px; }
+.choix .q { font:700 14px "Old Standard TT",serif; letter-spacing:.06em; margin-bottom:12px; }
+.tampons { display:flex; gap:12px; flex-wrap:wrap; }
+.tampon { --c:var(--brume); background:none; cursor:pointer; color:var(--c); border:1.5px dashed color-mix(in srgb, var(--c) 55%, transparent); outline:1px dashed color-mix(in srgb, var(--c) 40%, transparent); outline-offset:-5px;
+  padding:9px 18px; font:13px "Special Elite",monospace; letter-spacing:.16em; text-transform:uppercase; opacity:.55; transition:transform .12s, opacity .12s; }
+.tampon:hover { opacity:.85; }
+.tampon[aria-pressed="true"] { opacity:1; border-style:solid; outline-style:solid; border-color:var(--c); outline-color:var(--c); transform:rotate(-3deg) scale(1.06);
+  background:color-mix(in srgb, var(--c) 10%, transparent); font-weight:700; }
+.tampon.vert { --c:var(--vert); } .tampon.jaune { --c:var(--jaune); } .tampon.rouge { --c:var(--rouge); }
+.tampon small { display:block; font:italic 11px "Old Standard TT",serif; letter-spacing:.02em; text-transform:none; margin-top:2px; }
+.pourquoi { margin-top:14px; }
+.pourquoi label { font:12px "Old Standard TT",serif; color:var(--brume); display:flex; gap:8px; align-items:center; }
+.pourquoi input { flex:1; background:transparent; border:0; border-bottom:1.5px dotted var(--craie); color:var(--craie); font:14px "Special Elite",monospace; padding:4px 2px; }
+.prive { font:700 10px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); border:1px solid var(--brume); padding:0 5px; }
+
+/* Listes Fait / À venir */
+.groupe { border-bottom:1px dotted var(--fort); }
+.groupe:last-child { border-bottom:0; }
+.groupe h4 { margin:0; padding:9px 16px 4px; font:700 12px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); display:flex; justify-content:space-between; }
+.item { display:grid; grid-template-columns:22px 86px minmax(0,1fr) auto; gap:10px; align-items:baseline; padding:6px 16px; }
+.item input { accent-color:var(--craie); margin:0; transform:translateY(2px); }
+.item .no { font:12px "Old Standard TT",serif; color:var(--brume); border:1px dotted var(--brume); padding:0 4px; text-align:center; }
+.item .tx { font-size:14px; }
+.item .tx em { font:italic 12px "Old Standard TT",serif; color:var(--brume); margin-left:6px; }
+.item .qd { font:12px "Old Standard TT",serif; color:var(--brume); white-space:nowrap; }
+.item.retire .tx, .item.retire .no { opacity:.4; text-decoration:line-through; }
+.item.retard .qd { color:var(--rouge); }
+.mini { display:inline-block; font:10px "Special Elite",monospace; letter-spacing:.12em; text-transform:uppercase; color:var(--c); border:1.5px solid var(--c); outline:1px solid var(--c); outline-offset:-4px; padding:2px 8px; line-height:1.5; margin-left:8px; transform:rotate(-1.5deg); vertical-align:1px; }
+.mini.vert { --c:var(--vert); } .mini.rouge { --c:var(--rouge); } .mini.bleu { --c:var(--bleu); } .mini.jaune { --c:var(--jaune); }
+.pied { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; border-top:1px solid var(--acier); }
+
+/* Lecture pendant le meeting */
+.lecture { padding:22px 26px; }
+.lecture .couleurs { display:flex; gap:40px; flex-wrap:wrap; margin-bottom:18px; }
+.lecture .couleurs div { font:12px "Old Standard TT",serif; letter-spacing:.16em; text-transform:uppercase; color:var(--brume); }
+.lecture .gros { margin-top:6px; display:inline-block; font:700 20px "Special Elite",monospace; letter-spacing:.18em; color:var(--c); border:2px solid var(--c); outline:1.5px solid var(--c); outline-offset:-6px; padding:6px 18px; transform:rotate(-2deg); }
+.lecture .cols { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+.lecture h5 { margin:0 0 6px; font:700 13px "Old Standard TT",serif; letter-spacing:.16em; text-transform:uppercase; border-bottom:1px dotted var(--fort); padding-bottom:4px; }
+.lecture ul { margin:0; padding-left:18px; font-size:16px; line-height:1.7; }
+.lecture li b { font:700 13px "Old Standard TT",serif; letter-spacing:.08em; color:var(--brume); }
+
+/* Historique */
+.histo { padding:14px 16px; }
+.courbe { display:grid; grid-template-columns:150px repeat(12, 1fr); gap:4px 6px; align-items:center; }
+.courbe .lib { font:12px "Old Standard TT",serif; color:var(--brume); }
+.courbe .sem { font:11px "Old Standard TT",serif; color:var(--brume); text-align:center; }
+.pt { height:22px; display:grid; place-items:center; }
+.pt i { width:16px; height:16px; border-radius:50%; border:1.5px solid var(--c); background:color-mix(in srgb, var(--c) 45%, transparent); }
+.pt i.v { --c:var(--vert); } .pt i.j { --c:var(--jaune); } .pt i.r { --c:var(--rouge); }
+.pt i.x { --c:var(--acier); background:none; border-style:dashed; }
+.pt.cette i { outline:1.5px solid var(--craie); outline-offset:3px; }
+.histo .leg { display:flex; gap:18px; margin-top:10px; font:12px "Old Standard TT",serif; color:var(--brume); }
+.histo .leg span { display:inline-flex; align-items:center; gap:6px; }
+.histo table { width:100%; border-collapse:collapse; margin-top:14px; font-size:13px; }
+.histo td, .histo th { padding:6px 8px; border-bottom:1px dotted var(--fort); text-align:left; }
+.histo th { font:700 11px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; background:var(--c); vertical-align:-1px; margin-right:6px; }
+.vues { display:inline-flex; border:1px solid var(--fort); }
+.vues button { background:none; border:0; padding:6px 14px; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); }
+.vues button[aria-pressed="true"] { background:var(--craie); color:var(--nuit); font-weight:700; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note"><span>Maquette — « Tour de table » (thème Registre 40). Tâches, numéros et historique : données d'illustration.</span><button id="theme">Voir en clair (papier)</button></div>
+
+  <h2 class="sec">1 · Sur l'Accueil, le jour de la réunion</h2>
+  <div class="encadre"><span class="ico">✎</span><div><b>Mêlée d'équipe aujourd'hui à 9 h 00 · ton tour de table est prêt</b>
+    <span class="aide">6 éléments faits depuis le dernier tour de table · 5 à venir d'ici le prochain · couleurs pas encore choisies</span></div>
+    <button class="btn primaire" onclick="document.getElementById('fiche').scrollIntoView({behavior:'smooth'})">Préparer</button></div>
+
+  <h2 class="sec" id="fiche">2 · La fiche (préparation, puis lecture pendant la réunion)</h2>
+  <div class="tete">
+    <div><div class="sur">Tour de table · série « Mêlée d'équipe »</div><h1>Mardi 15 décembre · 9 h 00</h1>
+      <div class="meta"><span>Période couverte : <b>depuis le mar. 8 déc.</b> (dernier tour de table figé)</span><span>À venir : <b>jusqu'au mar. 22 déc.</b> (prochaine occurrence de la série)</span><span>Domaine : <b>Travail</b></span></div></div>
+    <div class="vues" role="group"><button data-v="prep" aria-pressed="true">Préparer</button><button data-v="lire" aria-pressed="false">Lire</button></div>
+  </div>
+
+  <div id="v-prep">
+    <div class="jauges" style="margin-top:16px">
+      <div class="bloc choix"><div class="q">Comment je me sens dans mon travail</div>
+        <div class="tampons" data-g="sens"><button class="tampon vert" aria-pressed="false" data-c="vert">Vert<small>ça va bien</small></button><button class="tampon jaune" aria-pressed="true" data-c="jaune">Jaune<small>à surveiller</small></button><button class="tampon rouge" aria-pressed="false" data-c="rouge">Rouge<small>ça ne va pas</small></button></div>
+        <div class="pourquoi"><label>Pourquoi <span class="prive">privé</span><input value="Beaucoup de changements de priorités cette semaine"></label></div></div>
+      <div class="bloc choix"><div class="q">Mon niveau d'occupation actuel</div>
+        <div class="tampons" data-g="occ"><button class="tampon vert" aria-pressed="false" data-c="vert">Vert<small>j'ai de la place</small></button><button class="tampon jaune" aria-pressed="false" data-c="jaune">Jaune<small>plein, ça tient</small></button><button class="tampon rouge" aria-pressed="true" data-c="rouge">Rouge<small>débordé</small></button></div>
+        <div class="pourquoi"><label>Pourquoi <span class="prive">privé</span><input placeholder="Facultatif — gardé dans l'historique, jamais affiché en lecture"></label></div></div>
+    </div>
+
+    <div class="grille">
+      <section class="bloc"><header><h3>Fait<span>depuis le dernier tour de table · 6</span></h3><span class="aide">Décocher = ne pas mentionner</span></header>
+        <div class="groupe"><h4>PRJ-2026-002 · GOMD</h4>
+          <label class="item"><input type="checkbox" checked><span class="no">LVB-0037</span><span class="tx">Registre des équipements, EPI et calendrier d'entretien<span class="mini jaune">livré</span></span><span class="qd">mer. 9 déc.</span></label>
+          <label class="item"><input type="checkbox" checked><span class="no">TCH-0412</span><span class="tx">Valider la matrice d'incompatibilités avec le SST</span><span class="qd">jeu. 10 déc.</span></label>
+          <label class="item"><input type="checkbox" checked><span class="no">DCS-2026-031</span><span class="tx">Déplacement des mezzanines approuvé<span class="mini bleu">décision</span></span><span class="qd">ven. 11 déc.</span></label></div>
+        <div class="groupe"><h4>PRJ-2026-015 · Déploiement magasins</h4>
+          <label class="item"><input type="checkbox" checked><span class="no">TCH-0398</span><span class="tx">Formation des équipes, vague 2<em>délégué à l'équipe Ops — terminé par elle</em></span><span class="qd">lun. 14 déc.</span></label>
+          <label class="item"><input type="checkbox" checked><span class="no">TCH-0405</span><span class="tx">◆ Vague 2 en support<span class="mini vert">jalon atteint</span></span><span class="qd">lun. 14 déc.</span></label></div>
+        <div class="groupe"><h4>Hors projet (Travail)</h4>
+          <label class="item retire"><input type="checkbox"><span class="no">TCH-0420</span><span class="tx">Commander des cartouches d'imprimante</span><span class="qd">mar. 8 déc.</span></label></div>
+        <div class="pied"><span class="aide">Tâches terminées, livrables livrés ou acceptés, jalons atteints, décisions consignées — domaine Travail.</span><button class="btn">＋ Ajouter une ligne libre</button></div>
+      </section>
+
+      <section class="bloc"><header><h3>À venir<span>d'ici le prochain tour de table · 5</span></h3><span class="aide">Retards en premier</span></header>
+        <div class="groupe"><h4>En retard</h4>
+          <label class="item retard"><input type="checkbox" checked><span class="no">LVB-0039</span><span class="tx">Secteur MD aménagé (déplacement des mezzanines)<span class="mini rouge">en retard</span></span><span class="qd">cible 5 déc.</span></label></div>
+        <div class="groupe"><h4>PRJ-2026-002 · GOMD</h4>
+          <label class="item"><input type="checkbox" checked><span class="no">TCH-0431</span><span class="tx">Rencontre DEV — tables Z données maîtres MD</span><span class="qd">jeu. 17 déc.</span></label>
+          <label class="item"><input type="checkbox" checked><span class="no">EVT-0188</span><span class="tx">Comité GOMD avec le sponsor</span><span class="qd">ven. 18 déc. 10 h</span></label></div>
+        <div class="groupe"><h4>PRJ-2026-019 · Pilote</h4>
+          <label class="item"><input type="checkbox" checked><span class="no">TCH-0440</span><span class="tx">Envoyer le plan de pilote aux opérations</span><span class="qd">lun. 21 déc.</span></label>
+          <label class="item"><input type="checkbox" checked><span class="no">LVB-0061</span><span class="tx">Fiche de suivi du pilote<span class="mini bleu">date cible</span></span><span class="qd">mar. 22 déc.</span></label></div>
+        <div class="pied"><span class="aide">Échéances, jalons, dates cibles de livrables et événements jusqu'à la prochaine occurrence.</span><button class="btn">＋ Ajouter une ligne libre</button></div>
+      </section>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px"><span class="aide" style="align-self:center">Figer enregistre la semaine telle que présentée (couleurs + lignes cochées) et démarre la période suivante.</span><button class="btn primaire">Figer le tour de table</button></div>
+  </div>
+
+  <div id="v-lire" hidden>
+    <div class="bloc lecture" style="margin-top:16px">
+      <div class="couleurs"><div>Je me sens<br><span class="gros" style="--c:var(--jaune)">Jaune</span></div><div>Occupation<br><span class="gros" style="--c:var(--rouge)">Rouge</span></div></div>
+      <div class="cols">
+        <div><h5>Fait depuis le 8 décembre</h5><ul>
+          <li><b>GOMD</b> — Registre des équipements, EPI et calendrier d'entretien livré</li>
+          <li><b>GOMD</b> — Matrice d'incompatibilités validée avec le SST</li>
+          <li><b>GOMD</b> — Déplacement des mezzanines approuvé</li>
+          <li><b>Déploiement</b> — Formation des équipes, vague 2</li>
+          <li><b>Déploiement</b> — Vague 2 en support</li></ul></div>
+        <div><h5>D'ici le 22 décembre</h5><ul>
+          <li><b>GOMD</b> — Secteur MD aménagé (en retard, cible 5 déc.)</li>
+          <li><b>GOMD</b> — Rencontre DEV, tables Z (jeu. 17)</li>
+          <li><b>GOMD</b> — Comité avec le sponsor (ven. 18)</li>
+          <li><b>Pilote</b> — Plan de pilote aux opérations (lun. 21)</li>
+          <li><b>Pilote</b> — Fiche de suivi du pilote (mar. 22)</li></ul></div>
+      </div>
+      <p class="aide" style="margin:16px 0 0">Vue « Lire » : gros caractères, sans numéros ni cases, la ligne « pourquoi » n'y apparaît jamais.</p>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · Historique (dans la série, onglet « Tours de table »)</h2>
+  <section class="bloc histo">
+    <div class="courbe" id="courbe"></div>
+    <div class="leg"><span><span class="dot" style="--c:var(--vert)"></span>Vert</span><span><span class="dot" style="--c:var(--jaune)"></span>Jaune</span><span><span class="dot" style="--c:var(--rouge)"></span>Rouge</span><span>◌ pas de tour de table (réunion annulée, congé)</span></div>
+    <table><thead><tr><th>Date</th><th>Je me sens</th><th>Occupation</th><th>Fait</th><th>À venir</th><th>Pourquoi (privé)</th></tr></thead><tbody>
+      <tr><td>mar. 8 déc.</td><td><span class="dot" style="--c:var(--vert)"></span>Vert</td><td><span class="dot" style="--c:var(--jaune)"></span>Jaune</td><td>7</td><td>4</td><td class="aide">—</td></tr>
+      <tr><td>mar. 1 déc.</td><td><span class="dot" style="--c:var(--vert)"></span>Vert</td><td><span class="dot" style="--c:var(--jaune)"></span>Jaune</td><td>5</td><td>6</td><td class="aide">Fin de vague 1</td></tr>
+      <tr><td>mar. 24 nov.</td><td><span class="dot" style="--c:var(--jaune)"></span>Jaune</td><td><span class="dot" style="--c:var(--rouge)"></span>Rouge</td><td>9</td><td>8</td><td class="aide">Deux projets en même temps</td></tr>
+    </tbody></table>
+  </section>
+</div>
+<script>
+const S=['v','v','j','v','x','v','j','j','v','v','v','j'], O=['j','j','r','j','x','j','r','r','j','j','j','r'];
+const D=['29 sept','6 oct','13 oct','20 oct','27 oct','3 nov','10 nov','17 nov','24 nov','1 déc','8 déc','15 déc'];
+const c=document.getElementById('courbe');
+c.innerHTML='<span></span>'+D.map(d=>`<span class="sem">${d}</span>`).join('')
+ +'<span class="lib">Je me sens</span>'+S.map((x,i)=>`<span class="pt${i===11?' cette':''}"><i class="${x}"></i></span>`).join('')
+ +'<span class="lib">Occupation</span>'+O.map((x,i)=>`<span class="pt${i===11?' cette':''}"><i class="${x}"></i></span>`).join('');
+document.querySelectorAll('.tampons').forEach(g=>g.onclick=e=>{const b=e.target.closest('.tampon'); if(!b) return; g.querySelectorAll('.tampon').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+document.querySelectorAll('.item input').forEach(i=>i.onchange=()=>i.closest('.item').classList.toggle('retire',!i.checked));
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+ document.getElementById('v-prep').hidden=b.dataset.v!=='prep'; document.getElementById('v-lire').hidden=b.dataset.v!=='lire';});
+document.getElementById('theme').onclick=e=>{const h=document.documentElement,s=h.dataset.theme==='registre40';h.dataset.theme=s?'registre40-clair':'registre40';e.target.textContent=s?'Voir en sombre (carton de nuit)':'Voir en clair (papier)';};
+</script>
+</body>
+</html>
