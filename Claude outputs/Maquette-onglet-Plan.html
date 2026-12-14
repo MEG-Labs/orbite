@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="fr-CA" data-theme="registre40">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — onglet Plan (ORBITE)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+/* ===== Jetons du thème Registre 40 (repris de theme-registre40.css) ===== */
+html[data-theme="registre40"] {
+  --nuit:#2a241c; --coque:#342c22; --coque-2:#3d3326; --carton:#1f1a14; --acier:#4a3e2e; --trait-fort:#6b5a42;
+  --craie:#e8dcbf; --brume:#b3a587;
+  /* Encres de tampon pour les statuts de livrable (nouveau) */
+  --st-a_faire:#b3a587; --st-en_cours:#9cbbe6; --st-livre:#e3b96a; --st-accepte:#9fd0a9; --st-refuse:#ec8f7e;
+  --st-fond: .16;  /* opacité du fond teinté des pastilles */
+  --phase:#8f7f63;
+}
+html[data-theme="registre40-clair"] {
+  --nuit:#e9ddc0; --coque:#f2e9d3; --coque-2:#e3d4b0; --carton:#cdb88c; --acier:#bba674; --trait-fort:#6e604a;
+  --craie:#2b231a; --brume:#5f523e;
+  --st-a_faire:#6e604a; --st-en_cours:#24406b; --st-livre:#8a5a12; --st-accepte:#2f5a3a; --st-refuse:#982c23;
+  --st-fond: .12;
+  --phase:#a8905f;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--nuit); color:var(--craie); font:15px/1.45 "Special Elite","Courier New",monospace; }
+.mono { font-family:"Old Standard TT",Georgia,serif; }
+button, input { font:inherit; color:inherit; }
+.page { max-width:1500px; margin:0 auto; padding:22px 28px 60px; }
+
+/* En-tête de fiche (simplifié, identique à l'actuel) */
+.note-maq { font:italic 13px "Old Standard TT",serif; color:var(--brume); border:1px dashed var(--acier); padding:6px 10px; margin-bottom:16px; display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.note-maq button { background:none; border:1px solid var(--acier); padding:2px 10px; cursor:pointer; font-family:"Old Standard TT",serif; font-style:normal; }
+.dossier { font:13px "Old Standard TT",serif; letter-spacing:.12em; color:var(--brume); }
+h1 { font:700 25px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; margin:6px 0 8px; }
+h1 .num { font-size:13px; font-weight:400; letter-spacing:.05em; border:1px solid var(--acier); padding:2px 7px; margin-right:10px; vertical-align:middle; color:var(--brume); }
+.meta-projet { display:flex; gap:18px; flex-wrap:wrap; color:var(--craie); font-size:14px; }
+.onglets { display:flex; gap:4px; margin:18px 0 0; border-bottom:2px solid var(--acier); }
+.onglets span { font:12px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; padding:7px 13px; border:1px solid var(--acier); border-bottom:none; color:var(--brume); }
+.onglets span.actif { background:var(--coque-2); color:var(--craie); font-weight:700; }
+
+/* ===== Barre d'outils du Plan ===== */
+.outils { background:var(--coque); border:1px solid var(--acier); border-top:none; padding:14px 18px 12px; position:sticky; top:0; z-index:5; box-shadow:0 6px 12px rgba(0,0,0,.18); }
+.outils-l1 { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.vues { display:inline-flex; border:1px solid var(--trait-fort); }
+.vues button { background:none; border:none; padding:6px 16px; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); }
+.vues button.actif { background:var(--craie); color:var(--nuit); font-weight:700; }
+.resume { flex:1; min-width:260px; }
+.resume-txt { display:flex; justify-content:space-between; font:12px "Old Standard TT",serif; color:var(--brume); margin-bottom:4px; letter-spacing:.04em; }
+.resume-txt b { color:var(--craie); }
+.bande { display:flex; height:10px; border:1px solid var(--acier); background:var(--carton); }
+.bande i { display:block; height:100%; }
+.btn { background:none; border:1px solid var(--trait-fort); padding:6px 12px; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
+.btn:hover { background:var(--coque-2); }
+.outils-l2 { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+.filtre { display:inline-flex; align-items:center; gap:7px; padding:3px 10px 3px 8px; border:1px solid var(--acier); background:none; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.06em; color:var(--brume); }
+.filtre .pt { width:10px; height:10px; border-radius:50%; background:var(--c); }
+.filtre b { color:var(--craie); font-weight:700; }
+.filtre[aria-pressed="true"] { border-color:var(--c); color:var(--c); background:color-mix(in srgb, var(--c) calc(var(--st-fond)*100%), transparent); }
+.filtre[aria-pressed="true"] b { color:var(--c); }
+.filtre.vide { opacity:.45; }
+.sep { flex:1; }
+.case { display:inline-flex; gap:6px; align-items:center; font:13px "Old Standard TT",serif; color:var(--brume); cursor:pointer; }
+.recherche { background:var(--carton); border:1px solid var(--acier); padding:5px 10px; width:240px; font-size:13px; }
+.recherche::placeholder { color:var(--brume); opacity:.8; }
+
+/* ===== Vue Liste ===== */
+.liste-grille { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:18px; margin-top:18px; align-items:start; }
+.phase { border:1px solid var(--acier); background:var(--coque); margin-bottom:12px; }
+.phase-tete { display:grid; grid-template-columns:24px 1fr 220px auto; gap:14px; align-items:center; padding:12px 16px; cursor:pointer; background:linear-gradient(var(--coque-2),var(--coque)); }
+.phase-tete:hover { background:var(--coque-2); }
+.chev { font:14px "Old Standard TT",serif; transition:transform .15s; color:var(--brume); }
+.phase.repliee .chev { transform:rotate(-90deg); }
+.phase-nom { font:700 15px "Old Standard TT",serif; letter-spacing:.08em; text-transform:uppercase; }
+.phase-nom small { display:block; font:400 12px "Old Standard TT",serif; letter-spacing:.04em; text-transform:none; color:var(--brume); margin-top:2px; }
+.phase-nom .ord { display:inline-block; min-width:22px; color:var(--brume); }
+.phase-av { font:12px "Old Standard TT",serif; color:var(--brume); }
+.phase-av .bande { height:8px; margin-top:4px; }
+.phase-av b { color:var(--craie); }
+.phase-act { display:flex; gap:6px; }
+.phase-act .btn { padding:3px 8px; font-size:11px; }
+.phase.finie .phase-nom > span.ord + *::after { content:"PHASE LIVRÉE"; margin-left:10px; font:700 10px "Old Standard TT",serif; letter-spacing:.14em; color:var(--st-livre); border:1.5px solid var(--st-livre); padding:1px 6px; transform:rotate(-2deg); display:inline-block; vertical-align:2px; }
+.phase-corps { border-top:1px solid var(--acier); }
+.phase.repliee .phase-corps { display:none; }
+
+.lv { display:grid; grid-template-columns:5px 88px minmax(0,1fr) 150px 128px; gap:0 14px; align-items:center; padding:11px 16px 11px 0; border-bottom:1px solid var(--acier); cursor:pointer; --c:var(--st-a_faire); }
+.lv:last-child { border-bottom:none; }
+.lv:hover { background:color-mix(in srgb, var(--c) 7%, var(--coque)); }
+.lv .liser { align-self:stretch; background:var(--c); margin:-11px 0; }
+.lv .num { font:12px "Old Standard TT",serif; color:var(--brume); letter-spacing:.04em; }
+.lv .t { font-size:15px; }
+.lv .m { display:flex; gap:14px; flex-wrap:wrap; font:12px "Old Standard TT",serif; color:var(--brume); margin-top:3px; }
+.lv .m .retard { color:var(--st-refuse); }
+.lv .m .att { color:var(--st-livre); }
+.jauge { display:flex; align-items:center; gap:8px; font:12px "Old Standard TT",serif; color:var(--brume); }
+.jauge .p { flex:1; height:6px; background:var(--carton); border:1px solid var(--acier); }
+.jauge .p i { display:block; height:100%; background:var(--c); }
+.jauge span { width:34px; text-align:right; }
+.pas { justify-self:end; font:700 11px "Old Standard TT",serif; letter-spacing:.13em; text-transform:uppercase; color:var(--c); border:1.5px solid var(--c); background:color-mix(in srgb, var(--c) calc(var(--st-fond)*100%), transparent); padding:2px 8px; white-space:nowrap; }
+.lv[data-s="a_faire"] .pas { border-style:dashed; }
+.lv[data-s="en_cours"] { --c:var(--st-en_cours); } .lv[data-s="livre"] { --c:var(--st-livre); }
+.lv[data-s="accepte"] { --c:var(--st-accepte); } .lv[data-s="refuse"] { --c:var(--st-refuse); }
+.aucun { padding:14px 18px; font:italic 13px "Old Standard TT",serif; color:var(--brume); }
+
+/* Rail de droite */
+.rail { position:sticky; top:118px; display:flex; flex-direction:column; gap:12px; }
+.bloc { border:1px solid var(--acier); background:var(--coque); }
+.bloc h3 { margin:0; padding:10px 14px; font:700 13px "Old Standard TT",serif; letter-spacing:.16em; text-transform:uppercase; border-bottom:1px solid var(--acier); display:flex; justify-content:space-between; }
+.bloc h3 span { font-weight:400; color:var(--brume); }
+.bloc ul { list-style:none; margin:0; padding:0; }
+.bloc li { padding:9px 14px; border-bottom:1px solid var(--acier); font-size:13px; }
+.bloc li:last-child { border-bottom:none; }
+.bloc li small { display:block; font:12px "Old Standard TT",serif; color:var(--brume); margin-top:2px; }
+.leg { padding:10px 14px; display:grid; gap:6px; font:12px "Old Standard TT",serif; }
+.leg div { display:flex; gap:8px; align-items:center; }
+.leg i { width:12px; height:12px; background:var(--c); display:inline-block; }
+.leg em { color:var(--brume); }
+.etat-att { color:var(--st-livre); } .etat-ok { color:var(--st-accepte); }
+
+/* ===== Vue Gantt ===== */
+.gantt { margin-top:18px; border:1px solid var(--acier); background:var(--coque); }
+.g-alerte { display:flex; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--acier); font:13px "Old Standard TT",serif; background:color-mix(in srgb, var(--st-livre) 10%, var(--coque)); }
+.g-alerte b { color:var(--st-livre); }
+.g-tete, .g-l { display:grid; grid-template-columns:480px 1fr; }
+.g-tete { border-bottom:1px solid var(--trait-fort); font:12px "Old Standard TT",serif; color:var(--brume); position:sticky; top:118px; background:var(--coque); z-index:2; }
+.g-tete .lib { padding:8px 16px; letter-spacing:.14em; text-transform:uppercase; }
+.mois { position:relative; display:grid; grid-template-columns:repeat(7,1fr); }
+.mois span { padding:8px 8px; border-left:1px solid var(--acier); letter-spacing:.1em; text-transform:uppercase; }
+.g-l { border-bottom:1px solid color-mix(in srgb, var(--acier) 60%, transparent); min-height:30px; }
+.g-l .lib { padding:6px 16px; font-size:13px; display:flex; gap:10px; align-items:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-right:1px solid var(--acier); }
+.g-l .lib .num { font:12px "Old Standard TT",serif; color:var(--brume); flex:none; }
+.g-l .lib .tx { overflow:hidden; text-overflow:ellipsis; }
+.g-l .lib .pt { width:9px; height:9px; border-radius:50%; background:var(--c); flex:none; }
+.g-l.ph { background:var(--coque-2); cursor:pointer; }
+.g-l.ph .lib { font:700 12px "Old Standard TT",serif; letter-spacing:.1em; text-transform:uppercase; }
+.piste { position:relative; background:repeating-linear-gradient(90deg, transparent 0 calc(100%/7 - 1px), color-mix(in srgb,var(--acier) 55%,transparent) calc(100%/7 - 1px) calc(100%/7)); }
+.barre { position:absolute; top:8px; height:14px; background:var(--c); border:1px solid color-mix(in srgb, var(--c) 70%, #000); }
+.barre.ph { top:9px; height:12px; background:repeating-linear-gradient(135deg, var(--phase) 0 6px, color-mix(in srgb,var(--phase) 70%, transparent) 6px 12px); border-color:var(--phase); }
+.barre.ph .rempli { position:absolute; inset:0 auto 0 0; background:var(--st-livre); }
+.barre.pr { background:none; border:1.5px solid var(--craie); top:9px; height:12px; }
+.sans-date { position:absolute; left:8px; top:6px; font:italic 12px "Old Standard TT",serif; color:var(--brume); border:1px dashed var(--acier); padding:0 8px; }
+.auj { position:absolute; top:0; bottom:0; width:0; border-left:2px solid var(--st-refuse); z-index:1; pointer-events:none; }
+.auj b { position:absolute; top:-1px; left:4px; font:700 10px "Old Standard TT",serif; letter-spacing:.12em; color:var(--st-refuse); text-transform:uppercase; white-space:nowrap; }
+.losange { position:absolute; top:8px; width:13px; height:13px; transform:translateX(-50%) rotate(45deg); background:var(--c); border:1px solid var(--craie); }
+.g-corps { position:relative; }
+.g-leg { display:flex; gap:18px; flex-wrap:wrap; padding:10px 16px; border-top:1px solid var(--acier); font:12px "Old Standard TT",serif; color:var(--brume); }
+.g-leg span { display:inline-flex; gap:6px; align-items:center; }
+.g-leg i { width:18px; height:10px; display:inline-block; background:var(--c); }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note-maq"><span>Maquette — onglet Plan, thème Registre 40. Livrables LVB-0029 à 0053 repris de PRJ-2026-002 ; titres LVB-0054 à 0072, rattachement aux phases et dates : données d'illustration.</span>
+    <button id="theme">Voir en clair (papier)</button></div>
+
+  <div class="dossier">‹ PROJETS</div>
+  <h1><span class="num">PRJ-2026-002</span>GOMD – Gestion opérationnelle des matières dangereuses</h1>
+  <div class="meta-projet"><span>Complet</span><span>En pause</span><span>Cible : mer. 31 mars</span><span>Responsable : Marc-Étienne Gauthier</span><span>Priorité 2 — Haute</span></div>
+  <div class="onglets"><span>Aperçu</span><span>Charte</span><span>Parties prenantes</span><span class="actif">Plan</span><span>Déploiement</span><span>Travail</span><span>RAID</span><span>Décisions</span><span>Budget</span><span>Communications</span><span>Clôture</span></div>
+
+  <!-- Barre d'outils (reste collée en haut au défilement) -->
+  <div class="outils">
+    <div class="outils-l1">
+      <div class="vues" role="tablist"><button class="actif" data-vue="liste">Liste</button><button data-vue="gantt">Gantt</button></div>
+      <div class="resume">
+        <div class="resume-txt"><span><b id="r-total">44</b> livrables · <b id="r-fini">10</b> livrés ou acceptés (<b id="r-pct">23 %</b>)</span><span>0 accepté sur 44</span></div>
+        <div class="bande" id="bande-glob"></div>
+      </div>
+      <button class="btn">＋ Phase</button><button class="btn">＋ Livrable</button>
+    </div>
+    <div class="outils-l2">
+      <div id="filtres" style="display:contents"></div>
+      <span class="sep"></span>
+      <label class="case"><input type="checkbox" id="masquer"> Masquer livrés et acceptés</label>
+      <input class="recherche" id="q" placeholder="Chercher un titre ou LVB-…">
+    </div>
+  </div>
+
+  <!-- VUE LISTE -->
+  <section id="v-liste" class="liste-grille">
+    <div id="phases"></div>
+    <aside class="rail">
+      <div class="bloc"><h3>Légende <span>statut</span></h3><div class="leg" id="legende"></div></div>
+      <div class="bloc"><h3>Prochaines cibles <span>30 j</span></h3><ul>
+        <li>LVB-0040 · TOM-MD documenté et validé<small>Cible ven. 9 janv. · dans 26 j</small></li>
+        <li>LVB-0038 · Emplacements de racking MD étiquetés<small>Cible ven. 16 janv. · dans 33 j</small></li>
+      </ul></div>
+      <div class="bloc"><h3>Dépendances <span>2</span></h3><ul>
+        <li>LVB-0042 attend la fin de LVB-0041<small class="etat-ok">✓ Débloquée</small></li>
+        <li>LVB-0038 attend la fin de LVB-0039<small class="etat-att">⛓ En attente</small></li>
+      </ul><div style="padding:8px 14px;border-top:1px solid var(--acier)"><button class="btn">＋ Dépendance</button></div></div>
+    </aside>
+  </section>
+
+  <!-- VUE GANTT -->
+  <section id="v-gantt" hidden>
+    <div class="gantt">
+      <div class="g-alerte"><b>▲ 4 phases et 31 livrables sans date</b><span>— ils apparaissent « sans date » ci-dessous. Ajoute des dates aux phases ou des dates cibles aux livrables pour les placer.</span></div>
+      <div class="g-tete"><div class="lib">Phase / livrable</div><div class="mois"><span>sept.</span><span>oct.</span><span>nov.</span><span>déc.</span><span>janv.</span><span>févr.</span><span>mars</span></div></div>
+      <div class="g-corps" id="g-corps"></div>
+      <div class="g-leg" id="g-leg"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const S = { a_faire:'À faire', en_cours:'En cours', livre:'Livré', accepte:'Accepté', refuse:'Refusé' };
+const ORDRE = ['a_faire','en_cours','livre','accepte','refuse'];
+const PH = [
+  ['Cadrage et gouvernance','2026-09-01','2026-10-15'],
+  ['Infrastructures et équipements','2026-09-15','2027-01-30'],
+  ['Modèle cible (TOM-MD) et fondations SAP','2026-10-01','2027-02-15'],
+  ['Flux entrants et internes','2026-12-01','2027-02-28'],
+  ['Flux sortants et logistique inverse',null,null],
+  ['Produits brisés, déchets et urgences',null,null],
+  ['Formation et documentation',null,null],
+  ['Mise en service, pérennisation et clôture',null,null],
+];
+// [num, titre, statut, phase, cible, faits, total]
+const LV = [
+ [29,'Gouvernance du projet (parties prenantes, RACI, structure)','livre',0,'2026-09-20',0,0],
+ [30,'Portée, objectifs et critères de réussite','livre',0,'2026-09-25',0,0],
+ [31,'Analyse des écarts de conformité','livre',0,'2026-10-05',0,0],
+ [32,'Politique corporative GOMD et normes internes minimales','livre',0,'2026-10-15',0,0],
+ [33,'Salles MD classées et capacité définie','livre',1,'2026-10-20',1,1],
+ [34,'Matrice des produits autorisés et des incompatibilités par salle','livre',1,'2026-10-30',2,2],
+ [35,'Signalisation et affichage réglementaires','livre',1,'2026-11-10',0,0],
+ [36,'Installations conformes et procédure d’inspection des salles','livre',1,'2026-11-20',0,0],
+ [37,'Registre des équipements, EPI et calendrier d’entretien','livre',1,'2026-11-28',0,0],
+ [38,'Emplacements de racking MD étiquetés','en_cours',1,'2027-01-16',0,1],
+ [39,'Secteur MD aménagé (déplacement des mezzanines, zone dégagée)','en_cours',1,'2026-12-05',2,2],
+ [40,'TOM-MD (processus TO-BE) documenté et validé','en_cours',2,'2027-01-09',1,2],
+ [41,'Analyse des composantes SAP impactées','livre',2,'2026-11-15',0,0],
+ [42,'Tables Z et données maîtres MD en production','en_cours',2,'2027-02-01',1,2],
+ [43,'Programme de maintenance des données MD','en_cours',2,null,0,0],
+ [44,'Formulaires et rapports existants adaptés (incl. BI et Fiori)','en_cours',2,null,0,0],
+ [45,'Nouveaux rapports de suivi et de validation MD','a_faire',2,null,0,0],
+ [46,'Flag MD intégré à la création d’article','a_faire',2,null,0,0],
+ [47,'Processus de réception MD','a_faire',3,null,0,0],
+ [48,'Min/max d’achat alignés sur la capacité des salles','a_faire',3,null,0,0],
+ [49,'Règles d’entreposage et de rangement MD','a_faire',3,null,0,0],
+ [50,'Inspections et inventaires des salles MD','a_faire',3,null,0,0],
+ [51,'Processus d’expédition MD','a_faire',4,null,0,0],
+ [52,'Documents TMD (exigences de transport)','a_faire',4,null,0,0],
+ [53,'Contenants dédiés à l’expédition MD','a_faire',4,null,0,0],
+ [54,'Étiquetage et marquage des colis MD','a_faire',4,null,0,0],
+ [55,'Retours magasins de produits MD','a_faire',4,null,0,0],
+ [56,'Transporteurs qualifiés MD','a_faire',4,null,0,0],
+ [57,'Procédure produits brisés MD','a_faire',5,null,0,0],
+ [58,'Zone de quarantaine et bacs de rétention','a_faire',5,null,0,0],
+ [59,'Entente de collecte des déchets dangereux','a_faire',5,null,0,0],
+ [60,'Trousses de déversement et leur inspection','a_faire',5,null,0,0],
+ [61,'Plan d’intervention en cas de déversement','a_faire',5,null,0,0],
+ [62,'Registre des incidents MD','a_faire',5,null,0,0],
+ [63,'Programme de formation SIMDUT / TMD','a_faire',6,null,0,0],
+ [64,'Modes opératoires normalisés (MON) GOMD','a_faire',6,null,0,0],
+ [65,'Fiches réflexes au poste','a_faire',6,null,0,0],
+ [66,'Registre des formations suivies','a_faire',6,null,0,0],
+ [67,'Guide GOMD pour les CD','a_faire',6,null,0,0],
+ [68,'Mise en service au CD32','a_faire',7,null,0,0],
+ [69,'Audit de conformité après mise en service','a_faire',7,null,0,0],
+ [70,'Indicateurs de suivi GOMD','a_faire',7,null,0,0],
+ [71,'Plan de déploiement à St-Augustin','a_faire',7,null,0,0],
+ [72,'Bilan et clôture du projet','a_faire',7,null,0,0],
+];
+const AUJ = '2026-12-14', D0 = '2026-09-01', D1 = '2027-03-31';
+const jours = (a,b) => (new Date(b) - new Date(a)) / 864e5;
+const pos = d => Math.max(0, Math.min(100, jours(D0,d) / jours(D0,D1) * 100));
+const MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const court = d => { const x = new Date(d+'T12:00'); return x.getDate() + ' ' + MOIS[x.getMonth()]; };
+const pct = l => ['livre','accepte'].includes(l[2]) ? 100 : l[6] ? Math.round(100*l[5]/l[6]) : 0;
+const fini = s => s==='livre' || s==='accepte';
+const num = n => 'LVB-' + String(n).padStart(4,'0');
+
+const etat = { vue:'liste', filtres:new Set(), masquer:false, q:'', repliees:new Set([0]) }; // phase 1 entièrement livrée → repliée d'office
+
+function bande(list) {
+  const n = list.length || 1;
+  return ORDRE.map(s => { const k = list.filter(l => l[2]===s).length; return k ? `<i style="width:${k/n*100}%;background:var(--st-${s})" title="${S[s]} : ${k}"></i>` : ''; }).join('');
+}
+function visible(l) {
+  if (etat.filtres.size && !etat.filtres.has(l[2])) return false;
+  if (etat.masquer && fini(l[2])) return false;
+  if (etat.q) { const q = etat.q.toLowerCase(); if (!(l[1].toLowerCase().includes(q) || num(l[0]).toLowerCase().includes(q) || String(l[0]).includes(q))) return false; }
+  return true;
+}
+function rendreFiltres() {
+  document.getElementById('filtres').innerHTML = ORDRE.map(s => { const k = LV.filter(l => l[2]===s).length;
+    return `<button class="filtre${k?'':' vide'}" style="--c:var(--st-${s})" data-f="${s}" aria-pressed="${etat.filtres.has(s)}"><span class="pt"></span>${S[s]} <b>${k}</b></button>`; }).join('');
+  document.getElementById('legende').innerHTML = ORDRE.map(s => `<div style="--c:var(--st-${s})"><i></i>${S[s]} <em>${{a_faire:'pas commencé',en_cours:'tâches en cours',livre:'remis, attend l’acceptation',accepte:'validé par l’approbateur',refuse:'à reprendre'}[s]}</em></div>`).join('');
+  document.getElementById('bande-glob').innerHTML = bande(LV);
+}
+function ligne(l) {
+  const p = pct(l), retard = l[4] && l[4] < AUJ && !fini(l[2]);
+  const meta = [l[4] ? `<span class="${retard?'retard':''}">Cible ${court(l[4])}${retard?' · en retard':''}</span>` : '<span>Sans date cible</span>',
+    l[6] ? `<span>${l[5]}/${l[6]} tâche${l[6]>1?'s':''}</span>` : '<span>Aucune tâche liée</span>',
+    l[0]===38 ? '<span class="att">⛓ attend LVB-0039</span>' : ''].join('');
+  return `<div class="lv" data-s="${l[2]}" tabindex="0" role="button"><span class="liser"></span><span class="num">${num(l[0])}</span>
+    <div><div class="t">${l[1]}</div><div class="m">${meta}</div></div>
+    <div class="jauge"><div class="p"><i style="width:${p}%"></i></div><span>${p} %</span></div>
+    <span class="pas">${S[l[2]]}${l[6] && !fini(l[2]) ? ' · '+l[5]+'/'+l[6] : ''}</span></div>`;
+}
+function rendreListe() {
+  document.getElementById('phases').innerHTML = PH.map((ph,i) => {
+    const tous = LV.filter(l => l[3]===i), vis = tous.filter(visible);
+    if ((etat.filtres.size || etat.masquer || etat.q) && !vis.length) return '';
+    const nf = tous.filter(l => fini(l[2])).length, finie = nf === tous.length;
+    const repl = etat.repliees.has(i) && !etat.q;
+    return `<div class="phase${repl?' repliee':''}${finie?' finie':''}" data-ph="${i}">
+      <div class="phase-tete" data-tg="${i}"><span class="chev">▾</span>
+        <div class="phase-nom"><span class="ord">${i+1}.</span>${ph[0]}<small>${ph[1] ? court(ph[1])+' → '+court(ph[2]) : 'Sans dates'} · ${tous.length} livrable${tous.length>1?'s':''}</small></div>
+        <div class="phase-av"><b>${nf}/${tous.length}</b> livrés ou acceptés<div class="bande">${bande(tous)}</div></div>
+        <div class="phase-act"><button class="btn" title="Modifier la phase">✎</button><button class="btn" title="Ajouter un livrable à cette phase">＋</button></div></div>
+      <div class="phase-corps">${vis.length ? vis.map(ligne).join('') : '<div class="aucun">Aucun livrable.</div>'}</div></div>`;
+  }).join('') || '<div class="bloc aucun">Aucun livrable ne correspond aux filtres.</div>';
+}
+function rendreGantt() {
+  const lp = (lib, contenu, cls='', c='') => `<div class="g-l ${cls}" ${c?`style="--c:${c}"`:''}><div class="lib">${lib}</div><div class="piste">${contenu}</div></div>`;
+  let h = lp('<span class="tx">Projet · 1 sept. → 31 mars</span>', `<i class="barre pr" style="left:0;width:100%"></i>`);
+  PH.forEach((ph,i) => {
+    const tous = LV.filter(l => l[3]===i), vis = tous.filter(visible);
+    if ((etat.filtres.size || etat.masquer || etat.q) && !vis.length) return;
+    const nf = tous.filter(l => fini(l[2])).length;
+    h += lp(`<span class="tx">${i+1}. ${ph[0]}</span>`, ph[1] ? `<i class="barre ph" style="left:${pos(ph[1])}%;width:${pos(ph[2])-pos(ph[1])}%"><i class="rempli" style="width:${nf/tous.length*100}%"></i></i>` : '<span class="sans-date">phase sans dates</span>', 'ph');
+    vis.forEach(l => {
+      const deb = ph[1] || null, c = `var(--st-${l[2]})`;
+      let barre;
+      if (l[4] && deb) barre = `<i class="barre" style="left:${pos(deb)}%;width:${Math.max(1.2,pos(l[4])-pos(deb))}%" title="${court(deb)} → ${court(l[4])}"></i>`;
+      else if (l[4]) barre = `<i class="losange" style="left:${pos(l[4])}%"></i>`;
+      else barre = '<span class="sans-date">sans date cible</span>';
+      h += lp(`<span class="pt"></span><span class="num">${num(l[0])}</span><span class="tx" title="${l[1]}">${l[1]}</span>`, barre, '', c);
+    });
+  });
+  h += `<div class="auj" style="left:calc(480px + (100% - 480px) * ${pos(AUJ)/100})"><b>aujourd’hui · 14 déc.</b></div>`;
+  document.getElementById('g-corps').innerHTML = h;
+  document.getElementById('g-leg').innerHTML = ORDRE.map(s => `<span style="--c:var(--st-${s})"><i></i>${S[s]}</span>`).join('') +
+    '<span><i style="background:repeating-linear-gradient(135deg,var(--phase) 0 4px,transparent 4px 8px);border:1px solid var(--phase)"></i>Phase (partie colorée = livrables livrés ou acceptés)</span><span><i style="background:none;border:1.5px solid var(--craie)"></i>Projet</span>';
+}
+function rendre() { rendreFiltres(); rendreListe(); rendreGantt(); }
+
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-f]'); if (f) { const s = f.dataset.f; etat.filtres.has(s) ? etat.filtres.delete(s) : etat.filtres.add(s); rendre(); return; }
+  const t = e.target.closest('[data-tg]'); if (t && !e.target.closest('.btn')) { const i = +t.dataset.tg; etat.repliees.has(i) ? etat.repliees.delete(i) : etat.repliees.add(i); rendreListe(); return; }
+  const v = e.target.closest('[data-vue]'); if (v) { etat.vue = v.dataset.vue; document.querySelectorAll('[data-vue]').forEach(b => b.classList.toggle('actif', b===v));
+    document.getElementById('v-liste').hidden = etat.vue!=='liste'; document.getElementById('v-gantt').hidden = etat.vue!=='gantt'; }
+});
+document.getElementById('masquer').onchange = e => { etat.masquer = e.target.checked; rendre(); };
+document.getElementById('q').oninput = e => { etat.q = e.target.value.trim(); rendre(); };
+document.getElementById('theme').onclick = e => { const h = document.documentElement, c = h.dataset.theme==='registre40';
+  h.dataset.theme = c ? 'registre40-clair' : 'registre40'; e.target.textContent = c ? 'Voir en sombre (carton de nuit)' : 'Voir en clair (papier)'; };
+rendre();
+</script>
+</body>
+</html>

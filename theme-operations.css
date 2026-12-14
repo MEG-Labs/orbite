@@ -263,3 +263,7 @@ html[data-theme="operations-clair"] :is(.pastille.st-Bloqué, .pastille[data-st=
 :where(html[data-theme="operations-clair"]) .og-ligne { color: #995200; }
 :where(html[data-theme="operations-clair"]) .og-ligne::before { border-top: 2px dashed #ffb866; }
 :where(html[data-theme="operations-clair"]) .og-ligne::after { border-top: 2px dashed #ffb866; }
+
+/* Lot 40 : couleurs des statuts de livrable (onglet Plan) */
+html[data-theme="operations"] { --lv-a_faire: #adb9cc; --lv-en_cours: #53b1fd; --lv-livre: #fdb022; --lv-accepte: #32d583; --lv-refuse: #f97066; --lv-phase: #ff8600; }
+html[data-theme="operations-clair"] { --lv-a_faire: #4e617e; --lv-en_cours: #175cd3; --lv-livre: #b95600; --lv-accepte: #027a48; --lv-refuse: #d92d20; --lv-phase: #ff8600; --lv-teinte: 10%; }

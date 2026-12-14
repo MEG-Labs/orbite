@@ -243,3 +243,7 @@ html[data-theme="ardoise-clair"] :is(.pastille.st-À\ traiter, .pastille[data-st
 :where(html[data-theme="ardoise-clair"]) .og-ligne { color: #8a6d2f; }
 :where(html[data-theme="ardoise-clair"]) .og-ligne::before { border-top: 2px dashed #b9975b; }
 :where(html[data-theme="ardoise-clair"]) .og-ligne::after { border-top: 2px dashed #b9975b; }
+
+/* Lot 40 : couleurs des statuts de livrable (onglet Plan) */
+html[data-theme="ardoise"] { --lv-a_faire: #94a3b8; --lv-en_cours: #7fb0e0; --lv-livre: #d6a85a; --lv-accepte: #7fc29b; --lv-refuse: #FF8A8E; --lv-phase: #b9975b; }
+html[data-theme="ardoise-clair"] { --lv-a_faire: #64748b; --lv-en_cours: #2f5d8a; --lv-livre: #8a6d2f; --lv-accepte: #2f6b4a; --lv-refuse: #a63a2e; --lv-phase: #8a6d2f; --lv-teinte: 10%; }

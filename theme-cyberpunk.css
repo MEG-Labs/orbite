@@ -115,3 +115,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--cyan); box-shado
 .btn-presentation { border-radius: 0; }
 .pr-heure-grande { color: var(--cyan); text-shadow: var(--lueur-c); }
 .pr-minuterie { border-radius: 0; border-color: var(--trait-fort); }
+
+/* Lot 40 : couleurs des statuts de livrable (onglet Plan) */
+:root { --lv-a_faire: #8C7FB3; --lv-en_cours: #00E5FF; --lv-livre: #F5E50A; --lv-accepte: #00F0C8; --lv-refuse: #FF3355; --lv-phase: #FF2E88; }

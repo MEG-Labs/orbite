@@ -529,7 +529,7 @@ export function installerGestion(c) {
       <div class="gp-contenu" data-onglet="${o}">${(CONTENU[o] || CONTENU.apercu)(p)}</div>`;
     brancherProjet(v, p, o);
   }
-  const allerOnglet = o => { S.filtres = { ...(S.filtres || {}), ongletProjet: o }; rendre(); };
+  const allerOnglet = o => { const f = { ...(S.filtres || {}), ongletProjet: o }; if (o === 'plan' && f.gpPlan) f.gpPlan = { ...f.gpPlan, vue: 'liste' }; S.filtres = f; rendre(); }; // lot 40 : Plan toujours en Liste à l'arrivée
 
   /* ---------- Aperçu ---------- */
   function flux(p) {
@@ -567,9 +567,9 @@ export function installerGestion(c) {
   function blocLivrables(p, { outils = true } = {}) {
     const lv = livrables(p.id);
     const acceptes = lv.filter(l => l.statut === 'accepte').length;
-    return bloc('Livrables', lv.length, lv.length ? `<ul class="lignes">${lv.map(l => { const av = avancementLivrable(l); return `<li class="ligne gp-ligne" data-gp="livrable" data-gid="${l.id}" role="button" tabindex="0"><div>
-      <div class="gp-entre"><span class="titre">${tk('livrables', l)}${esc(l.titre)}</span><span class="pastille">${esc(STATUTS_LIVRABLE.find(s => s[0] === l.statut)?.[1])}${av.total ? ` · ${av.faits}/${av.total}` : ''}</span></div>
-      <div class="jauge" aria-hidden="true"><i style="width:${av.pct}%"></i></div>${l.date_cible ? `<div class="meta"><span>Cible : ${esc(courtD(l.date_cible))}</span></div>` : ''}</div></li>`; }).join('')}</ul>` : vide('Aucun livrable.'),
+    return bloc('Livrables', lv.length, lv.length ? `<ul class="lignes">${lv.map(l => { const av = avancementLivrable(l); return `<li class="ligne gp-ligne lv-liser lv-${esc(l.statut)}" data-gp="livrable" data-gid="${l.id}" role="button" tabindex="0"><div>
+      <div class="gp-entre"><span class="titre">${tk('livrables', l)}${esc(l.titre)}</span><span class="pastille lv-pas lv-${esc(l.statut)}">${esc(STATUTS_LIVRABLE.find(s => s[0] === l.statut)?.[1])}${av.total ? ` · ${av.faits}/${av.total}` : ''}</span></div>
+      <div class="jauge lv-jauge" aria-hidden="true"><i style="width:${av.pct}%"></i></div>${l.date_cible ? `<div class="meta"><span>Cible : ${esc(courtD(l.date_cible))}</span></div>` : ''}</div></li>`; }).join('')}</ul>` : vide('Aucun livrable.'),
       outils ? `<span class="aide">${acceptes} sur ${lv.length} accepté${acceptes > 1 ? 's' : ''}</span><button class="btn discret" data-gp="nouveau-livrable">＋ Livrable</button>` : '');
   }
   function apercu(p) {
@@ -780,33 +780,189 @@ export function installerGestion(c) {
       toast('Dépendance ajoutée');
     } });
   }
-  function gantt(p) {
-    const ph = phases(p.id), lv = livrables(p.id);
-    const jal = actionsDe(p.id).filter(a => a.type === 'Jalon' && (a.echeance || a.planifie_debut));
-    const dates = [p.debut, p.cible, ...ph.flatMap(x => [x.debut, x.fin]), ...lv.map(l => l.date_cible), ...jal.map(a => a.echeance || jourDe(a.planifie_debut))].filter(Boolean).sort();
-    if (dates.length < 2) return vide('Ajoute des dates (début du projet, phases, dates cibles des livrables, jalons) pour voir le Gantt.');
-    const d0 = dates[0], d1 = dates[dates.length - 1], tot = Math.max(1, ecartJours(d0, d1));
-    const pos = d => Math.max(0, Math.min(100, ecartJours(d0, d) / tot * 100));
-    const barre = (lib, de, a, cls) => `<div class="gp-g-ligne"><span class="gp-g-lib">${lib}</span><span class="gp-g-piste">${de && a ? `<i class="gp-g-barre ${cls}" style="left:${pos(de)}%;width:${Math.max(1.5, pos(a) - pos(de))}%" title="${esc(courtD(de))} → ${esc(courtD(a))}"></i>` : a ? `<i class="gp-g-point ${cls}" style="left:${pos(a)}%" title="${esc(courtD(a))}"></i>` : ''}</span></div>`;
-    const auj = aujourdhui();
-    return `<div class="gp-gantt" role="img" aria-label="Échéancier du ${esc(courtD(d0))} au ${esc(courtD(d1))}">
-      <div class="gp-g-ligne gp-g-entete"><span class="gp-g-lib"></span><span class="gp-g-piste"><b style="left:0">${esc(courtD(d0))}</b><b style="right:0">${esc(courtD(d1))}</b>${auj >= d0 && auj <= d1 ? `<em class="gp-g-auj" style="left:${pos(auj)}%">aujourd’hui</em>` : ''}</span></div>
-      ${barre(esc('Projet'), p.debut || d0, p.cible, 'projet')}
-      ${ph.map(x => barre('Phase · ' + esc(x.nom), x.debut, x.fin, 'phase')).join('')}
-      ${lv.map(l => { const ph1 = parId(S.phases || [], l.phase_id); return barre(tk('livrables', l) + esc(l.titre), ph1?.debut || p.debut, l.date_cible, 'livrable ' + l.statut); }).join('')}
-      ${jal.map(a => barre('◆ ' + esc(a.titre), null, a.echeance || jourDe(a.planifie_debut), 'jalon' + (c.ouvert(a) ? '' : ' fini'))).join('')}
+  /* ---------- Plan, refonte visuelle (lot 40) ----------
+     Barre d'outils fixe (Liste | Gantt, bande de répartition, filtres par statut, masquer livrés et acceptés, recherche),
+     livrables groupés par phase (sections repliables), couleur du statut (liséré, jauge, pastille), Gantt pleine largeur.
+     Les filtres et la recherche s'appliquent dans la page, sans redessiner (le curseur reste dans le champ).
+     État de la vue : S.filtres.gpPlan (oublié à l'ouverture d'un autre projet). La vue revient toujours à Liste en arrivant sur l'onglet. */
+  const LV_FINI = s => s === 'livre' || s === 'accepte';
+  const LV_SENS = { a_faire: 'pas commencé', en_cours: 'tâches en cours', livre: 'remis, attend l’acceptation', accepte: 'validé par l’approbateur', refuse: 'à reprendre' };
+  const libStatutLv = s => STATUTS_LIVRABLE.find(x => x[0] === s)?.[1] || s || '—';
+  function etatPlan(p) {
+    S.filtres = S.filtres || {};
+    let st = S.filtres.gpPlan;
+    if (!st || st.pid !== p.id) st = S.filtres.gpPlan = { pid: p.id, vue: 'liste', f: [], masquer: false, q: '', ouv: {} };
+    return st;
+  }
+  // Bande empilée : part de chaque statut (largeurs en % du nombre de livrables).
+  function bandeStatuts(lv, cls = '') {
+    const n = lv.length;
+    const parts = n ? STATUTS_LIVRABLE.map(([s, lib]) => { const k = lv.filter(l => l.statut === s).length; return k ? `<i class="lv-${s}" style="width:${(k / n * 100).toFixed(2)}%" title="${esc(lib)} : ${k}"></i>` : ''; }).join('') : '';
+    return `<span class="lvp-bande ${cls}" aria-hidden="true">${parts}</span>`;
+  }
+  // Groupes : chaque phase dans l'ordre, puis « Sans phase » (livrables sans phase ou dont la phase n'existe plus).
+  function groupesPlan(p) {
+    const ph = phases(p.id), lv = livrables(p.id), ids = new Set(ph.map(x => x.id));
+    const g = ph.map(x => ({ x, items: lv.filter(l => l.phase_id === x.id) }));
+    const sans = lv.filter(l => !l.phase_id || !ids.has(l.phase_id));
+    if (sans.length) g.push({ x: null, items: sans });
+    return g;
+  }
+  const attenteLivrable = lid => (S.dependances || []).filter(d => d.aval_type === 'livrable' && d.aval_id === lid && !elementFini(d.amont_type, d.amont_id));
+  const txtLv = l => esc(norm(`${numero('livrables', l) || ''} ${l.titre || ''}`));
+  function ligneLivrablePlan(l) {
+    const auj = aujourdhui(), av = avancementLivrable(l), fini = LV_FINI(l.statut);
+    const retard = l.date_cible && l.date_cible < auj && !fini && l.statut !== 'refuse';
+    const att = attenteLivrable(l.id).map(d => d.amont_type === 'livrable' ? numero('livrables', parId(S.livrables, d.amont_id)) : libElement(d.amont_type, d.amont_id)).filter(Boolean);
+    const meta = [
+      l.date_cible ? `<span class="${retard ? 'lvp-retard' : ''}">Cible ${esc(courtD(l.date_cible))}${retard ? ` · en retard de ${ecartJours(l.date_cible, auj)} j` : ''}</span>` : '<span>Sans date cible</span>',
+      av.total ? `<span>Tâches terminées : ${av.faits}/${av.total}</span>` : '<span>Aucune tâche liée</span>',
+      att.length ? `<span class="lvp-attend">⛓ attend ${esc(att.join(', '))}</span>` : '',
+    ].join('');
+    return `<div class="lvp-lv lv-${esc(l.statut)}" data-gp="livrable" data-gid="${l.id}" role="button" tabindex="0" data-s="${esc(l.statut)}" data-txt="${txtLv(l)}">
+      <span class="lvp-liser" aria-hidden="true"></span><span class="lvp-num">${esc(numero('livrables', l) || '')}</span>
+      <div class="lvp-tx"><div class="titre">${esc(l.titre)}</div><div class="meta">${meta}</div></div>
+      <div class="lvp-jauge" title="Avancement : ${av.pct} %${av.total ? ` (${av.faits} tâche${av.faits > 1 ? 's' : ''} terminée${av.faits > 1 ? 's' : ''} sur ${av.total})` : ''}"><span class="lvp-p"><i style="width:${av.pct}%"></i></span><span class="lvp-pct">${av.pct} %</span></div>
+      <span class="pastille lv-pas lv-${esc(l.statut)}">${esc(libStatutLv(l.statut))}${av.total && !fini ? ` · ${av.faits}/${av.total}` : ''}</span>
     </div>`;
   }
-  function plan(p) {
-    const ph = phases(p.id), L = c.L();
-    return `<div class="grille gp-grille"><div class="colonne">
-      ${blocLivrables(p)}
-      ${bloc('Phases', ph.length, ph.length ? `<ul class="lignes">${ph.map(x => `<li class="ligne gp-ligne" data-gp="phase" data-gid="${x.id}" role="button" tabindex="0"><div><div class="titre">${x.ordre}. ${esc(x.nom)}</div><div class="meta">${x.debut ? `<span>${esc(courtD(x.debut))}</span>` : ''}${x.fin ? `<span>→ ${esc(courtD(x.fin))}</span>` : ''}<span>${aideNb(livrables(p.id).filter(l => l.phase_id === x.id).length, 'livrable', 'livrables')}</span></div></div></li>`).join('')}</ul>` : vide('Aucune phase (facultatif, exigé en Complet).'), '<button class="btn discret" data-gp="nouvelle-phase">＋ Phase</button>')}
+  function sectionPhase(st, { x, items }) {
+    const id = x ? x.id : 'sans', n = items.length, nf = items.filter(l => LV_FINI(l.statut)).length;
+    const finie = n > 0 && nf === n, acceptee = finie && items.every(l => l.statut === 'accepte');
+    const ouverte = st.ouv[id] ?? !finie; // une phase entièrement livrée se replie d'office
+    const dates = x ? (x.debut || x.fin ? `${esc(courtD(x.debut) || '?')} → ${esc(courtD(x.fin) || '?')}` : 'Sans dates') : 'Livrables rattachés à aucune phase';
+    return `<section class="lvp-phase${ouverte ? '' : ' repliee'}" data-lvp-ph="${id}">
+      <div class="lvp-phase-tete" data-lvp-tg="${id}" role="button" tabindex="0" aria-expanded="${ouverte}">
+        <span class="lvp-chev" aria-hidden="true">▾</span>
+        <div class="lvp-phase-nom"><span class="lvp-ord">${x ? esc(String(x.ordre ?? '')) + '.' : '—'}</span>${x ? esc(x.nom) : 'Sans phase'}${finie ? ` <span class="pastille lv-pas lv-${acceptee ? 'accepte' : 'livre'} lvp-tampon">${acceptee ? 'Phase acceptée' : 'Phase livrée'}</span>` : ''}
+          <small>${dates} · ${aideNb(n, 'livrable', 'livrables')}</small></div>
+        <div class="lvp-phase-av"><span><b>${nf}/${n}</b> livrés ou acceptés</span>${bandeStatuts(items)}</div>
+        <div class="lvp-phase-act">${x ? `<button class="btn discret" data-gp="phase" data-gid="${x.id}" title="Modifier la phase" aria-label="Modifier la phase ${esc(x.nom)}">✎</button><button class="btn discret" data-gp="nouveau-livrable-phase" data-gid="${x.id}" title="Ajouter un livrable à cette phase" aria-label="Ajouter un livrable à la phase ${esc(x.nom)}">＋</button>` : ''}</div>
+      </div>
+      <div class="lvp-corps">${n ? items.map(ligneLivrablePlan).join('') : '<div class="vide">Aucun livrable dans cette phase.</div>'}</div>
+    </section>`;
+  }
+  function railPlan(p) {
+    const auj = aujourdhui(), lim = plusJours(auj, 30);
+    const cibles = livrables(p.id).filter(l => l.date_cible && !LV_FINI(l.statut) && l.statut !== 'refuse' && l.date_cible <= lim).sort((a, b) => a.date_cible.localeCompare(b.date_cible));
+    return `<aside class="lvp-rail">
+      ${bloc('Légende', null, `<div class="lvp-leg">${STATUTS_LIVRABLE.map(([s, lib]) => `<div class="lv-${s}"><i aria-hidden="true"></i><b>${esc(lib)}</b><em>${esc(LV_SENS[s] || '')}</em></div>`).join('')}</div>`)}
+      ${bloc('Prochaines cibles', cibles.length, cibles.length ? `<ul class="lignes">${cibles.map(l => { const j = ecartJours(auj, l.date_cible); return `<li class="ligne gp-ligne lv-${esc(l.statut)}" data-gp="livrable" data-gid="${l.id}" role="button" tabindex="0"><div><div class="titre">${tk('livrables', l)}${esc(l.titre)}</div><div class="meta"><span class="${j < 0 ? 'lvp-retard' : ''}">Cible ${esc(courtD(l.date_cible))} · ${j < 0 ? `en retard de ${-j} j` : j === 0 ? 'aujourd’hui' : `dans ${j} j`}</span></div></div></li>`; }).join('')}</ul>` : vide('Aucune date cible dans les 30 prochains jours (ni en retard).'), '<span class="aide">30 j et retards</span>')}
       ${blocDependances(p)}
-    </div><div class="colonne">
-      ${bloc('Gantt', null, gantt(p))}
-      ${L?.blocLigneTemps ? L.blocLigneTemps(p) : ''}
-    </div></div>`;
+    </aside>`;
+  }
+  // Gantt pleine largeur : grille par mois, ligne « aujourd'hui », groupé par phase, éléments sans date signalés.
+  function ganttPlan(p) {
+    const auj = aujourdhui(), grp = groupesPlan(p), lv = livrables(p.id), ph = phases(p.id);
+    const jal = actionsDe(p.id).filter(a => a.type === 'Jalon' && (a.echeance || a.planifie_debut));
+    const dates = [p.debut, p.cible, ...ph.flatMap(x => [x.debut, x.fin]), ...lv.map(l => l.date_cible), ...jal.map(a => a.echeance || jourDe(a.planifie_debut))].filter(Boolean).sort();
+    if (dates.length < 2) return bloc('Gantt', null, vide('Ajoute des dates (début du projet, dates des phases, dates cibles des livrables, jalons) pour voir le Gantt.'));
+    const d0 = dates[0].slice(0, 8) + '01', dn = dates[dates.length - 1];
+    const fin = new Date(dn + 'T12:00:00Z'); fin.setUTCMonth(fin.getUTCMonth() + 1, 1);
+    const d1 = fin.toISOString().slice(0, 10), tot = Math.max(1, ecartJours(d0, d1));
+    const pos = d => Math.max(0, Math.min(100, ecartJours(d0, d) / tot * 100));
+    const fmtMois = new Intl.DateTimeFormat('fr-CA', { month: 'short', timeZone: 'UTC' });
+    const mois = [];
+    for (let m = new Date(d0 + 'T12:00:00Z'); m.toISOString().slice(0, 10) < d1; m.setUTCMonth(m.getUTCMonth() + 1)) {
+      const k = m.toISOString().slice(0, 10); mois.push({ k, lib: fmtMois.format(m).replace('.', '') + (m.getUTCMonth() === 0 || !mois.length ? ' ' + m.getUTCFullYear() : '') });
+    }
+    const ligne = (lib, piste, attrs = '', cls = '') => `<div class="lvg-l ${cls}" ${attrs}><div class="lvg-lib">${lib}</div><div class="lvg-piste">${piste}</div></div>`;
+    const sansDate = t => `<span class="lvg-sans">${t}</span>`;
+    let phSans = 0, lvSans = 0;
+    const corps = grp.map(({ x, items }) => {
+      const n = items.length, nf = items.filter(l => LV_FINI(l.statut)).length, deb = x?.debut || null;
+      if (x && !(x.debut && x.fin)) phSans++;
+      const tete = ligne(`<span class="lvg-tx">${x ? `${esc(String(x.ordre ?? ''))}. ${esc(x.nom)}` : 'Sans phase'}</span>`,
+        x && x.debut && x.fin ? `<i class="lvg-barre lvg-phase" style="left:${pos(x.debut)}%;width:${Math.max(0.8, pos(x.fin) - pos(x.debut))}%" title="${esc(courtD(x.debut))} → ${esc(courtD(x.fin))} · ${nf}/${n} livrés ou acceptés"><i style="width:${n ? nf / n * 100 : 0}%"></i></i>` : x ? sansDate('phase sans dates') : '',
+        x ? `data-gp="phase" data-gid="${x.id}" role="button" tabindex="0"` : '', 'lvg-ph');
+      const lignes = items.map(l => {
+        const debut = deb || p.debut || null;
+        if (!l.date_cible) lvSans++;
+        const piste = l.date_cible && debut && debut <= l.date_cible
+          ? `<i class="lvg-barre" style="left:${pos(debut)}%;width:${Math.max(0.8, pos(l.date_cible) - pos(debut))}%" title="${esc(courtD(debut))} → ${esc(courtD(l.date_cible))}"></i>`
+          : l.date_cible ? `<i class="lvg-losange" style="left:${pos(l.date_cible)}%" title="Cible ${esc(courtD(l.date_cible))}"></i>` : sansDate('sans date cible');
+        return ligne(`<span class="lvg-pt" aria-hidden="true"></span><span class="lvg-num">${esc(numero('livrables', l) || '')}</span><span class="lvg-tx" title="${esc(l.titre)}">${esc(l.titre)}</span>`, piste,
+          `data-gp="livrable" data-gid="${l.id}" role="button" tabindex="0" data-s="${esc(l.statut)}" data-txt="${txtLv(l)}"`, `lv-${esc(l.statut)}`);
+      }).join('');
+      return `<div class="lvg-groupe" data-lvp-ph="${x ? x.id : 'sans'}">${tete}${lignes}</div>`;
+    }).join('');
+    const jalons = jal.length ? `<div class="lvg-groupe">${ligne('<span class="lvg-tx">Jalons</span>', '', '', 'lvg-ph')}${jal.map(a => { const d = a.echeance || jourDe(a.planifie_debut);
+      return ligne(`<span class="lvg-tx">◆ ${tk('actions', a)}${esc(a.titre)}</span>`, `<i class="lvg-losange lvg-jalon${c.ouvert(a) ? '' : ' fini'}" style="left:${pos(d)}%" title="${esc(courtD(d))}"></i>`, `data-gp="action" data-gid="${a.id}" role="button" tabindex="0"`); }).join('')}</div>` : '';
+    const projetL = ligne(`<span class="lvg-tx">Projet${p.debut || p.cible ? ` · ${esc(courtD(p.debut) || '?')} → ${esc(courtD(p.cible) || '?')}` : ''}</span>`,
+      p.debut && p.cible ? `<i class="lvg-barre lvg-projet" style="left:${pos(p.debut)}%;width:${Math.max(0.8, pos(p.cible) - pos(p.debut))}%"></i>` : p.cible ? `<i class="lvg-losange lvg-jalon" style="left:${pos(p.cible)}%" title="Cible ${esc(courtD(p.cible))}"></i>` : sansDate('projet sans dates'), '', 'lvg-projet-l');
+    const grille = `<div class="lvg-grille" aria-hidden="true">${mois.map(m => `<i style="left:${pos(m.k)}%"></i>`).join('')}${auj >= d0 && auj < d1 ? `<b class="lvg-auj" style="left:${pos(auj)}%"></b>` : ''}</div>`;
+    const alerte = phSans || lvSans ? `<div class="lvg-alerte"><b>▲ ${[phSans ? aideNb(phSans, 'phase sans dates', 'phases sans dates') : '', lvSans ? aideNb(lvSans, 'livrable sans date cible', 'livrables sans date cible') : ''].filter(Boolean).join(' et ')}</b><span>Ils sont marqués « sans date » ci-dessous. Ajoute les dates de début et de fin des phases (✎ dans la vue Liste) et les dates cibles des livrables pour les placer.</span></div>` : '';
+    return `<section class="bloc lvg">
+      ${alerte}
+      <div class="lvg-tete"><div class="lvg-lib">Phase / livrable</div><div class="lvg-mois">${mois.map((m, i) => { const fin2 = mois[i + 1]?.k || d1; return `<span style="left:${pos(m.k)}%;width:${pos(fin2) - pos(m.k)}%">${esc(m.lib)}</span>`; }).join('')}${auj >= d0 && auj < d1 ? `<b class="lvg-auj-tete" style="left:${pos(auj)}%">aujourd’hui · ${esc(courtD(auj))}</b>` : ''}</div></div>
+      <div class="lvg-corps">${grille}${projetL}${corps}${jalons}</div>
+      <div class="lvg-leg">${STATUTS_LIVRABLE.map(([s, lib]) => `<span class="lv-${s}"><i aria-hidden="true"></i>${esc(lib)}</span>`).join('')}
+        <span><i class="lvg-leg-phase" aria-hidden="true"></i>Phase (partie colorée = livrables livrés ou acceptés)</span><span><i class="lvg-leg-projet" aria-hidden="true"></i>Projet</span><span><i class="lvg-leg-losange" aria-hidden="true"></i>Date cible sans date de début</span></div>
+    </section>`;
+  }
+  function plan(p) {
+    const st = etatPlan(p), L = c.L(), lv = livrables(p.id), grp = groupesPlan(p);
+    const nf = lv.filter(l => LV_FINI(l.statut)).length, acc = lv.filter(l => l.statut === 'accepte').length;
+    const pct = lv.length ? Math.round(nf / lv.length * 100) : 0;
+    const outils = `<div class="lvp-outils">
+      <div class="lvp-l1">
+        <div class="lvp-vues" role="group" aria-label="Vue">${[['liste', 'Liste'], ['gantt', 'Gantt']].map(([k, lib]) => `<button type="button" data-lvp-vue="${k}" aria-pressed="${st.vue === k}">${lib}</button>`).join('')}</div>
+        <div class="lvp-resume"><div class="lvp-resume-txt"><span><b>${lv.length}</b> livrable${lv.length > 1 ? 's' : ''} · <b>${nf}</b> livré${nf > 1 ? 's' : ''} ou accepté${nf > 1 ? 's' : ''} (<b>${pct} %</b>)</span><span>${acc} accepté${acc > 1 ? 's' : ''} sur ${lv.length}</span></div>${bandeStatuts(lv, 'lvp-bande-glob')}</div>
+        <div class="lvp-boutons"><button class="btn discret" data-gp="nouvelle-phase">＋ Phase</button><button class="btn" data-gp="nouveau-livrable">＋ Livrable</button></div>
+      </div>
+      <div class="lvp-l2">
+        <div class="lvp-filtres" role="group" aria-label="Filtrer par statut">${STATUTS_LIVRABLE.map(([s, lib]) => { const k = lv.filter(l => l.statut === s).length; return `<button type="button" class="lvp-filtre lv-${s}${k ? '' : ' vide'}" data-lvp-f="${s}" aria-pressed="${st.f.includes(s)}" title="${esc(LV_SENS[s] || '')}"><span class="lvp-pt" aria-hidden="true"></span>${esc(lib)} <b>${k}</b></button>`; }).join('')}</div>
+        <label class="lvp-case"><input type="checkbox" data-lvp-masquer ${st.masquer ? 'checked' : ''}> Masquer livrés et acceptés</label>
+        <input type="search" class="lvp-q" data-lvp-q value="${esc(st.q)}" placeholder="Chercher un titre ou LVB-…" aria-label="Chercher un livrable par titre ou numéro">
+      </div>
+    </div>`;
+    const liste = `<div class="lvp-grille">
+      <div class="lvp-phases">${grp.length ? grp.map(g => sectionPhase(st, g)).join('') : vide('Aucune phase ni aucun livrable. Ajoute une phase (facultatif, exigé en Complet) ou un livrable.')}
+        <div class="vide lvp-aucun" hidden>Aucun livrable ne correspond aux filtres.</div></div>
+      ${railPlan(p)}
+    </div>`;
+    return `<div class="lvp" data-vue="${st.vue}">${outils}
+      <div data-lvp-panneau="liste" ${st.vue === 'liste' ? '' : 'hidden'}>${liste}</div>
+      <div data-lvp-panneau="gantt" ${st.vue === 'gantt' ? '' : 'hidden'}>${ganttPlan(p)}${L?.blocLigneTemps ? L.blocLigneTemps(p) : ''}</div>
+    </div>`;
+  }
+  function brancherPlan(v, p) {
+    const racine = v.querySelector('.lvp'); if (!racine) return;
+    const st = etatPlan(p);
+    const appliquer = () => {
+      const q = norm(st.q), actif = st.f.length || st.masquer || q;
+      let n = 0;
+      racine.querySelectorAll('[data-s]').forEach(el => {
+        const s = el.dataset.s, ok = (!st.f.length || st.f.includes(s)) && !(st.masquer && LV_FINI(s)) && (!q || (el.dataset.txt || '').includes(q));
+        el.hidden = !ok; if (ok && el.closest('[data-lvp-panneau="liste"]')) n++;
+      });
+      racine.querySelectorAll('.lvp-phase, .lvg-groupe[data-lvp-ph]').forEach(g => {
+        const tous = g.querySelectorAll('[data-s]'), vis = [...tous].some(el => !el.hidden);
+        g.hidden = !!actif && !vis;
+        if (g.classList.contains('lvp-phase')) g.classList.toggle('force-ouverte', !!q && vis); // une recherche ouvre les phases repliées qui ont un résultat
+      });
+      const aucun = racine.querySelector('.lvp-aucun'); if (aucun) aucun.hidden = !(actif && !n);
+    };
+    racine.querySelectorAll('[data-lvp-vue]').forEach(b => b.onclick = () => {
+      st.vue = b.dataset.lvpVue; racine.dataset.vue = st.vue;
+      racine.querySelectorAll('[data-lvp-vue]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      racine.querySelectorAll('[data-lvp-panneau]').forEach(x => { x.hidden = x.dataset.lvpPanneau !== st.vue; });
+    });
+    racine.querySelectorAll('[data-lvp-f]').forEach(b => b.onclick = () => {
+      const s = b.dataset.lvpF; st.f = st.f.includes(s) ? st.f.filter(x => x !== s) : [...st.f, s];
+      b.setAttribute('aria-pressed', String(st.f.includes(s))); appliquer();
+    });
+    const m = racine.querySelector('[data-lvp-masquer]'); if (m) m.onchange = () => { st.masquer = m.checked; appliquer(); };
+    const q = racine.querySelector('[data-lvp-q]'); if (q) q.oninput = () => { st.q = q.value.trim(); appliquer(); };
+    const basculer = t => {
+      const sec = t.closest('.lvp-phase'), id = t.dataset.lvpTg, ouverte = sec.classList.contains('repliee');
+      st.ouv[id] = ouverte; sec.classList.toggle('repliee', !ouverte); t.setAttribute('aria-expanded', String(ouverte));
+    };
+    racine.querySelectorAll('[data-lvp-tg]').forEach(t => {
+      t.onclick = e => { if (e.target.closest('[data-gp], button')) return; basculer(t); };
+      t.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === t) { e.preventDefault(); basculer(t); } };
+    });
+    appliquer();
   }
   function ficheLivrable(l) {
     const pid = l.projet_id, taches = actionsDe(pid).filter(a => a.type !== 'Événement' && (!a.livrable_id || a.livrable_id === l.id) && (c.ouvert(a) || a.livrable_id === l.id));
@@ -1188,6 +1344,7 @@ export function installerGestion(c) {
       'nouveau-livrable': () => ficheLivrable({ projet_id: p.id, statut: 'a_faire' }),
       phase: el => { const x = parId(S.phases, el.dataset.gid); if (x) fichePhase(x); },
       'nouvelle-phase': () => fichePhase({ projet_id: p.id }),
+      'nouveau-livrable-phase': (el, e) => { e.stopPropagation(); ficheLivrable({ projet_id: p.id, statut: 'a_faire', phase_id: el.dataset.gid }); }, // lot 40
       'nouvelle-dep': () => ficheDependance(p),
       'suppr-dep': async (el, e) => { e.stopPropagation(); const { error } = await sb.from('dependances').delete().eq('id', el.dataset.gid); if (error) return toast('Échec : ' + error.message); toast('Dépendance retirée'); rafraichir(); },
       partie: el => { const x = parId(S.participations, el.dataset.gid); if (x) fichePartie(x); },
@@ -1205,7 +1362,7 @@ export function installerGestion(c) {
     v.addEventListener('click', e => { const el = e.target.closest('[data-gp]'); if (!el || !v.contains(el)) return; const h = H[el.dataset.gp]; if (h) { if (el.closest('.gp-ligne, .gp-carte') && el !== e.target.closest('[data-gp]')) return; h(el, e); } });
     v.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const el = e.target.closest('[data-gp][role=button]'); if (el && H[el.dataset.gp]) H[el.dataset.gp](el, e); });
     if (o === 'travail') brancherKanban(v);
-    if (o === 'plan') c.L()?.brancherLigneTemps?.(v, p);
+    if (o === 'plan') { brancherPlan(v, p); c.L()?.brancherLigneTemps?.(v, p); } // lot 40 : barre d'outils du Plan
     if (o === 'cloture') c.L23()?.brancherProjet?.(v, p);
     if (o === 'budget') c.M()?.brancherProjet?.(v, p);
     if (o === 'communications') { c.M()?.brancherProjet?.(v, p); c.R()?.brancherReunionsProjet?.(v, p); }

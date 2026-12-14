@@ -320,3 +320,33 @@ html[data-theme^="registre40"] :is(.jauge > i, .pr-jauge i, .pr-barre i, .ft-tac
 /* ================= Choix du thème ================= */
 html[data-theme^="registre40"] .theme { background: var(--coque); }
 html[data-theme^="registre40"] .theme.choisi { border-color: var(--craie); box-shadow: inset 0 0 0 1px var(--craie); }
+
+/* ================= Lot 40 : onglet Plan — statuts de livrable en encres de tampon =================
+   À faire : encre pâle (tampon en pointillé) · En cours : bleu · Livré : ocre (remis, attend l'acceptation) · Accepté : vert · Refusé : rouge. */
+html[data-theme="registre40"] { --lv-a_faire: #b3a587; --lv-en_cours: #9cbbe6; --lv-livre: #e3b96a; --lv-accepte: #9fd0a9; --lv-refuse: #ec8f7e; --lv-phase: #8f7f63; }
+html[data-theme="registre40-clair"] { --lv-a_faire: #6e604a; --lv-en_cours: #24406b; --lv-livre: #8a5a12; --lv-accepte: #2f5a3a; --lv-refuse: #982c23; --lv-phase: #a8905f; }
+/* Pastille = coup de tampon (même principe que les autres pastilles du thème : double filet, encre irrégulière, léger angle) */
+html[data-theme^="registre40"] body .pastille.lv-pas:not(.pastille-cal) { color: var(--lv); border: 1.5px solid currentColor; outline: 1px solid currentColor; outline-offset: -4px; background: transparent; font-weight: 400; }
+html[data-theme^="registre40"] body .pastille.lv-pas.lv-a_faire:not(.pastille-cal) { border-style: dashed; outline-style: dashed; }
+html[data-theme^="registre40"] .lvp-lv:nth-child(2n) .pastille.lv-pas { transform: rotate(1.4deg); }
+html[data-theme^="registre40"] .lvp-lv:nth-child(3n) .pastille.lv-pas { transform: rotate(-.9deg); }
+html[data-theme^="registre40"] .lvp-tampon { transform: rotate(-2.5deg) !important; display: inline-block; }
+/* Jauges et barres hachurées à l'encre du statut (comme les jauges du thème) */
+html[data-theme^="registre40"] :is(.lvp-p > i, .lv-jauge > i) { background: repeating-linear-gradient(45deg, var(--lv) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px var(--lv); }
+html[data-theme^="registre40"] .lvp-p { background: transparent; border: 1px dotted var(--trait-fort); }
+html[data-theme^="registre40"] .lvg-barre:not(.lvg-phase):not(.lvg-projet) { background: repeating-linear-gradient(45deg, var(--lv) 0 3px, color-mix(in srgb, var(--lv) 45%, transparent) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--lv); border-radius: 0; }
+html[data-theme^="registre40"] .lvg-barre.lvg-phase > i { background: repeating-linear-gradient(45deg, var(--lv-livre) 0 3px, color-mix(in srgb, var(--lv-livre) 45%, transparent) 3px 6px); }
+html[data-theme^="registre40"] .lvp-liser { background: var(--lv); box-shadow: 2px 0 0 color-mix(in srgb, var(--lv) 35%, transparent); }
+/* Filets pointillés, titres « imprimés », filtres en petits tampons */
+html[data-theme^="registre40"] .lvp-lv { border-bottom: 1px dotted var(--trait-fort); }
+html[data-theme^="registre40"] .lvp-tx .titre { font-family: var(--sans); }
+html[data-theme^="registre40"] :is(.lvp-phase-nom, .lvp-vues button, .lvg-tete, .lvg-ph .lvg-lib) { font-family: var(--mono); }
+html[data-theme^="registre40"] .lvp-filtre { font-family: var(--sans); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; border-style: dashed; }
+html[data-theme^="registre40"] .lvp-filtre[aria-pressed="true"] { background: transparent; border-style: solid; outline: 1px solid currentColor; outline-offset: -4px; }
+html[data-theme^="registre40"] .lvp-vues button[aria-pressed="true"] { background: var(--craie); color: var(--r40-papier); }
+html[data-theme^="registre40"] .lvp-outils, html[data-theme^="registre40"] .lvp-phase { background-image: var(--r40-grain); }
+html[data-theme^="registre40"] .lvp-phase-tete { background: var(--coque-2); border-bottom: 1px dotted var(--trait-fort); }
+html[data-theme^="registre40"] .lvp-bande > i { background: repeating-linear-gradient(45deg, var(--lv) 0 3px, color-mix(in srgb, var(--lv) 55%, transparent) 3px 6px); }
+html[data-theme^="registre40"] .lvg-l { border-bottom-style: dotted; }
+html[data-theme^="registre40"] .lvg-sans { font-family: var(--sans); font-style: normal; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+html[data-theme^="registre40"] .lvg-alerte { font-family: var(--mono); }
