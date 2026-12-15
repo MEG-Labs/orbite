@@ -10,6 +10,8 @@ import { numero } from './tickets.js'; // lot 22 : numéros de tickets
 //     dates cibles de livrables et événements;
 //   · chaque ligne se décoche (non mentionnée); lignes libres possibles;
 //   · « Figer » garde la photo de ce qui a été présenté (historique + tendance des couleurs sur 12 réunions).
+// Lot 41 b : vue Synthèse par défaut (un écran : chiffres, projets du domaine Travail, bloquants, aide requise à la main,
+// points marquants); les listes à cocher passent dans l'onglet Détails; l'historique a son onglet.
 // Le jour n'est jamais fixé dans le code : il vient des événements de la série dans l'agenda (titre identique, ou réunion
 // structurée rattachée à la série). Si la réunion change de jour, rien à changer ici.
 
@@ -20,6 +22,7 @@ const TYPES_LIB = { tache: 'Tâche', jalon: 'Jalon atteint', livre: 'Livré', ac
 
 export function installerTourDeTable(c) {
   const { sb, S, esc, toast, parId, rafraichir, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure } = c;
+  const G = () => c.G?.();
   const rendre = () => c.rendre();
   const actif = () => Array.isArray(S.tours) && Array.isArray(S.series);
   const norm = t => (t || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
@@ -87,13 +90,13 @@ export function installerTourDeTable(c) {
     const de = debutPeriode(s), a = new Date(), dans = iso => { if (!iso) return false; const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d >= de && d <= a; };
     const L = [];
     (S.actions || []).filter(x => ['Tâche', 'Jalon'].includes(x.type) && x.statut === 'Terminé' && estTravail(x) && dans(x.statut_depuis || x.maj_le)).forEach(x => L.push({
-      k: 'actions:' + x.id, table: 'actions', id: x.id, num: numero('actions', x), lib: x.titre, groupe: groupeDe(x.projet_id), quand: jourDe(x.statut_depuis || x.maj_le),
+      k: 'actions:' + x.id, table: 'actions', id: x.id, pid: x.projet_id || null, num: numero('actions', x), lib: x.titre, groupe: groupeDe(x.projet_id), quand: jourDe(x.statut_depuis || x.maj_le),
       type: x.type === 'Jalon' ? 'jalon' : 'tache', note: x.delegue_a_id ? `délégué à ${nomP(x.delegue_a_id)} — terminé par cette personne` : '' }));
     (S.livrables || []).filter(l => ['livre', 'accepte'].includes(l.statut) && estTravail({ projet_id: l.projet_id }) && dans(l.statut === 'accepte' && l.accepte_le ? l.accepte_le : l.maj_le)).forEach(l => L.push({
-      k: 'livrables:' + l.id, table: 'livrables', id: l.id, num: numero('livrables', l), lib: l.titre, groupe: groupeDe(l.projet_id), quand: l.statut === 'accepte' && l.accepte_le ? l.accepte_le : jourDe(l.maj_le), type: l.statut, note: '' }));
+      k: 'livrables:' + l.id, table: 'livrables', id: l.id, pid: l.projet_id, num: numero('livrables', l), lib: l.titre, groupe: groupeDe(l.projet_id), quand: l.statut === 'accepte' && l.accepte_le ? l.accepte_le : jourDe(l.maj_le), type: l.statut, note: '' }));
     (S.decisions || []).filter(d => d.portee !== 'personnel' && d.statut !== 'annulee' && dans(d.date_decision)).forEach(d => {
       const lien = (S.decisionsLiens || []).find(x => x.decision_id === d.id && x.type_cible === 'projet');
-      L.push({ k: 'decisions:' + d.id, table: 'decisions', id: d.id, num: d.numero || '', lib: d.titre, groupe: groupeDe(lien?.cible_id), quand: d.date_decision, type: 'decision', note: '' });
+      L.push({ k: 'decisions:' + d.id, table: 'decisions', id: d.id, pid: lien?.cible_id || null, num: d.numero || '', lib: d.titre, groupe: groupeDe(lien?.cible_id), quand: d.date_decision, type: 'decision', note: '' });
     });
     return L.sort((x, y) => (x.quand || '').localeCompare(y.quand || ''));
   }
@@ -103,17 +106,17 @@ export function installerTourDeTable(c) {
     (S.actions || []).filter(x => ['Tâche', 'Jalon'].includes(x.type) && ouvert(x) && estTravail(x)).forEach(x => {
       const d = x.echeance || jourDe(x.planifie_debut); if (!d || d > horizon) return;
       const retard = !!x.echeance && x.echeance < auj; if (!retard && d < auj) return;
-      L.push({ k: 'actions:' + x.id, table: 'actions', id: x.id, num: numero('actions', x), lib: x.titre, groupe: retard ? 'En retard' : groupeDe(x.projet_id), quand: d, retard,
+      L.push({ k: 'actions:' + x.id, table: 'actions', id: x.id, pid: x.projet_id || null, num: numero('actions', x), lib: x.titre, groupe: retard ? 'En retard' : groupeDe(x.projet_id), quand: d, retard,
         type: x.type === 'Jalon' ? 'jalon' : 'echeance', note: x.delegue_a_id ? `délégué à ${nomP(x.delegue_a_id)}` : x.en_attente_de_id ? `en attente de ${nomP(x.en_attente_de_id)}` : '', projet: retard ? groupeDe(x.projet_id) : '' });
     });
     (S.livrables || []).filter(l => l.date_cible && !['livre', 'accepte', 'refuse'].includes(l.statut) && l.date_cible <= horizon && estTravail({ projet_id: l.projet_id })).forEach(l => {
       const retard = l.date_cible < auj;
-      L.push({ k: 'livrables:' + l.id, table: 'livrables', id: l.id, num: numero('livrables', l), lib: l.titre, groupe: retard ? 'En retard' : groupeDe(l.projet_id), quand: l.date_cible, retard, type: 'cible', note: '', projet: retard ? groupeDe(l.projet_id) : '' });
+      L.push({ k: 'livrables:' + l.id, table: 'livrables', id: l.id, pid: l.projet_id, num: numero('livrables', l), lib: l.titre, groupe: retard ? 'En retard' : groupeDe(l.projet_id), quand: l.date_cible, retard, type: 'cible', note: '', projet: retard ? groupeDe(l.projet_id) : '' });
     });
     (S.actions || []).filter(x => x.type === 'Événement' && !occ.has(x.id) && !['Annulé', 'Abandonné'].includes(x.statut) && x.presence_requise !== false && estTravail(x)).forEach(x => {
       const d = dateEvt(x); if (!d || d < auj || d > horizon) return;
       if (d === auj && x.planifie_fin && new Date(x.planifie_fin) < new Date()) return;
-      L.push({ k: 'actions:' + x.id, table: 'actions', id: x.id, num: numero('actions', x), lib: x.titre, groupe: groupeDe(x.projet_id), quand: d, type: 'evt', note: '',
+      L.push({ k: 'actions:' + x.id, table: 'actions', id: x.id, pid: x.projet_id || null, num: numero('actions', x), lib: x.titre, groupe: groupeDe(x.projet_id), quand: d, type: 'evt', note: '',
         heure: x.planifie_debut && !x.journee_entiere ? fmtHeure.format(new Date(x.planifie_debut)) : '' });
     });
     return L.sort((x, y) => (y.retard - x.retard) || (x.quand || '').localeCompare(y.quand || ''));
@@ -216,50 +219,190 @@ export function installerTourDeTable(c) {
     </section>`;
   }
 
+  /* ================= Vue Synthèse (lot 41 b) =================
+     Un seul écran : mes couleurs + 4 chiffres, « Où j'en suis » (une ligne par projet du domaine Travail), bloquants,
+     aide requise (à la main seulement), points marquants (3, épinglables). Tout le reste est calculé.
+     Les données sont d'abord rassemblées (donneesSynthese), puis dessinées (dessinSynthese) : la même photo est gardée
+     au moment de figer (libres.synthese) et redessinée telle quelle dans l'historique. */
+  const STATUTS_PJ_VUS = ['Actif', 'En pause', 'À planifier'];
+  const ORDRE_PJ = { 'Actif': 0, 'En pause': 1, 'À planifier': 2 };
+  const SANTE_COUL = { ok: 'vert', risque: 'jaune', ko: 'rouge' };
+  const ORDRE_LV = [['accepte', 'Accepté'], ['livre', 'Livré'], ['en_cours', 'En cours'], ['a_faire', 'À faire'], ['refuse', 'Refusé']];
+  const POIDS_PM = { jalon: 0, accepte: 1, livre: 2, decision: 3, tache: 4, libre: 5 };
+  const ageJ = d => d ? ecartJours(d, aujourdhui()) : 0;
+  function projetsTravail() {
+    const t = domTravail();
+    return (S.projets || []).filter(p => !p.archive_le && STATUTS_PJ_VUS.includes(p.statut) && (!t || p.domaine_id === t))
+      .sort((a, b) => (ORDRE_PJ[a.statut] - ORDRE_PJ[b.statut]) || (a.priorite || 9) - (b.priorite || 9) || a.titre.localeCompare(b.titre, 'fr'));
+  }
+  function meteoProjet(p) {
+    const pt = (S.points || []).filter(x => x.projet_id === p.id && x.meteo).sort((a, b) => b.semaine.localeCompare(a.semaine))[0];
+    if (pt) return { c: pt.meteo, calc: false, de: pt.semaine };
+    const sg = G()?.santeGlobale?.(p);
+    return SANTE_COUL[sg] ? { c: SANTE_COUL[sg], calc: true } : { c: null, calc: true };
+  }
+  const bloquantsTravail = () => {
+    const pjs = new Set(projetsTravail().map(p => p.id));
+    const regs = (S.bloquants || []).filter(b => !b.leve_le && (!b.projet_id || pjs.has(b.projet_id))).map(b => ({
+      titre: b.titre, pid: b.projet_id, qui: b.attendu_de_moi ? 'moi' : nomP(b.attendu_de_id) || '—', age: ageJ(b.ouvert_le), escalade: +b.escalade || 1, src: 'registre' }));
+    const att = (S.actions || []).filter(a => ['En attente', 'Bloqué'].includes(a.statut) && a.type !== 'Événement' && estTravail(a)).map(a => ({
+      titre: a.titre, pid: a.projet_id, qui: a.en_attente_de_id ? nomP(a.en_attente_de_id) : a.statut === 'Bloqué' ? 'bloqué' : '—', age: ageJ(jourDe(a.statut_depuis || a.maj_le)), escalade: 1, src: 'tache', num: numero('actions', a) }));
+    return [...regs, ...att].sort((a, b) => b.age - a.age);
+  };
+  function prochaineEtape(p) {
+    const auj = aujourdhui();
+    const ouv = (S.actions || []).filter(a => a.projet_id === p.id && ['Tâche', 'Jalon'].includes(a.type) && ouvert(a));
+    const dat = ouv.map(a => ({ a, d: a.echeance || jourDe(a.planifie_debut) })).filter(x => x.d && x.d >= auj).sort((x, y) => x.d.localeCompare(y.d) || (x.a.type === 'Jalon' ? -1 : 1));
+    if (dat.length) return { lib: dat[0].a.titre, quand: dat[0].d, jalon: dat[0].a.type === 'Jalon' };
+    const lv = (S.livrables || []).filter(l => l.projet_id === p.id && l.date_cible && l.date_cible >= auj && !['livre', 'accepte', 'refuse'].includes(l.statut)).sort((a, b) => a.date_cible.localeCompare(b.date_cible))[0];
+    if (lv) return { lib: lv.titre, quand: lv.date_cible, livrable: true };
+    const enc = ouv.find(a => a.statut === 'En cours') || ouv[0];
+    return enc ? { lib: enc.titre, quand: enc.echeance || null, retard: !!enc.echeance && enc.echeance < auj } : null;
+  }
+  function signalProjet(p, bl) {
+    const auj = aujourdhui();
+    const b = bl.filter(x => x.pid === p.id)[0];
+    if (b) return { t: 'bloque', txt: `bloqué : ${b.titre}${b.qui && b.qui !== '—' ? ` (attendu de ${b.qui})` : ''}` };
+    const retards = [
+      ...(S.livrables || []).filter(l => l.projet_id === p.id && l.date_cible && l.date_cible < auj && !['livre', 'accepte', 'refuse'].includes(l.statut)).map(l => ({ lib: numero('livrables', l) || l.titre, d: l.date_cible })),
+      ...(S.actions || []).filter(a => a.projet_id === p.id && ['Tâche', 'Jalon'].includes(a.type) && ouvert(a) && a.echeance && a.echeance < auj).map(a => ({ lib: numero('actions', a) || a.titre, d: a.echeance })),
+    ].sort((x, y) => x.d.localeCompare(y.d));
+    if (retards.length) return { t: 'retard', txt: `${retards[0].lib} en retard de ${ageJ(retards[0].d)} j${retards.length > 1 ? ` (+${retards.length - 1} autre${retards.length > 2 ? 's' : ''})` : ''}` };
+    const dap = (S.dap || []).filter(d => d.projet_id === p.id && d.statut === 'en_attente').sort((a, b) => (a.date_limite || '9').localeCompare(b.date_limite || '9'))[0];
+    if (dap) return { t: 'decision', txt: `décision attendue : ${dap.question}${dap.date_limite ? ` (avant le ${courtD(dap.date_limite)})` : ''}` };
+    return null;
+  }
+  function donneesSynthese(s, o, b) {
+    const auj = aujourdhui(), ex = new Set(b?.exclus || []);
+    const fait = [...lignesFait(s), ...libresDe(b, 'fait')].filter(x => !ex.has(x.k));
+    const aVenir = lignesAVenir(s, o.horizon).filter(x => !ex.has(x.k));
+    const retards = aVenir.filter(x => x.retard), prochains = [...aVenir.filter(x => !x.retard), ...libresDe(b, 'a_venir')];
+    const bl = bloquantsTravail();
+    const compte = (L, f) => L.filter(f).length;
+    const detail = parts => parts.filter(([n]) => n).map(([n, un, pl]) => `${n} ${n > 1 ? pl : un}`).join(' · ');
+    const projets = projetsTravail().map(p => {
+      const lv = (S.livrables || []).filter(l => l.projet_id === p.id), m = meteoProjet(p), e = prochaineEtape(p), sg = signalProjet(p, bl);
+      const nLv = lv.filter(l => ['livre', 'accepte'].includes(l.statut)).length;
+      return { nom: p.titre, num: p.numero_dossier || numero('projets', p) || '', statut: p.statut, meteo: m.c, meteoCalc: m.calc,
+        barre: lv.length ? ORDRE_LV.map(([k]) => [k, lv.filter(l => l.statut === k).length]).filter(x => x[1]) : null,
+        lib: lv.length ? `${nLv}/${lv.length} livrés · ${Math.round(nLv / lv.length * 100)} %` : p.nb_taches ? `aucun livrable · tâches ${p.nb_terminees || 0}/${p.nb_taches}` : 'aucun livrable',
+        pctTaches: !lv.length && p.nb_taches ? Math.round((p.nb_terminees || 0) / p.nb_taches * 100) : null,
+        f: compte(fait, x => x.pid === p.id), v: compte(aVenir, x => x.pid === p.id),
+        etape: e ? e.lib : '', etapeQuand: e?.quand || null, etapeJalon: !!e?.jalon, etapeRetard: !!e?.retard, signal: sg };
+    });
+    const pm = libresPm(b), cand = fait.filter(x => !pm.retires.includes(x.k))
+      .sort((a, b2) => (pm.epingles.includes(b2.k) - pm.epingles.includes(a.k)) || (POIDS_PM[a.type] ?? 9) - (POIDS_PM[b2.type] ?? 9) || (b2.quand || '').localeCompare(a.quand || ''));
+    return {
+      chiffres: {
+        fait: fait.length, faitDetail: detail([[compte(fait, x => ['livre', 'accepte'].includes(x.type)), 'livrable', 'livrables'], [compte(fait, x => x.type === 'jalon'), 'jalon', 'jalons'], [compte(fait, x => x.type === 'decision'), 'décision', 'décisions'], [compte(fait, x => x.type === 'tache'), 'tâche', 'tâches']]),
+        avenir: prochains.length, avenirDetail: detail([[compte(prochains, x => x.type === 'jalon'), 'jalon', 'jalons'], [compte(prochains, x => x.type === 'cible'), 'date cible', 'dates cibles'], [compte(prochains, x => x.type === 'evt'), 'événement', 'événements'], [compte(prochains, x => x.type === 'echeance'), 'échéance', 'échéances']]),
+        retard: retards.length, retardDetail: detail([[compte(retards, x => x.type === 'cible'), 'livrable', 'livrables'], [compte(retards, x => x.type !== 'cible'), 'tâche', 'tâches']]),
+        bloquants: bl.length, plusVieux: bl.length ? bl[0].age : null,
+      },
+      projets,
+      bloquants: bl.map(x => ({ titre: x.titre, projet: courtProjet(groupeDe(x.pid)).replace('Hors projet (Travail)', 'Hors projet'), qui: x.qui, age: x.age, escalade: x.escalade, num: x.num || '' })),
+      aide: [...((b?.libres || {}).aide || [])],
+      points: cand.slice(0, 3).map(x => ({ k: x.k, lib: x.lib, num: x.num, type: x.type, quand: x.quand, projet: x.pid ? courtProjet(groupeDe(x.pid)) : x.type === 'libre' ? '' : 'Hors projet', epingle: pm.epingles.includes(x.k) })),
+      nbFaitTotal: fait.length, nbRetires: pm.retires.length,
+      depuis: courtD(cleJour(debutPeriode(s))), jusqua: courtD(o.horizon),
+    };
+  }
+  const libresPm = b => ({ epingles: [...((b?.libres || {}).pm_epingles || [])], retires: [...((b?.libres || {}).pm_retires || [])] });
+  const libQuand = x => x ? courtD(x) : 'pas de date';
+  const COUL_LIB = { vert: 'Vert', jaune: 'Jaune', rouge: 'Rouge' };
+  function dessinSynthese(d, b, { interactif = true } = {}) {
+    const ch = d.chiffres;
+    const couleur = (nom, val) => interactif ? tampons(nom, val, nom === 'sens' ? SENS_AIDE : OCC_AIDE).replace('tdt-tampons', 'tdt-tampons tdt-compact')
+      : val ? `<span class="tdt-gros tdt-${val}">${COUL_LIB[val]}</span>` : '<span class="aide">—</span>';
+    const typeLib = { jalon: 'jalon atteint', accepte: 'livrable accepté', livre: 'livrable livré', decision: 'décision', tache: 'tâche terminée', libre: 'ajout' };
+    return `<div class="tdt-syn">
+      <div class="tdt-bande">
+        <div class="tdt-case"><div class="tdt-cl">Je me sens</div>${couleur('sens', b?.sens)}</div>
+        <div class="tdt-case"><div class="tdt-cl">Occupation</div>${couleur('occupation', b?.occupation)}</div>
+        <div class="tdt-case"><div class="tdt-cl">Fait</div><div class="tdt-chiffre">${ch.fait}<small>depuis le ${esc(d.depuis)}</small></div><div class="aide">${esc(ch.faitDetail || '—')}</div></div>
+        <div class="tdt-case"><div class="tdt-cl">À venir</div><div class="tdt-chiffre">${ch.avenir}<small>d’ici le ${esc(d.jusqua)}</small></div><div class="aide">${esc(ch.avenirDetail || '—')}</div></div>
+        <div class="tdt-case${ch.retard ? ' alerte' : ''}"><div class="tdt-cl">En retard</div><div class="tdt-chiffre">${ch.retard}</div><div class="aide">${esc(ch.retardDetail || 'aucun')}</div></div>
+        <div class="tdt-case${ch.bloquants ? ' attn' : ''}"><div class="tdt-cl">Bloquants ouverts</div><div class="tdt-chiffre">${ch.bloquants}</div><div class="aide">${ch.plusVieux != null ? `le plus vieux : ${ch.plusVieux} j` : 'aucun'}</div></div>
+      </div>
+      <div class="tdt-corps">
+        <div class="tdt-gauche">
+          <section class="bloc tdt-pjs"><header><h2>Où j’en suis <span class="nb">${d.projets.length}</span></h2><span class="aide">projets du domaine Travail · météo du point du lundi</span></header>
+            ${d.projets.length ? `<div class="tdt-pj tdt-pj-th"><span>Projet</span><span>Météo</span><span>Avancement</span><span class="tdt-c">Fait / à venir</span><span>Prochaine étape · signal</span></div>
+            ${d.projets.map(p => { const tot = (p.barre || []).reduce((n, x) => n + x[1], 0); return `<div class="tdt-pj">
+              <div class="tdt-pj-nom"><b>${esc(p.nom)}</b><small>${esc([p.num, p.statut !== 'Actif' ? p.statut.toLowerCase() : ''].filter(Boolean).join(' · '))}</small></div>
+              <div>${p.meteo ? `<span class="tdt-meteo tdt-${p.meteo}">${COUL_LIB[p.meteo]}</span>${p.meteoCalc ? '<small class="tdt-calc">calculée</small>' : ''}` : '<span class="aide">—</span>'}</div>
+              <div class="tdt-av">${p.barre ? `<span class="tdt-barre">${p.barre.map(([k, n]) => `<i class="lv-${k}" style="width:${(n / tot * 100).toFixed(1)}%" title="${esc(ORDRE_LV.find(x => x[0] === k)[1])} : ${n}"></i>`).join('')}</span>` : p.pctTaches != null ? `<span class="tdt-barre"><i class="lv-accepte" style="width:${p.pctTaches}%"></i></span>` : ''}<span>${esc(p.lib)}</span></div>
+              <div class="tdt-c tdt-fv"><b>${p.f}</b> / <b>${p.v}</b></div>
+              <div class="tdt-etape">${p.etape ? `${p.etapeJalon ? '◆ ' : ''}${esc(p.etape)}<small${p.etapeRetard ? ' class="tdt-retard"' : ''}>${p.etapeRetard ? 'échéance passée : ' : ''}${esc(libQuand(p.etapeQuand))}</small>` : '<span class="aide">aucune étape ouverte</span>'}
+                ${p.signal ? `<span class="tdt-sig tdt-sig-${p.signal.t}">${p.signal.t === 'bloque' ? '⛓' : p.signal.t === 'retard' ? '▲' : '◆'} ${esc(p.signal.txt)}</span>` : ''}</div>
+            </div>`; }).join('')}` : '<div class="vide">Aucun projet actif, en pause ou à planifier dans le domaine Travail.</div>'}
+          </section>
+          <section class="bloc tdt-pm"><header><h2>Points marquants <span class="nb">${d.points.length} sur ${d.nbFaitTotal}</span></h2><span class="aide">${interactif ? `★ épingler · ✕ retirer${d.nbRetires ? ` · <button type="button" class="btn discret" data-tdt-pm-retablir>rétablir ${d.nbRetires} retiré${d.nbRetires > 1 ? 's' : ''}</button>` : ''}` : ''}</span></header>
+            ${d.points.length ? `<ul class="tdt-l">${d.points.map(x => `<li><span class="tdt-ic tdt-ic-v">✓</span><div>${esc(x.lib)}<small>${esc([x.projet, typeLib[x.type] || '', x.num, x.quand ? courtD(x.quand) : ''].filter(Boolean).join(' · '))}</small></div>
+              ${interactif ? `<span class="tdt-pm-btns"><button type="button" class="btn discret${x.epingle ? ' actif' : ''}" data-tdt-pm-ep="${esc(x.k)}" title="${x.epingle ? 'Désépingler' : 'Épingler en tête'}" aria-pressed="${x.epingle}">★</button><button type="button" class="btn discret" data-tdt-pm-ret="${esc(x.k)}" title="Retirer des points marquants (reste dans Fait)">✕</button></span>` : ''}</li>`).join('')}</ul>` : '<div class="vide">Rien de fait sur la période.</div>'}
+          </section>
+        </div>
+        <div class="tdt-droite">
+          <section class="bloc"><header><h2>Bloquants <span class="nb">${d.bloquants.length}</span></h2><span class="aide">plus vieux d’abord</span></header>
+            ${d.bloquants.length ? `<ul class="tdt-l">${d.bloquants.slice(0, 5).map(x => `<li><span class="tdt-ic ${x.age > 14 || x.escalade >= 2 ? 'tdt-ic-r' : 'tdt-ic-j'}">${x.age > 14 || x.escalade >= 2 ? '■' : '▲'}</span><div>${x.num ? `<span class="aide">${esc(x.num)}</span> ` : ''}${esc(x.titre)}<small>${esc([x.projet, x.qui && x.qui !== '—' ? 'attendu de : ' + x.qui : '', x.age + ' j', x.escalade >= 2 ? `escalade ${x.escalade}` : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul>${d.bloquants.length > 5 ? `<p class="aide tdt-plus">+ ${d.bloquants.length - 5} autre${d.bloquants.length > 6 ? 's' : ''} (registre RAID des projets)</p>` : ''}` : '<div class="vide">Aucun bloquant ouvert.</div>'}
+          </section>
+          <section class="bloc tdt-aide"><header><h2>Aide requise <span class="nb">${d.aide.length}</span></h2><span class="aide">ce que je demande à l’équipe</span></header>
+            ${d.aide.length ? `<ul class="tdt-l">${d.aide.map((t, i) => `<li><span class="tdt-ic tdt-ic-b">?</span><div>${esc(t)}</div>${interactif ? `<button type="button" class="btn discret" data-tdt-aide-suppr="${i}" title="Retirer" aria-label="Retirer cette demande">✕</button>` : ''}</li>`).join('')}</ul>` : `<div class="vide">${interactif ? 'Rien pour l’instant.' : 'Aucune demande.'}</div>`}
+            ${interactif ? `<form class="tdt-ajout" data-tdt-aide-form><input name="aide" placeholder="J’ai besoin de…" aria-label="Aide requise" autocomplete="off"><button class="btn">Ajouter</button></form>` : ''}
+          </section>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ================= Onglet « Tours de table » du module Réunions ================= */
   function ongletReunions() {
     if (!actif()) return `<section class="bloc"><div class="vide">Le tour de table demande la migration <code>20261216_tours_de_table.sql</code> (dossier supabase/migrations). Exécute-la dans Supabase › SQL Editor, puis recharge ORBITE.</div></section>`;
     const ss = seriesTour();
     if (!ss.length) return `<section class="bloc"><div class="vide">Aucune série n’a le tour de table. Ouvre ta série (onglet Séries, ex. « Mêlée d’équipe ») et coche « Je fais mon tour de table à cette réunion ». Le titre de la série doit être le même que celui de l’événement dans l’agenda.</div></section>`;
     const s = serieActive(), o = occurrences(s), b = brouillonDe(s), ex = new Set(b?.exclus || []);
     const voir = S.filtres?.tourVoir && (S.tours || []).find(t => t.id === S.filtres.tourVoir);
-    const mode = S.filtres?.tourMode === 'lire' ? 'lire' : 'prep';
+    const mode = ['det', 'histo'].includes(S.filtres?.tourMode) ? S.filtres.tourMode : 'syn';
     const de = debutPeriode(s), depuis = courtD(cleJour(de)), jusqua = courtD(o.horizon);
-    const fait = [...lignesFait(s), ...libresDe(b, 'fait')], aVenir = [...lignesAVenir(s, o.horizon), ...libresDe(b, 'a_venir')];
     const der = figes(s).slice(-1)[0];
     const titreOcc = o.courante ? `${jourLong(o.dCour)}${o.courante.planifie_debut && !o.courante.journee_entiere ? ' · ' + fmtHeure.format(new Date(o.courante.planifie_debut)) : ''}` : 'Aucune occurrence à venir dans l’agenda';
     const choixSerie = ss.length > 1 ? `<label class="champ tdt-serie"><span>Série</span><select data-tdt-serie>${ss.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.titre)}</option>`).join('')}</select></label>` : '';
     if (voir) {
-      const sv = parId(S.series, voir.serie_id);
+      const sv = parId(S.series, voir.serie_id), syn = voir.libres?.synthese;
       return `<div class="tdt"><div class="tdt-tete"><div><div class="tdt-sur">Tour de table figé · ${esc(sv?.titre || '')}</div><h2 class="tdt-h">${esc(jourLong(voir.date_reunion))}</h2>
         <div class="tdt-meta"><span>Figé le ${esc(courtD(cleJour(voir.fige_le)))}</span>${voir.periode_debut ? `<span>Fait depuis le ${esc(courtD(cleJour(voir.periode_debut)))}</span>` : ''}${voir.horizon ? `<span>À venir jusqu’au ${esc(courtD(voir.horizon))}</span>` : ''}</div></div>
         <button class="btn" data-tdt-retour>‹ Retour</button></div>
-        ${lecture({ sens: voir.sens, occupation: voir.occupation, fait: voir.fait || [], aVenir: voir.a_venir || [], depuis: courtD(cleJour(voir.periode_debut || voir.fige_le)), jusqua: courtD(voir.horizon || voir.date_reunion) })}
+        ${syn ? dessinSynthese(syn, voir, { interactif: false }) : lecture({ sens: voir.sens, occupation: voir.occupation, fait: voir.fait || [], aVenir: voir.a_venir || [], depuis: courtD(cleJour(voir.periode_debut || voir.fige_le)), jusqua: courtD(voir.horizon || voir.date_reunion) })}
         ${voir.sens_pourquoi || voir.occupation_pourquoi ? `<p class="aide tdt-prive-note"><span class="tdt-prive">privé</span> ${esc([voir.sens_pourquoi && 'Je me sens : ' + voir.sens_pourquoi, voir.occupation_pourquoi && 'Occupation : ' + voir.occupation_pourquoi].filter(Boolean).join(' · '))}</p>` : ''}</div>`;
     }
-    return `<div class="tdt">
-      <div class="tdt-tete"><div><div class="tdt-sur">Tour de table · série « ${esc(s.titre)} »</div><h2 class="tdt-h">${esc(titreOcc)}</h2>
-        <div class="tdt-meta"><span>Fait : <b>depuis le ${esc(depuis)}</b> ${der ? '(dernier tour de table figé)' : '(7 derniers jours : aucun tour figé encore)'}</span>
-          <span>À venir : <b>jusqu’au ${esc(jusqua)}</b> ${o.suivante ? '(prochaine occurrence de la série)' : '(estimé : pas encore dans l’agenda)'}</span><span>Domaine : <b>${domTravail() ? 'Travail' : 'tous (aucun domaine « Travail »)'}</b></span></div></div>
-        <div class="tdt-tete-d">${choixSerie}<div class="tdt-vues" role="group" aria-label="Mode">${[['prep', 'Préparer'], ['lire', 'Lire']].map(([k, l]) => `<button type="button" data-tdt-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div></div></div>
-      ${mode === 'lire' ? lecture({ sens: b?.sens, occupation: b?.occupation, fait: fait.filter(x => !ex.has(x.k)), aVenir: aVenir.filter(x => !ex.has(x.k)), depuis, jusqua }) : `
+    const fait = [...lignesFait(s), ...libresDe(b, 'fait')], aVenir = [...lignesAVenir(s, o.horizon), ...libresDe(b, 'a_venir')];
+    const boutonFiger = `<div class="tdt-figer"><span class="aide">Figer garde la photo présentée (synthèse, couleurs, lignes cochées) et démarre la période suivante.</span><button class="btn primaire" data-tdt-figer>Figer le tour de table</button></div>`;
+    const contenu = mode === 'histo' ? historique(s)
+      : mode === 'det' ? `
       <div class="tdt-jauges">
         <section class="bloc tdt-choix"><div class="tdt-q">Comment je me sens dans mon travail</div>${tampons('sens', b?.sens, SENS_AIDE)}
-          <label class="tdt-pourquoi"><span>Pourquoi <span class="tdt-prive">privé</span></span><input data-tdt-pq="sens_pourquoi" value="${esc(b?.sens_pourquoi || '')}" placeholder="Facultatif — gardé dans l’historique, jamais affiché en lecture"></label></section>
+          <label class="tdt-pourquoi"><span>Pourquoi <span class="tdt-prive">privé</span></span><input data-tdt-pq="sens_pourquoi" value="${esc(b?.sens_pourquoi || '')}" placeholder="Facultatif — gardé dans l’historique, jamais affiché dans la synthèse"></label></section>
         <section class="bloc tdt-choix"><div class="tdt-q">Mon niveau d’occupation actuel</div>${tampons('occupation', b?.occupation, OCC_AIDE)}
-          <label class="tdt-pourquoi"><span>Pourquoi <span class="tdt-prive">privé</span></span><input data-tdt-pq="occupation_pourquoi" value="${esc(b?.occupation_pourquoi || '')}" placeholder="Facultatif — gardé dans l’historique, jamais affiché en lecture"></label></section>
+          <label class="tdt-pourquoi"><span>Pourquoi <span class="tdt-prive">privé</span></span><input data-tdt-pq="occupation_pourquoi" value="${esc(b?.occupation_pourquoi || '')}" placeholder="Facultatif — gardé dans l’historique, jamais affiché dans la synthèse"></label></section>
       </div>
       <div class="tdt-grille">
-        ${blocListe('Fait', 'depuis le dernier tour de table · décocher = ne pas mentionner', fait, ex, 'fait', 'Tâches et jalons terminés, livrables livrés ou acceptés, décisions consignées (non personnelles) — domaine Travail.')}
+        ${blocListe('Fait', 'depuis le dernier tour de table · décocher = ne pas compter', fait, ex, 'fait', 'Tâches et jalons terminés, livrables livrés ou acceptés, décisions consignées (non personnelles) — domaine Travail.')}
         ${blocListe('À venir', 'd’ici le prochain tour de table · retards en premier', aVenir, ex, 'a_venir', 'Échéances, jalons, dates cibles de livrables et événements (présence requise) jusqu’à la prochaine occurrence.')}
-      </div>
-      <div class="tdt-figer"><span class="aide">Figer enregistre le tour de table tel que présenté (couleurs + lignes cochées) et démarre la période suivante.</span><button class="btn primaire" data-tdt-figer>Figer le tour de table</button></div>`}
-      ${historique(s)}
+      </div>${boutonFiger}`
+      : dessinSynthese(donneesSynthese(s, o, b), b) + boutonFiger;
+    return `<div class="tdt">
+      <div class="tdt-tete"><div><div class="tdt-sur">Tour de table · série « ${esc(s.titre)} »</div><h2 class="tdt-h">${esc(titreOcc)}</h2>
+        <div class="tdt-meta"><span>Fait : <b>depuis le ${esc(depuis)}</b> ${der ? '(dernier tour figé)' : '(7 derniers jours)'}</span>
+          <span>À venir : <b>jusqu’au ${esc(jusqua)}</b> ${o.suivante ? '(prochaine occurrence)' : '(estimé)'}</span><span>Domaine : <b>${domTravail() ? 'Travail' : 'tous'}</b></span></div></div>
+        <div class="tdt-tete-d">${choixSerie}<div class="tdt-vues" role="group" aria-label="Vue">${[['syn', 'Synthèse'], ['det', 'Détails'], ['histo', 'Historique']].map(([k, l]) => `<button type="button" data-tdt-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div></div></div>
+      ${contenu}
     </div>`;
   }
   function brancherOnglet(v) {
     const z = v.querySelector('.tdt'); if (!z || !actif()) return;
     const s = serieActive(); if (!s) return;
     const allerA = f => { S.filtres = { ...(S.filtres || {}), ...f }; rendre(); };
+    const majLibres = async f => { const b = await brouillon(s); if (!b) return; const libres = { fait: [], a_venir: [], ...(b.libres || {}) }; f(libres); await enregistrer(s, { libres }); rendre(); };
     z.querySelector('[data-tdt-serie]')?.addEventListener('change', e => allerA({ tourSerie: e.target.value }));
     z.querySelectorAll('[data-tdt-mode]').forEach(b => b.onclick = () => allerA({ tourMode: b.dataset.tdtMode }));
     z.querySelectorAll('[data-tdt-voir]').forEach(b => b.onclick = () => { allerA({ tourVoir: b.dataset.tdtVoir }); window.scrollTo(0, 0); });
@@ -277,39 +420,42 @@ export function installerTourDeTable(c) {
       await enregistrer(s, { exclus: [...ex] });
       const bloc = i.closest('.tdt-liste'); const nb = bloc?.querySelector('.nb'); if (nb) nb.textContent = bloc.querySelectorAll('[data-tdt-k]:checked').length + bloc.querySelectorAll('[data-tdt-suppr]').length;
     });
-    z.querySelectorAll('[data-tdt-libre]').forEach(btn => btn.onclick = async () => {
+    z.querySelectorAll('[data-tdt-libre]').forEach(btn => btn.onclick = () => {
       const t = prompt(btn.dataset.tdtLibre === 'fait' ? 'Ligne libre à ajouter dans « Fait » :' : 'Ligne libre à ajouter dans « À venir » :');
-      if (!t || !t.trim()) return;
-      const b = await brouillon(s); if (!b) return;
-      const libres = { fait: [...(b.libres?.fait || [])], a_venir: [...(b.libres?.a_venir || [])] };
-      libres[btn.dataset.tdtLibre].push(t.trim());
-      await enregistrer(s, { libres }); rendre();
+      if (t && t.trim()) majLibres(l => { l[btn.dataset.tdtLibre] = [...(l[btn.dataset.tdtLibre] || []), t.trim()]; });
     });
-    z.querySelectorAll('[data-tdt-suppr]').forEach(btn => btn.onclick = async e => {
-      e.preventDefault();
-      const [, cle, i] = btn.dataset.tdtSuppr.split(':'); const b = brouillonDe(s); if (!b) return;
-      const libres = { fait: [...(b.libres?.fait || [])], a_venir: [...(b.libres?.a_venir || [])] };
-      libres[cle].splice(+i, 1); await enregistrer(s, { libres }); rendre();
+    z.querySelectorAll('[data-tdt-suppr]').forEach(btn => btn.onclick = e => {
+      e.preventDefault(); const [, cle, i] = btn.dataset.tdtSuppr.split(':');
+      majLibres(l => { l[cle] = [...(l[cle] || [])]; l[cle].splice(+i, 1); });
     });
+    // Aide requise (à la main seulement)
+    const fa = z.querySelector('[data-tdt-aide-form]');
+    if (fa) fa.onsubmit = e => { e.preventDefault(); const t = fa.elements.aide.value.trim(); if (t) majLibres(l => { l.aide = [...(l.aide || []), t]; }); };
+    z.querySelectorAll('[data-tdt-aide-suppr]').forEach(btn => btn.onclick = () => majLibres(l => { l.aide = [...(l.aide || [])]; l.aide.splice(+btn.dataset.tdtAideSuppr, 1); }));
+    // Points marquants : épingler en tête, retirer (la ligne reste dans Fait), rétablir
+    z.querySelectorAll('[data-tdt-pm-ep]').forEach(btn => btn.onclick = () => majLibres(l => { const k = btn.dataset.tdtPmEp, ep = new Set(l.pm_epingles || []); ep.has(k) ? ep.delete(k) : ep.add(k); l.pm_epingles = [...ep]; }));
+    z.querySelectorAll('[data-tdt-pm-ret]').forEach(btn => btn.onclick = () => majLibres(l => { const k = btn.dataset.tdtPmRet; l.pm_retires = [...new Set([...(l.pm_retires || []), k])]; l.pm_epingles = (l.pm_epingles || []).filter(x => x !== k); }));
+    z.querySelector('[data-tdt-pm-retablir]')?.addEventListener('click', () => majLibres(l => { l.pm_retires = []; }));
     z.querySelector('[data-tdt-figer]')?.addEventListener('click', () => figer(s));
   }
   async function figer(s) {
     const b = brouillonDe(s);
     if (!b?.sens || !b?.occupation) return toast('Choisis tes deux couleurs (je me sens, occupation) avant de figer.');
     const o = occurrences(s), ex = new Set(b.exclus || []);
-    const garder = L => L.filter(x => !ex.has(x.k)).map(({ k, num, lib, groupe, quand, type, note, retard, projet: pj, heure }) => ({ k, num, lib, groupe, quand, type, note, retard: !!retard, projet: pj || '', heure: heure || '' }));
+    const garder = L => L.filter(x => !ex.has(x.k)).map(({ k, num, lib, groupe, quand, type, note, retard, projet: pj, heure, pid }) => ({ k, num, lib, groupe, quand, type, note, retard: !!retard, projet: pj || '', heure: heure || '', pid: pid || null }));
     const fait = garder([...lignesFait(s), ...libresDe(b, 'fait')]), aVenir = garder([...lignesAVenir(s, o.horizon), ...libresDe(b, 'a_venir')]);
+    const synthese = donneesSynthese(s, o, b);
     const dateR = o.courante ? o.dCour : aujourdhui();
     if (dateR > aujourdhui() && !confirm(`Le tour de table est prévu le ${jourLong(dateR)}. Le figer dès maintenant ?`)) return;
     const { error } = await sb.from('tours_de_table').update({ action_id: o.courante?.id || null, date_reunion: dateR, periode_debut: debutPeriode(s).toISOString(), periode_fin: new Date().toISOString(),
-      horizon: o.horizon, fait, a_venir: aVenir, fige_le: new Date().toISOString() }).eq('id', b.id);
+      horizon: o.horizon, fait, a_venir: aVenir, libres: { ...(b.libres || {}), synthese }, fige_le: new Date().toISOString() }).eq('id', b.id);
     if (error) return toast('Échec : ' + error.message);
     toast('Tour de table figé · la période suivante commence maintenant');
     S.filtres = { ...(S.filtres || {}), tourVoir: b.id };
     await rafraichir();
   }
   // Case de la fiche d'une série (module Réunions).
-  const caseSerie = s => actif() || 'tour_de_table' in (s || {}) ? `<label class="champ case large"><input type="checkbox" name="tour_de_table" ${s.tour_de_table ? 'checked' : ''}><span>Je fais mon tour de table à cette réunion <i class="aide">(couleurs, fait, à venir; le jour vient des événements de la série)</i></span></label>` : '';
+  const caseSerie = s => actif() || 'tour_de_table' in (s || {}) ? `<label class="champ case large"><input type="checkbox" name="tour_de_table" ${s.tour_de_table ? 'checked' : ''}><span>Je fais mon tour de table à cette réunion <i class="aide">(couleurs, synthèse, fait, à venir; le jour vient des événements de la série)</i></span></label>` : '';
 
-  return { actif, encartAccueil, brancherAccueil, ongletReunions, brancherOnglet, caseSerie, seriesTour, occurrences, lignesFait, lignesAVenir };
+  return { actif, encartAccueil, brancherAccueil, ongletReunions, brancherOnglet, caseSerie, seriesTour, occurrences, lignesFait, lignesAVenir, donneesSynthese };
 }

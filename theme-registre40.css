@@ -363,3 +363,10 @@ html[data-theme^="registre40"] :is(.tdt-groupe, .tdt-cols h3) { border-bottom-st
 html[data-theme^="registre40"] .tdt-item .tdt-tx, html[data-theme^="registre40"] .tdt-cols li { font-family: var(--sans); }
 html[data-theme^="registre40"] .tdt-vues button[aria-pressed="true"] { color: var(--r40-papier); }
 html[data-theme^="registre40"] .tdt-pourquoi input { font-family: var(--sans); }
+/* Lot 41 b : synthèse */
+html[data-theme^="registre40"] .tdt-meteo { font-family: var(--sans); font-weight: 400; border-radius: 0; outline: 1px solid var(--tdt); outline-offset: -4px; padding: 2px 9px; transform: rotate(-1.5deg); }
+html[data-theme^="registre40"] :is(.tdt-pj, .tdt-l li) { border-bottom: 1px dotted var(--trait-fort); }
+html[data-theme^="registre40"] :is(.tdt-pj-nom b, .tdt-etape, .tdt-l li > div) { font-family: var(--sans); font-weight: 400; }
+html[data-theme^="registre40"] .tdt-barre > i { background: repeating-linear-gradient(45deg, var(--lv) 0 3px, color-mix(in srgb, var(--lv) 55%, transparent) 3px 6px); }
+html[data-theme^="registre40"] .tdt-case, html[data-theme^="registre40"] .tdt-pjs { background-image: var(--r40-grain); }
+html[data-theme^="registre40"] .tdt-ajout input { font-family: var(--sans); }

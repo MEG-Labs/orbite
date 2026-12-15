@@ -2357,3 +2357,59 @@ html body .pastille.lv-pas.lv-a_faire:not(.pastille-cal) { border-style: dashed;
   .tdt-item { grid-template-columns: 22px minmax(0, 1fr) auto; }
   .tdt-no { display: none; }
 }
+
+/* Lot 41 b : Tour de table, vue Synthèse (un seul écran) */
+.tdt-bande { display: grid; grid-template-columns: 1.3fr 1.3fr repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.tdt-case { border: 1px solid var(--acier); background: var(--coque); padding: 10px 14px; min-width: 0; }
+.tdt-cl { font: 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--brume); margin-bottom: 4px; }
+.tdt-chiffre { font: 700 28px/1.1 var(--mono); }
+.tdt-chiffre small { font: 400 12px var(--mono); color: var(--brume); margin-left: 6px; }
+.tdt-case.alerte .tdt-chiffre { color: var(--lv-refuse); }
+.tdt-case.attn .tdt-chiffre { color: var(--lv-livre); }
+.tdt-tampons.tdt-compact { gap: 6px; }
+.tdt-tampons.tdt-compact .tdt-tampon { padding: 4px 10px; font-size: 12px; }
+.tdt-tampons.tdt-compact .tdt-tampon small { display: none; }
+.tdt-case .tdt-gros { font-size: 16px; padding: 3px 12px; margin-top: 2px; }
+.tdt-corps { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.tdt-gauche, .tdt-droite { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tdt-gauche > .bloc, .tdt-droite > .bloc { margin: 0; }
+.tdt-pj { display: grid; grid-template-columns: minmax(0, 1.5fr) 96px minmax(130px, 170px) 84px minmax(0, 1.6fr); gap: 0 14px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--acier); }
+.tdt-pj:last-child { border-bottom: 0; }
+.tdt-pj-th { padding: 6px 14px; font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--brume); }
+.tdt-c { text-align: center; }
+.tdt-pj-nom { min-width: 0; }
+.tdt-pj-nom b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tdt-pj-nom small, .tdt-etape small, .tdt-l small { display: block; font: 12px var(--mono); color: var(--brume); }
+.tdt-meteo { display: inline-block; color: var(--tdt); border: 1.5px solid var(--tdt); padding: 1px 8px; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; border-radius: var(--r); }
+.tdt-calc { display: block; font: italic 11px var(--mono); color: var(--brume); margin-top: 2px; }
+.tdt-av { font: 12px var(--mono); color: var(--brume); min-width: 0; }
+.tdt-barre { display: flex; height: 8px; border: 1px solid var(--acier); background: color-mix(in srgb, var(--acier) 35%, transparent); margin-bottom: 3px; overflow: hidden; }
+.tdt-barre > i { display: block; height: 100%; background: var(--lv); }
+.tdt-fv { font: 13px var(--mono); color: var(--brume); }
+.tdt-fv b { color: var(--craie); font-size: 15px; }
+.tdt-etape { font-size: 13px; min-width: 0; }
+.tdt-sig { display: block; font: 12px var(--mono); margin-top: 2px; }
+.tdt-sig-bloque, .tdt-sig-retard { color: var(--lv-refuse); } .tdt-sig-decision { color: var(--lv-livre); }
+.tdt-l { list-style: none; margin: 0; padding: 0; }
+.tdt-l li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 14px; border-bottom: 1px solid var(--acier); font-size: 14px; }
+.tdt-l li:last-child { border-bottom: 0; }
+.tdt-ic { font: 700 13px var(--mono); }
+.tdt-ic-r { color: var(--lv-refuse); } .tdt-ic-j { color: var(--lv-livre); } .tdt-ic-v { color: var(--lv-accepte); } .tdt-ic-b { color: var(--lv-en_cours); }
+.tdt-pm-btns { display: flex; gap: 2px; }
+.tdt-pm-btns .btn { padding: 0 6px; }
+.tdt-pm-btns .btn.actif { color: var(--lv-livre); }
+.tdt-aide li { background: color-mix(in srgb, var(--lv-livre) 6%, transparent); }
+.tdt-ajout { display: flex; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--acier); }
+.tdt-ajout input { flex: 1; min-width: 0; }
+.tdt-plus { padding: 6px 14px; margin: 0; }
+@media (max-width: 1100px) {
+  .tdt-bande { grid-template-columns: repeat(2, 1fr); }
+  .tdt-corps { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .tdt-pj { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .tdt-pj-th { display: none; }
+  .tdt-pj .tdt-av, .tdt-pj .tdt-etape { grid-column: 1 / -1; }
+  .tdt-pj .tdt-fv { grid-column: 2; grid-row: 1; }
+  .tdt-pj > div:nth-child(2) { grid-column: 2; grid-row: 2; justify-self: end; }
+}

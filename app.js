@@ -2226,7 +2226,7 @@ G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, 
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });
 R = installerReunions({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure,
   ouvert, ouvrirAction, ouvrirNote: n => L9.ouvrirNote(n), G: () => G, T: () => T });
-T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, ouvert }); // lot 41
+T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, ouvert, G: () => G }); // lot 41
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session) return;
