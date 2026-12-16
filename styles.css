@@ -2428,3 +2428,8 @@ html body .pastille.lv-pas.lv-a_faire:not(.pastille-cal) { border-style: dashed;
 .dp-fus td, .dp-fus th { vertical-align: top; }
 .dp-fus .champ.case { margin: 0; }
 .dp-ok { color: var(--vert); }
+
+/* Lot 43 : bouton « Annuler » dans le message de confirmation */
+#toast.visible:has(.toast-annuler) { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+.toast-annuler { background: none; border: 1px solid currentColor; color: inherit; font: 700 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 3px 10px; cursor: pointer; border-radius: var(--r); }
+.toast-annuler:hover { background: color-mix(in srgb, currentColor 12%, transparent); }

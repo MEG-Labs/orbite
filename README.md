@@ -308,6 +308,12 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - **Polices** : les polices standard du PDF ne connaissent que le Latin-1 (plus € — … « » ’ œ •) : les cases deviennent des cases dessinées, les flèches « -> », les émojis sont retirés (`nettoyer()` de `pdf.js`).
 - **Ajouter un type de fiche** : un constructeur dans `FICHES` de `pdf-fiches.js` (ou, pour une fiche générique de `modules.js` / `gestion.js`, sa table dans `TABLES_PDF`), puis `boutonPdf('type', id)` dans le pied de la fiche.
 
+## Retour et Annuler (lot 43)
+
+- **Retour** : chaque écran (module, projet, note, tâche pleine page, sous-onglet) est une entrée de l'historique du navigateur. Bouton Précédent, Alt+←, bouton « retour » de la souris et retour Android ramènent à l'écran précédent, dans le bon onglet ORBITE; une fenêtre ouverte se ferme d'abord. Les filtres (recherche, tri) ne créent pas d'entrée, ils sont gardés avec l'écran (`annuler.js`, `installerRetour`).
+- **Annuler** (migration `20261217_annuler.sql`) : chaque clic ou touche démarre un geste; les écritures des 30 s suivantes portent l'en-tête `x-orbite-geste`, et le déclencheur `zz_journal` (posé sur toutes les tables du schéma public) garde l'état avant / après dans `prive.journal` (effets des autres déclencheurs et cascades compris). **Ctrl+Z** (hors champ texte : là, Ctrl+Z défait la frappe) ou le bouton **Annuler** du message appelle `annuler_geste` : remise en état en une transaction, déclencheurs utilisateur suspendus, clés étrangères vérifiées. Pile des 20 derniers gestes de la session.
+- **Refusé** : registres numérotés ou officiels (décisions, sceaux, rapports, Registre et ses vérifications/propriétaires, décorations, insignes, grades), réglages, abonnements aux notifications, tour de table figé, compte rendu traité, et toute ligne modifiée depuis. Chargement et tâches de fond ne sont jamais journalisés. Journal gardé 2 jours (`journal_purger` au démarrage). Nouvelle table : `select prive.journal_installer();`.
+
 ## Automatisations (Supabase)
 
 | Tâche programmée | Quand (heure de Toronto) | Fonction |

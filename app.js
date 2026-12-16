@@ -28,9 +28,11 @@ import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiemen
 import { installerSst } from './sst.js'; // lot 38 : module SST (demandes, enquêtes, cadenassage, comité)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
 import { installerTourDeTable } from './tourdetable.js'; // lot 41 : tour de table de la réunion d’équipe
+import { fetchOrbite, decorerToast, installerAnnuler, installerRetour, sansGeste } from './annuler.js'; // lot 43 : Retour et Annuler (Ctrl+Z)
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+// Lot 43 : fetch qui rattache chaque écriture au geste en cours (en-tête x-orbite-geste) pour pouvoir l’annuler.
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: fetchOrbite } });
 
 /* ================= Constantes ================= */
 const STATUTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué', 'Terminé', 'Annulé', 'Abandonné']; // lot 27 : Abandonné = commencé puis laissé tomber (fermé comme Annulé)
@@ -44,7 +46,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -119,8 +121,8 @@ function manquants(a) {
 }
 
 function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('visible');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('visible'), 2200);
+  const t = $('#toast'), duree = decorerToast(t, msg, esc); t.classList.add('visible'); // lot 43 : bouton « Annuler » après une écriture
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('visible'), duree);
 }
 
 const ICONES = {
@@ -158,7 +160,9 @@ const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>
 const LOGO = `<svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lgo-p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF2E88"/><stop offset=".55" stop-color="#F26B21"/><stop offset="1" stop-color="#FFC24B"/></linearGradient><filter id="lgo-g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><mask id="lgo-m"><rect width="512" height="512" fill="#fff"/><g fill="#000"><rect y="282" width="512" height="9"/><rect y="313" width="512" height="12"/><rect y="346" width="512" height="15"/><rect y="381" width="512" height="18"/></g></mask></defs><g transform="rotate(-20 256 256)" filter="url(#lgo-g)"><path d="M20 256A236 56 0 0 1 492 256" fill="none" stroke="#00E5FF" stroke-width="13" stroke-linecap="round"/></g><circle cx="256" cy="256" r="146" fill="url(#lgo-p)" mask="url(#lgo-m)" filter="url(#lgo-g)"/><g transform="rotate(-20 256 256)" filter="url(#lgo-g)"><path d="M20 256A236 56 0 0 0 492 256" fill="none" stroke="#00E5FF" stroke-width="13" stroke-linecap="round"/></g><circle cx="436" cy="98" r="17" fill="#00E5FF" filter="url(#lgo-g)"/></svg>`;
 
 /* ================= Données ================= */
-async function charger() {
+// Lot 43 : le chargement (et ses écritures automatiques) ne se rattache jamais au geste en cours.
+async function charger() { return sansGeste(chargerDonnees); }
+async function chargerDonnees() {
   const tables = {
     actions: sb.from('actions').select('*').order('cree_le'),
     projets: sb.from('projets_suivi').select('*').order('titre'),
@@ -411,6 +415,7 @@ function rendre() {
   L11.brancherPlancher(app);
   L12.brancherBouton(app);
   L12.maj(); // mode présentation ouvert : il suit les changements
+  RETOUR?.apresRendu(); // lot 43 : une entrée d’historique par écran (bouton Précédent, retour Android)
 }
 
 function horloge() {
@@ -2165,7 +2170,7 @@ async function demarrer(session) {
   const h = location.hash.slice(1); L9.restaurer(h); // onglets de l’appareil, puis lien direct éventuel
   $('#app').innerHTML = '<div class="connexion"><p style="color:var(--brume);font-family:var(--mono)">Chargement…</p></div>';
   majMeteo();
-  try { await charger(); M.synchroTheme(); rendre(); X.viderFile(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
+  try { await charger(); M.synchroTheme(); rendre(); AN.purger(); X.viderFile(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
 }
 
 M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
@@ -2226,10 +2231,12 @@ G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, 
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });
 R = installerReunions({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure,
   ouvert, ouvrirAction, ouvrirNote: n => L9.ouvrirNote(n), G: () => G, T: () => T });
+AN = installerAnnuler({ sb, S, toast, rafraichir }); // lot 43 : Ctrl+Z
+RETOUR = installerRetour({ S, rendre: () => rendre(), L9 }); // lot 43 : bouton Précédent
 T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, ouvert, G: () => G }); // lot 41
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
-  if (!S.session) return;
+  if (!S.session || RETOUR?.venantDuRetour()) return; // lot 43 : changement d’adresse causé par le bouton Précédent
   if (location.hash === '#fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); return; }
   // Lot 21 : #objet=NUMÉRO (page du tag) et #tag=NUMÉRO (QR « Écrire depuis mon téléphone ») ouvrent la fiche de l’objet.
   if (L17.lienDirect(location.hash.slice(1))) return;
