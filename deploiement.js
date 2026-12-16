@@ -6,6 +6,8 @@
 //                  À faire → En déploiement (en service, période de support : « en support depuis N j »)
 //                  → Déployé (« Fermer le support », toujours à la main). Non applicable : exclu de l’avancement.
 //     Vagues     groupes de sites avec une date cible. « Mettre dans une vague… » depuis les sites cochés de « Sans vague ».
+//                Lot 42 : « ⇄ Déplacer des sites… » depuis une vague (vers une autre vague, une nouvelle, ou Sans vague);
+//                « ⇉ Fusionner des vagues… » (barre d’outils, ou fiche d’une vague) regroupe des vagues dans une vague gardée.
 //     Étapes     liste commune du projet, dans l’ordre (bouton « Étapes… ») :
 //                  par site  : cochée site par site;
 //                  par vague : cochée une fois pour la vague (ex. un billet par vague), vaut pour tous ses sites;
@@ -110,7 +112,7 @@ export function installerDeploiement(c) {
       <div class="dp-gauche"><div class="onglets">${FILTRES.map(([f, l]) => `<button type="button" data-dp="filtre" data-f="${f}" aria-pressed="${filtre === f}">${l} ${nbF[f]}</button>`).join('')}</div>
         <div class="onglets">${[['vagues', 'Par vague'], ['liste', 'Liste']].map(([m, l]) => `<button type="button" data-dp="vue" data-m="${m}" aria-pressed="${mode === m}">${l}</button>`).join('')}</div>
         ${mode === 'vagues' && vs.length ? `<div class="onglets"><button type="button" data-dp="replier-tout" data-m="1">▸ Tout réduire</button><button type="button" data-dp="replier-tout" data-m="0">▾ Tout déplier</button></div>` : ''}</div>
-      <div class="gp-boutons"><button type="button" class="btn discret" data-dp="etapes">Étapes (${es.length})…</button><button type="button" class="btn" data-dp="nouvelle-vague">＋ Vague</button>
+      <div class="gp-boutons"><button type="button" class="btn discret" data-dp="etapes">Étapes (${es.length})…</button>${vs.length > 1 ? '<button type="button" class="btn discret" data-dp="fusionner" title="Regrouper plusieurs vagues en une seule">⇉ Fusionner des vagues…</button>' : ''}<button type="button" class="btn" data-dp="nouvelle-vague">＋ Vague</button>
         <button type="button" class="btn" data-dp="coller">＋ Sites…</button><button type="button" class="btn" data-dp="nouveau-site">＋ Site</button></div></div>`;
     if (!ss.length) return `${outils}${bloc('Sites', 0, vide('Aucun site. « ＋ Sites… » colle une liste (un site par ligne : numéro, puis nom), « ＋ Site » en ajoute un.'))}`;
     let corps = '';
@@ -131,9 +133,9 @@ export function installerDeploiement(c) {
         // Vague réduite : une ligne de résumé à la place des sites.
         const resume = `<div class="dp-resume" data-dp="replier" data-dpid="${esc(v.id)}" title="Déplier">${barre(kv)}<div class="dp-legende"><span>${pct(sup + dep, kv.vises)} % mis en service</span><span>${kv.af} à faire</span><span>${sup} en déploiement</span><span>${dep} déployé${dep > 1 ? 's' : ''}</span>${kv.na ? `<span>${kv.na} N/A</span>` : ''}${esV.length ? `<span>étapes de vague ${esV.filter(e => cocheVague(v, e)).length}/${esV.length}</span>` : ''}${enRetard ? '<span class="retard">cible dépassée</span>' : ''}${filtre !== 'tous' ? `<span>${l.length} pour ce filtre</span>` : ''}</div></div>`;
         corps += bloc(titre, tous.length,
-          reduit ? resume : `${parVague ? `<div class="dp-pv-ligne">${parVague}</div>` : ''}${l.length ? `<ul class="lignes">${l.map(s => ligneSite(s, es)).join('')}</ul>` : vide('Aucun site dans cette vague. Coche des sites dans « Sans vague », puis « Mettre dans une vague… ».')}`,
+          reduit ? resume : `${parVague ? `<div class="dp-pv-ligne">${parVague}</div>` : ''}${l.length ? `<ul class="lignes">${l.map(s => ligneSite(s, es)).join('')}</ul>` : vide('Aucun site dans cette vague. Coche des sites dans « Sans vague », puis « Mettre dans une vague… », ou « ⇄ Déplacer des sites… » depuis une autre vague.')}`,
           reduit ? `<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`
-            : `<span class="aide">${sup} en déploiement · ${dep} déployé${dep > 1 ? 's' : ''}</span><button type="button" class="btn discret" data-dp="etape-vague" data-dpid="${v.id}" title="Cocher une étape pour tous les sites de la vague">✓ Étape pour la vague…</button><button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`,
+            : `<span class="aide">${sup} en déploiement · ${dep} déployé${dep > 1 ? 's' : ''}</span><button type="button" class="btn discret" data-dp="etape-vague" data-dpid="${v.id}" title="Cocher une étape pour tous les sites de la vague">✓ Étape pour la vague…</button>${tous.length ? `<button type="button" class="btn discret" data-dp="deplacer" data-dpid="${v.id}" title="Envoyer des sites de cette vague dans une autre vague">⇄ Déplacer des sites…</button>` : ''}<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`,
           reduit ? 'dp-reduit' : '');
       }
       const sans = ss.filter(s => !s.vague_id && s.statut !== 'na' && passe(s));
@@ -190,6 +192,8 @@ export function installerDeploiement(c) {
       vague: el => { const x = parId(S.depVagues, el.dataset.dpid); if (x) ficheVague(x); },
       'nouvelle-vague': () => ficheVague({ projet_id: p.id }),
       'etape-vague': el => { const x = parId(S.depVagues, el.dataset.dpid); if (x) etapePourVague(x); },
+      deplacer: el => { const x = parId(S.depVagues, el.dataset.dpid); if (x) deplacer(x); }, // lot 42
+      fusionner: () => fusionner(p), // lot 42
       etapes: () => gererEtapes(p),
     };
     v.addEventListener('click', e => {
@@ -375,7 +379,7 @@ export function installerDeploiement(c) {
         ${!nouveau && es.length ? `<p class="section-fiche">Étapes de la vague (valent pour ses ${ss.length} site${ss.length > 1 ? 's' : ''})</p>${listeEtapes(es, { cocheDe: e => cocheVague(v, e), modifiable: () => true })}` : ''}
         ${!nouveau ? `<p class="aide champ large">${ss.length ? `Sites : ${ss.map(s => `${esc(s.numero)} ${esc(s.nom)}`).join(' · ')}` : 'Aucun site dans cette vague.'}</p>` : ''}
       </div>
-      <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-dp-suppr>Supprimer</button>'}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
+      <div class="pied">${nouveau ? '' : `<button type="button" class="btn danger gauche" data-dp-suppr>Supprimer</button>${vagues(pid).length > 1 ? '<button type="button" class="btn" data-dp-fusion>Fusionner dans une autre vague…</button>' : ''}`}<button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
     </form>`, async fd => {
       const ligne = { nom: (fd.get('nom') || '').toString().trim(), cible: fd.get('cible') || null, ordre: fd.get('ordre') ? Math.round(+fd.get('ordre')) : 1, note: (fd.get('note') || '').toString().trim() || null };
       if (nouveau) {
@@ -390,6 +394,8 @@ export function installerDeploiement(c) {
       }
       toast('Enregistré'); await rafraichir();
     });
+    const fu = d.querySelector('[data-dp-fusion]');
+    if (fu) fu.onclick = () => { d.close(); fusionner({ id: pid }, v.id); }; // lot 42
     const x = d.querySelector('[data-dp-suppr]');
     if (x) x.onclick = async () => {
       if (x.dataset.ok !== '1') { x.dataset.ok = '1'; x.textContent = `Confirmer (${ss.length} site${ss.length > 1 ? 's' : ''} → Sans vague)`; return; }
@@ -397,6 +403,151 @@ export function installerDeploiement(c) {
       if (error) return toast('Échec : ' + messageErreur(error));
       d.close(); toast('Vague supprimée; ses sites sont « Sans vague » (statuts inchangés)'); rafraichir();
     };
+  }
+
+  /* ---------- Changer des sites de vague (lot 42) ----------
+     Depuis une vague : « Déplacer des sites… » coche des sites et les envoie dans une autre vague, une nouvelle vague ou
+     « Sans vague ». Si la vague d'arrivée a déjà son étape « mise en service » cochée (étape par vague), une case (décochée
+     par défaut) propose de passer les sites déplacés encore À faire En déploiement à la date de cette coche.
+     Un site qui quitte une vague garde son statut (jamais rétrogradé automatiquement). */
+  const etapeMesVague = pid => etapes(pid).find(e => e.mise_en_service && e.portee === 'vague' && !e.auto) || null;
+  async function deplacerSites(pid, ids, dest, { mes: appliquerMes = false } = {}) {
+    if (!ids.length) return null;
+    const r = await sb.from('deploiement_sites').update({ vague_id: dest || null }).in('id', ids);
+    if (r.error) return r.error;
+    const mes = appliquerMes && dest && etapeMesVague(pid), c2 = mes && S.depCoches.find(x => x.etape_id === mes.id && x.vague_id === dest);
+    if (c2) {
+      const r2 = await sb.from('deploiement_sites').update({ statut: 'en_deploiement', mise_en_service: c2.fait_le || aujourdhui() }).in('id', ids).eq('statut', 'a_faire');
+      if (r2.error) return r2.error;
+    }
+    return null;
+  }
+  const libVague = v => `${esc(v.nom)}${v.cible ? ` · cible ${esc(courtD(v.cible))}` : ''}`;
+  function deplacer(v) {
+    const pid = v.projet_id, ss = sites(pid).filter(s => s.vague_id === v.id), autres = vagues(pid).filter(x => x.id !== v.id);
+    if (!ss.length) return toast('Aucun site dans cette vague.');
+    const mes = etapeMesVague(pid);
+    const d = dialogue(`<form>
+      <div class="tete-d"><h2>Déplacer des sites de « ${esc(v.nom)} »</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="corps">
+        <fieldset class="champ large"><legend>Sites à déplacer <button type="button" class="btn discret" data-dp-tous>Tout cocher</button></legend>
+          <div class="dp-choix-sites">${ss.map(s => `<label class="champ case"><input type="checkbox" name="site" value="${s.id}"><span>${esc(s.numero)} ${esc(s.nom)} <i class="aide">${esc(STATUTS[s.statut])}</i></span></label>`).join('')}</div></fieldset>
+        <label class="champ large"><span>Vers</span><select name="dest">${autres.map(x => `<option value="${x.id}">${libVague(x)}</option>`).join('')}<option value="__nouvelle" ${autres.length ? '' : 'selected'}>＋ Nouvelle vague…</option><option value="__sans">— Sans vague</option></select></label>
+        <label class="champ" data-nv><span>Nom de la nouvelle vague *</span><input name="nom" value="Vague ${vagues(pid).length + 1}"></label>
+        <label class="champ" data-nv><span>Date cible</span><input type="date" name="cible"></label>
+        <label class="champ case large" data-dp-mes hidden><input type="checkbox" name="mes"><span></span></label>
+        <p class="aide champ large" data-dp-apercu></p>
+      </div>
+      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Déplacer</button></div>
+    </form>`, async fd => {
+      const ids = fd.getAll('site');
+      if (!ids.length) { toast('Coche au moins un site.'); return false; }
+      let dest = fd.get('dest');
+      if (dest === '__nouvelle') {
+        const nom = (fd.get('nom') || '').toString().trim(); if (!nom) { toast('Indique le nom de la vague'); return false; }
+        const r = await sb.from('deploiement_vagues').insert({ projet_id: pid, nom, cible: fd.get('cible') || null, ordre: vagues(pid).length + 1 }).select('id').single();
+        if (r.error) { toast('Échec : ' + messageErreur(r.error)); return false; }
+        dest = r.data.id;
+      }
+      const err = await deplacerSites(pid, ids, dest === '__sans' ? null : dest, { mes: fd.get('mes') === 'on' });
+      if (err) { toast('Échec : ' + messageErreur(err)); await rafraichir(); return false; }
+      toast(`${ids.length} site${ids.length > 1 ? 's' : ''} déplacé${ids.length > 1 ? 's' : ''}`); await rafraichir();
+    });
+    const sel = d.querySelector('[name=dest]'), ap = d.querySelector('[data-dp-apercu]');
+    const maj2 = () => {
+      d.querySelectorAll('[data-nv]').forEach(el => { el.hidden = sel.value !== '__nouvelle'; });
+      const ids = [...d.querySelectorAll('[name=site]:checked')].map(x => x.value), dest = parId(S.depVagues, sel.value);
+      const af = ids.filter(id => parId(S.depSites, id)?.statut === 'a_faire').length;
+      const c2 = dest && mes && S.depCoches.find(x => x.etape_id === mes.id && x.vague_id === dest.id);
+      const esV = etapes(pid).filter(e => e.portee === 'vague' && !e.auto && !e.mise_en_service);
+      const perdues = dest || sel.value === '__sans' || sel.value === '__nouvelle' ? esV.filter(e => cocheVague(v, e) && !(dest && cocheVague(dest, e))).map(e => e.libelle) : [];
+      const zm = d.querySelector('[data-dp-mes]'); zm.hidden = !(c2 && af);
+      if (c2 && af) zm.querySelector('span').innerHTML = `Passer ${af > 1 ? `les ${af} sites` : 'le site'} À faire En déploiement, mis en service le ${esc(courtD(c2.fait_le) || aujourdhui())} <i class="aide">(la mise en service de « ${esc(dest.nom)} » est déjà cochée). Sinon, ${af > 1 ? 'ils restent' : 'il reste'} À faire.</i>`;
+      ap.innerHTML = [`${ids.length} site${ids.length > 1 ? 's' : ''} coché${ids.length > 1 ? 's' : ''}. Les statuts et les étapes par site ne changent pas.`,
+        perdues.length ? `Étapes par vague faites ici mais pas dans la vague d’arrivée : ${esc(perdues.join(', '))} (à refaire pour ces sites).` : ''].filter(Boolean).join('<br>');
+    };
+    d.querySelector('[data-dp-tous]').onclick = () => { const cs = [...d.querySelectorAll('[name=site]')], tous = cs.every(x => x.checked); cs.forEach(x => { x.checked = !tous; }); maj2(); };
+    d.querySelectorAll('[name=site]').forEach(x => x.onchange = maj2); sel.onchange = maj2; maj2();
+  }
+
+  /* ---------- Fusionner des vagues (lot 42) ----------
+     Une vague gardée reçoit tous les sites des vagues cochées, puis celles-ci sont supprimées.
+     Étapes par vague : la vague gardée garde ses coches; les sites reçus en profitent. Si sa « mise en service » est déjà
+     cochée, une case (décochée par défaut) propose de passer les sites reçus À faire En déploiement.
+     Une étape faite seulement dans une vague fusionnée peut être reportée sur la vague gardée (case, décochée par défaut :
+     reporter vaut alors pour TOUS les sites de la vague gardée). Reporter l'étape « mise en service » fait passer
+     les sites À faire de la vague gardée En déploiement (règle de la base). */
+  function fusionner(p, sourceId) {
+    const vs = vagues(p.id);
+    if (vs.length < 2) return toast('Il faut au moins deux vagues pour fusionner.');
+    const iS = vs.findIndex(x => x.id === sourceId);
+    const cibleDefaut = iS > 0 ? vs[iS - 1] : vs.find(x => x.id !== sourceId);
+    const esV = etapes(p.id).filter(e => e.portee === 'vague' && !e.auto);
+    const d = dialogue(`<form>
+      <div class="tete-d"><h2>Fusionner des vagues</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="corps">
+        <label class="champ large"><span>Vague gardée</span><select name="cible">${vs.map(x => `<option value="${x.id}" ${x.id === cibleDefaut?.id ? 'selected' : ''}>${libVague(x)}</option>`).join('')}</select></label>
+        <fieldset class="champ large"><legend>Vagues à fusionner dedans (elles seront supprimées)</legend><div class="dp-choix-sites" data-dp-sources></div></fieldset>
+        <label class="champ"><span>Nom de la vague gardée *</span><input name="nom" required></label>
+        <label class="champ"><span>Date cible</span><input type="date" name="date"></label>
+        <div class="champ large" data-dp-etapes></div>
+        <p class="aide champ large" data-dp-apercu></p>
+      </div>
+      <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Fusionner</button></div>
+    </form>`, async fd => {
+      const cible = parId(S.depVagues, fd.get('cible')), srcs = fd.getAll('src').map(id => parId(S.depVagues, id)).filter(x => x && x.id !== cible.id);
+      if (!srcs.length) { toast('Coche au moins une vague à fusionner.'); return false; }
+      const nom = (fd.get('nom') || '').toString().trim(); if (!nom) { toast('Indique le nom de la vague gardée'); return false; }
+      const ids = sites(p.id).filter(s => srcs.some(x => x.id === s.vague_id)).map(s => s.id);
+      // 1. Sites des vagues fusionnées → vague gardée (cohérence « mise en service » si elle est déjà cochée dans la vague gardée).
+      let err = await deplacerSites(p.id, ids, cible.id, { mes: fd.get('mes_recus') === 'on' });
+      if (err) { toast('Échec (sites) : ' + messageErreur(err)); await rafraichir(); return false; }
+      // 2. Étapes reportées sur la vague gardée (date et valeur de la première vague fusionnée qui l'avait).
+      for (const e of esV) {
+        if (fd.get('rep_' + e.id) !== 'on' || cocheVague(cible, e)) continue;
+        const src = srcs.map(x => cocheVague(x, e)).filter(Boolean).sort((a, b) => (a.fait_le || '').localeCompare(b.fait_le || ''))[0];
+        if (!src) continue;
+        err = (await sb.from('deploiement_coches').insert({ etape_id: e.id, vague_id: cible.id, fait_le: src.fait_le, valeur: src.valeur })).error;
+        if (err) { toast(`Sites déplacés, mais étape « ${e.libelle} » non reportée : ${messageErreur(err)}`); await rafraichir(); return false; }
+      }
+      // 3. Vague gardée : nom, date cible; notes des vagues fusionnées ajoutées à la sienne.
+      const notes = [cible.note, ...srcs.filter(x => x.note).map(x => `(${x.nom}) ${x.note}`)].filter(Boolean).join('\n') || null;
+      if (!await maj('deploiement_vagues', cible.id, { nom, cible: fd.get('date') || null, note: notes })) { await rafraichir(); return false; }
+      // 4. Vagues fusionnées supprimées (leurs coches partent avec elles; les statuts des sites ne bougent pas).
+      err = (await sb.from('deploiement_vagues').delete().in('id', srcs.map(x => x.id))).error;
+      if (err) { toast('Sites déplacés, mais vagues non supprimées : ' + messageErreur(err)); await rafraichir(); return false; }
+      replis.delete(cible.id); sauverReplis();
+      toast(`${srcs.length + 1} vagues fusionnées dans « ${nom} » · ${ids.length} site${ids.length > 1 ? 's' : ''} déplacé${ids.length > 1 ? 's' : ''}`); await rafraichir();
+    });
+    const selC = d.querySelector('[name=cible]'), zSrc = d.querySelector('[data-dp-sources]'), zEt = d.querySelector('[data-dp-etapes]'), ap = d.querySelector('[data-dp-apercu]');
+    const coches0 = new Set(sourceId ? [sourceId] : []);
+    const dessinerSources = () => {
+      const c0 = selC.value, deja = new Set([...zSrc.querySelectorAll('[name=src]:checked')].map(x => x.value));
+      const choisies = zSrc.children.length ? deja : coches0;
+      zSrc.innerHTML = vs.filter(x => x.id !== c0).map(x => { const n = sites(p.id).filter(s => s.vague_id === x.id).length;
+        return `<label class="champ case"><input type="checkbox" name="src" value="${x.id}" ${choisies.has(x.id) ? 'checked' : ''}><span>${libVague(x)} <i class="aide">(${n} site${n > 1 ? 's' : ''})</i></span></label>`; }).join('');
+      zSrc.querySelectorAll('[name=src]').forEach(x => x.onchange = apercu);
+      const cv = parId(S.depVagues, c0);
+      d.querySelector('[name=nom]').value = cv.nom; d.querySelector('[name=date]').value = cv.cible || '';
+      apercu();
+    };
+    function apercu() {
+      const cible = parId(S.depVagues, selC.value), srcs = [...zSrc.querySelectorAll('[name=src]:checked')].map(x => parId(S.depVagues, x.value));
+      const ss = sites(p.id).filter(s => srcs.some(x => x.id === s.vague_id)), nCible = sites(p.id).filter(s => s.vague_id === cible.id).length;
+      const dates = [cible, ...srcs].map(x => x.cible).filter(Boolean).sort();
+      zEt.innerHTML = esV.length ? `<p class="section-fiche">Étapes par vague</p><table class="gp-table dp-fus"><thead><tr><th>Étape</th><th>${esc(cible.nom)} (gardée)</th>${srcs.map(x => `<th>${esc(x.nom)}</th>`).join('')}<th>Après la fusion</th></tr></thead><tbody>
+        ${esV.map(e => { const cc = cocheVague(cible, e), cs = srcs.map(x => cocheVague(x, e)), ailleurs = cs.some(Boolean);
+          const etat = x => x ? `✓ ${esc(courtD(x.fait_le) || 'fait')}${x.valeur ? ` · ${esc(x.valeur)}` : ''}` : '○';
+          const afR = ss.filter(s => s.statut === 'a_faire').length;
+          const apres = cc ? `<span class="dp-ok">✓ gardée — les ${ss.length} sites reçus l’ont aussi</span>${e.mise_en_service && afR ? `<label class="champ case"><input type="checkbox" name="mes_recus"><span>Passer les ${afR} sites reçus À faire En déploiement <i class="aide">(mis en service le ${esc(courtD(cc.fait_le) || 'jour de la coche')}). Sinon, ils restent À faire.</i></span></label>` : ''}`
+            : ailleurs ? `<label class="champ case"><input type="checkbox" name="rep_${e.id}"><span>Reporter sur la vague gardée <i class="aide">(vaudra pour ses ${nCible + ss.length} sites${e.mise_en_service ? ' : ceux À faire passent En déploiement' : ''}). Sinon : à refaire pour les sites reçus.</i></span></label>`
+            : '○ à faire';
+          return `<tr><td>${esc(e.libelle)}${e.mise_en_service ? ' <span class="aide">(mise en service)</span>' : ''}</td><td>${etat(cc)}</td>${cs.map(x => `<td>${etat(x)}</td>`).join('')}<td>${apres}</td></tr>`; }).join('')}</tbody></table>` : '';
+      ap.innerHTML = srcs.length ? `${ss.length} site${ss.length > 1 ? 's' : ''} passe${ss.length > 1 ? 'nt' : ''} dans « ${esc(cible.nom)} » (${nCible + ss.length} au total). ${srcs.length > 1 ? 'Les vagues' : 'La vague'} ${srcs.map(x => `« ${esc(x.nom)} »`).join(', ')} ${srcs.length > 1 ? 'seront supprimées' : 'sera supprimée'}. Statuts et étapes par site inchangés.${dates.length > 1 ? ` Dates cibles en jeu : ${dates.map(x => esc(courtD(x))).join(', ')}.` : ''}`
+        : 'Coche au moins une vague à fusionner dans la vague gardée.';
+    }
+    selC.onchange = () => { zSrc.innerHTML = ''; coches0.clear(); dessinerSources(); };
+    dessinerSources();
   }
 
   /* ---------- Cocher une étape pour toute une vague ---------- */

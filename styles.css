@@ -2420,3 +2420,11 @@ html body .pastille.lv-pas.lv-a_faire:not(.pastille-cal) { border-style: dashed;
    Elle est maintenant ancrée sur son propre bouton. */
 :is(.gp-seg, .types-rapides, .energie) label { position: relative; }
 :is(.gp-seg, .types-rapides, .energie) input { inset: 0; width: 100%; height: 100%; margin: 0; }
+
+/* Lot 42 : déplacer des sites entre vagues, fusionner des vagues */
+.dp-choix-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 14px; max-height: 260px; overflow: auto; }
+.dp-choix-sites .champ.case { margin: 0; }
+.dp-fus { width: 100%; font-size: 13px; }
+.dp-fus td, .dp-fus th { vertical-align: top; }
+.dp-fus .champ.case { margin: 0; }
+.dp-ok { color: var(--vert); }
