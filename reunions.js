@@ -663,7 +663,7 @@ export function installerReunions(c) {
       <div class="corps">
         <label class="champ large"><span>Titre * <i class="aide">(le même que dans l’agenda : les événements de ce titre y sont rattachés)</i></span><input name="titre" required value="${esc(s.titre || '')}"></label>
         <label class="champ"><span>Type</span><select name="type">${Object.entries(TYPES_REUNION).map(([k, l]) => `<option value="${k}" ${s.type === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-        <label class="champ"><span>Projet</span><select name="projet_id">${optsListe((S.projets || []).filter(p => !p.archive_le || p.id === s.projet_id), s.projet_id, p => avecNumero('projets', p, p.titre))}</select></label>
+        <label class="champ"><span>Projet</span><select name="projet_id">${optsListe((S.projets || []).filter(p => (!p.archive_le && !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut)) || p.id === s.projet_id), s.projet_id, p => avecNumero('projets', p, p.titre))}</select></label>
         <label class="champ"><span>Fréquence</span><input name="frequence" value="${esc(s.frequence || '')}" placeholder="Ex. hebdo, jeudi 9 h"></label>
         <label class="champ"><span>Durée (min)</span><input type="number" name="duree_min" value="${esc(s.duree_min ?? '')}"></label>
         <label class="champ"><span>Lieu</span><input name="lieu" value="${esc(s.lieu || '')}"></label>

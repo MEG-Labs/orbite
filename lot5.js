@@ -270,7 +270,7 @@ Actions (une par ligne, « - [ ] » devient une tâche; finir par « @Nom » = j
   /* ================= 5. Règles de classement ================= */
   function blocRegles() {
     const regles = (S.regles || []).slice().sort((a, b) => a.motif.localeCompare(b.motif));
-    const projets = S.projets.filter(p => p.statut !== 'Terminé');
+    const projets = S.projets.filter(p => !p.archive_le && !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut)); // lot 44 : mêmes projets que les autres listes de choix
     const sansProjet = S.actions.filter(a => a.type === 'Événement' && !a.projet_id && ouvert(a)).length;
     return bloc('Classement automatique', regles.length, `<div class="reglage">
       <p>Quand le titre d’un événement contient un mot-clé, il est relié au projet. S’applique aux nouveaux événements importés ou saisis.</p>

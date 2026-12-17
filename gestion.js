@@ -367,7 +367,7 @@ export function installerGestion(c) {
         <label class="champ"><span>Niveau</span><select name="niveau">${optsPaires([['Objectif', 'Objectif'], ['Projet', 'Projet'], ['Sous-projet', 'Sous-projet']], x.niveau)}</select></label>
         <label class="champ"><span>Priorité</span><select name="priorite">${optsPaires(Object.entries(c.PRIOS), x.priorite, true)}</select></label>
         <label class="champ"><span>Responsable</span><select name="responsable_id">${optsListe(personnesActives(), x.responsable_id)}</select></label>
-        <label class="champ"><span>Projet parent</span><select name="parent_id">${optsListe((S.projets || []).filter(p => !p.archive_le), x.parent_id, { lib: p => avecNumero('projets', p, p.titre) })}</select></label>
+        <label class="champ"><span>Projet parent</span><select name="parent_id">${optsListe((S.projets || []).filter(p => (!p.archive_le && !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut)) || p.id === x.parent_id), x.parent_id, { lib: p => avecNumero('projets', p, p.titre) })}</select></label>
         <label class="champ"><span>Début</span><input type="date" name="debut" value="${esc(x.debut || '')}"></label>
         <label class="champ"><span>Cible *</span><input type="date" name="cible" required value="${esc(x.cible || '')}"></label>`,
       cadrage: () => {

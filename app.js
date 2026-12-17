@@ -40,6 +40,10 @@ const OUVERTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente',
 const TYPES = ['Tâche', 'Événement', 'Jalon', 'Rappel'];
 const PRIOS = { 1: '1 — Critique', 2: '2 — Haute', 3: '3 — Normale', 4: '4 — Basse' };
 const STATUTS_PROJET = ['À envisager', 'À planifier', 'Actif', 'En pause', 'Terminé', 'Annulé', 'Abandonné'];
+// Lot 44 : listes de choix de projet = projets non archivés et non fermés (Terminé, Annulé, Abandonné).
+// Le projet déjà relié (garderId) reste toujours proposé pour ne pas perdre le lien en modification.
+const PROJETS_FERMES = ['Terminé', 'Annulé', 'Abandonné'];
+const projetsChoisissables = (garderId = null) => S.projets.filter(p => (!p.archive_le && !PROJETS_FERMES.includes(p.statut)) || (garderId && p.id === garderId));
 const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', 'Partout'];
 // Interruptions de support opérationnel (consignées avec ⚡ ou la touche I) : choix du menu dans lot10.js (réglage menu_interruption).
 
@@ -1307,7 +1311,7 @@ function ouvrirCapture() {
       <label class="champ" ${T('Note')}><span>Cahier</span><select name="cahier_id">${opts(S.cahiers || [], null, { vide: 'Aucun', lib: 'titre' })}</select></label>
 
       <!-- Communs -->
-      <label class="champ" ${T('Tâche', 'Événement', 'Jalon', 'Achat', 'Note')}><span data-lib-projet>Projet</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Aucun pour l’instant', lib: libProjet })}</select></label>
+      <label class="champ" ${T('Tâche', 'Événement', 'Jalon', 'Achat', 'Note')}><span data-lib-projet>Projet</span><select name="projet_id">${opts(projetsChoisissables(), null, { vide: 'Aucun pour l’instant', lib: libProjet })}</select></label>
       <label class="champ large" ${T('Événement', 'Jalon', 'Rappel')}><span>Notes</span><textarea name="notes" rows="2"></textarea></label>
       <label class="champ large" ${T('Note')}><span>Texte</span><textarea name="contenu" rows="5" placeholder="Premier jet : il se complète ensuite dans le Carnet"></textarea></label>
       <p class="champ large erreur cap-erreur" role="alert" hidden></p>
@@ -1497,7 +1501,7 @@ function ouvrirSurLeFly({ interruption = false } = {}) {
       <div class="champ large champ-duree"><span>Temps passé</span><div class="types-rapides" role="radiogroup" aria-label="Temps passé">${DUREES.map(d => `<label><input type="radio" name="duree" value="${d}" ${d === dureeDefaut ? 'checked' : ''}><span>${esc(L10.libDuree(d))}</span></label>`).join('')}<label><input type="radio" name="duree" value="autre"><span>Autre</span></label></div>
         <input type="number" name="duree_autre" min="1" step="1" placeholder="Minutes" class="duree-autre" aria-label="Autre durée en minutes"></div>
       <label class="champ domaine-fly"><span>Domaine</span><select name="domaine_id">${domaines.map(d => `<option value="${d.id}" ${d.id === defaut ? 'selected' : ''}>${esc(d.nom)}</option>`).join('')}</select></label>
-      <label class="champ"><span>Projet (facultatif)</span><select name="projet_id">${opts(S.projets.filter(p => p.statut === 'Actif'), null, { vide: 'Hors projet', lib: libProjet })}</select></label>
+      <label class="champ"><span>Projet (facultatif)</span><select name="projet_id">${opts(projetsChoisissables(), null, { vide: 'Hors projet', lib: libProjet })}</select></label>
       <label class="champ champ-quand"><span>Terminé à</span><input type="datetime-local" name="quand" value="${esc(maintenant)}"></label>
       <label class="champ large"><span id="libNotesFly">Pour qui / notes (facultatif)</span><input name="notes" autocomplete="off" placeholder="Ex. demande de Rémi"></label>
     </div>
@@ -1782,7 +1786,7 @@ function champsAction(a, { page = false } = {}) {
       ${a.uid_externe ? '' : champsRecurrence(a)}
 
       <fieldset><legend>Relier</legend>
-        <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets.filter(x => !x.archive_le || x.id === a.projet_id), a.projet_id, { lib: libProjet })}</select></label>${G.champLivrable(a)}
+        <label class="champ"><span>Projet</span><select name="projet_id">${opts(projetsChoisissables(a.projet_id), a.projet_id, { lib: libProjet })}</select></label>${G.champLivrable(a)}
         <label class="champ domaine-tache"><span>Domaine</span><select name="domaine_id">${opts(S.domaines, a.domaine_id)}</select></label>
         <p class="aide domaine-herite" hidden></p>
         <label class="champ case"><input type="checkbox" name="hors_projet" ${a.hors_projet ? 'checked' : ''}><span>Hors projet (volontairement)</span></label>
@@ -1947,7 +1951,7 @@ function ouvrirProjet(p) {
       <label class="champ"><span>Cible</span><input type="date" name="cible" value="${p.cible || ''}"></label>
       <label class="champ"><span>Domaine</span><select name="domaine_id" required>${opts(S.domaines, p.domaine_id)}</select></label>
       <label class="champ"><span>Responsable</span><select name="responsable_id">${opts(S.personnes, p.responsable_id)}</select></label>
-      <label class="champ"><span>Projet parent</span><select name="parent_id">${opts(S.projets.filter(x => x.id !== p.id), p.parent_id, { lib: libProjet })}</select></label>
+      <label class="champ"><span>Projet parent</span><select name="parent_id">${opts(projetsChoisissables(p.parent_id).filter(x => x.id !== p.id), p.parent_id, { lib: libProjet })}</select></label>
       <label class="champ"><span>Budget prévu ($)</span><input type="number" step="0.01" name="budget_prevu" value="${p.budget_prevu ?? ''}"></label>
       <label class="champ large"><span>Résultat attendu</span><textarea name="resultat_attendu" placeholder="Quel changement concret doit être obtenu?">${esc(p.resultat_attendu)}</textarea></label>
       <label class="champ large"><span>Notes</span><textarea name="notes">${esc(p.notes)}</textarea></label>

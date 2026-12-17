@@ -386,7 +386,7 @@ export function installerLot9(c) {
           <label class="champ"><span>Type</span><select name="type">${TYPES_NOTE.map(t => `<option ${t === n.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="champ"><span>Date</span><input type="date" name="date" value="${esc(n.date || '')}"></label>
           <label class="champ"><span>Cahier</span><select name="cahier_id">${opts((S.cahiers || []).filter(x => !x.archive || x.id === n.cahier_id).sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), n.cahier_id, { lib: 'titre' })}</select></label>
-          <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets.slice().sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), n.projet_id, { lib: p => avecNumero('projets', p, p.titre) })}</select></label>
+          <label class="champ"><span>Projet</span><select name="projet_id">${opts(S.projets.filter(p => (!p.archive_le && !['Terminé', 'Annulé', 'Abandonné'].includes(p.statut)) || p.id === n.projet_id).sort((a, b) => a.titre.localeCompare(b.titre, 'fr')), n.projet_id, { lib: p => avecNumero('projets', p, p.titre) })}</select></label>
           <label class="champ"><span>Domaine</span><select name="domaine_id">${opts(S.domaines, n.domaine_id)}</select></label>
           <label class="champ"><span>Tâche ou événement lié</span><select name="action_id">${opts(actionsLiables(n.action_id), n.action_id, { lib: 'titre' })}</select></label>
           <div class="champ large"><span>Mots-clés</span><div class="types-rapides">${MOTS.map(m => `<label><input type="checkbox" name="mots_cles" value="${m}" ${(n.mots_cles || []).includes(m) ? 'checked' : ''}><span>${m}</span></label>`).join('')}
