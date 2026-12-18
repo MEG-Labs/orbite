@@ -250,6 +250,9 @@ async function chargerDonnees() {
     depEtapes: sb.from('deploiement_etapes').select('*').then(r => r.error ? { data: null } : r),
     depSites: sb.from('deploiement_sites').select('*').then(r => r.error ? { data: null } : r),
     depCoches: sb.from('deploiement_coches').select('*').then(r => r.error ? { data: null } : r),
+    // Lot 44 : annuaire des plants (courriels d’étape). Tables absentes (migration 20261218 pas encore faite) → null : pas de bouton ✉.
+    plants: sb.from('annuaire_plants').select('*').order('numero').then(r => r.error ? { data: null } : r),
+    plantsContacts: sb.from('annuaire_contacts').select('*').then(r => r.error ? { data: null } : r),
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
     sstSecteurs: sb.from('sst_secteurs').select('*').order('ordre').then(r => r.error ? { data: null } : r),
     sstDemandes: sb.from('sst_demandes').select('*').order('cree_le', { ascending: false }).then(r => r.error ? { data: null } : r),
@@ -2227,7 +2230,7 @@ L23 = installerLot23({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 L24 = installerLot24({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), lot23: () => L23 });
 L25 = installerLot25({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(), rafraichir, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, moiTransport: () => L.moi() });
 // Lots 29-35 : gestion de projet; lot 34 : réunions. Installés en dernier : ils s’appuient sur les autres modules.
-D = installerDeploiement({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, jourDate });
+D = installerDeploiement({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, jourDate, jourLong }); // lot 44 : jourLong pour {date}
 SST = installerSst({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, fmtHeure, ouvrirAction, ouvrirPersonne }); // lot 38
 installerPdf({ sb, S, parId, toast, libRecurrence, G: () => G, L17: () => L17 }); // lot 39 : bouton « PDF ▾ » de chaque fiche
 G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour,

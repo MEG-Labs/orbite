@@ -522,7 +522,7 @@ export function installerGestion(c) {
         <div class="gp-titre"><h1>${tk('projets', p)}${esc(p.titre)}</h1>
           <div class="meta"><button class="gp-etat gp-gab" data-gp="gabarit" title="Changer de gabarit">${esc(g ? GABARITS[g].l : 'Gabarit ?')}</button><span>${esc(p.statut)}</span>${p.cible ? `<span>Cible : ${esc(courtD(p.cible))}</span>` : ''}${resp ? `<span>Responsable : ${esc(resp.nom)}</span>` : ''}${dom ? `<span>Domaine : ${esc(dom.nom)}</span>` : ''}${p.priorite ? `<span>Priorité ${esc(c.PRIOS[p.priorite] || p.priorite)}</span>` : ''}</div></div>
         <div class="gp-boutons">${boutonPdf('projets', p.id)}<button class="btn" data-gp="rapport">Rapport d’état</button><button class="btn" data-gp="modifier">Modifier</button>
-          ${p.archive_le ? '' : '<button class="btn" data-gp="archiver">Archiver</button>'}${clos ? '' : '<button class="btn primaire" data-gp="ajout-action">＋ Action</button>'}</div>
+          ${p.archive_le ? '' : '<button class="btn" data-gp="archiver">Archiver</button>'}<button class="btn" data-gp="ajout-note" title="Nouvelle note liée à ce projet">＋ Note</button>${clos ? '' : '<button class="btn primaire" data-gp="ajout-action">＋ Action</button>'}</div>
       </div>
       <nav class="onglets gp-onglets" aria-label="Sections du projet">${ongl.map(k => `<button data-gp="onglet" data-o="${k}" ${k === o ? 'aria-current="page" aria-pressed="true"' : 'aria-pressed="false"'}>${ONGLETS[k]}</button>`).join('')}
         ${caches.length ? `<button class="gp-fantome" data-gp="tous-onglets" aria-pressed="${S.filtres?.gpTousOnglets ? 'true' : 'false'}">${S.filtres?.gpTousOnglets ? 'Onglets du gabarit seulement' : `＋ ${caches.length} onglet${caches.length > 1 ? 's' : ''} d’un gabarit supérieur`}</button>` : ''}</nav>
@@ -597,6 +597,7 @@ export function installerGestion(c) {
           ${c.D?.()?.blocApercu?.(p) || ''}
           ${enfants.length ? bloc('Sous-projets', enfants.length, enfants.map(c.carteProjet).join('')) : ''}
           ${L18?.blocProjet ? L18.blocProjet(p) : ''}
+          ${c.M()?.blocNotesLiees ? c.M().blocNotesLiees({ projet_id: p.id }) : ''}
         </div>
       </div>`;
   }
@@ -1315,6 +1316,8 @@ export function installerGestion(c) {
   /* ---------- Branchements de la page projet ---------- */
   function brancherProjet(v, p, o) {
     const nouvelleAction = () => c.ouvrirAction({ type: 'Tâche', statut: 'À faire', projet_id: p.id, domaine_id: p.domaine_id });
+    // Lot 44 : « ＋ Note » dans l’en-tête de tous les projets (note en pleine page, liée au projet et à son domaine).
+    const nouvelleNote = () => c.M()?.ficheNote?.({ type: 'Note', date: aujourdhui(), projet_id: p.id, domaine_id: p.domaine_id || null, titre: 'Note · ' + p.titre });
     const H = {
       retour: () => { S.vue = 'projets'; rendre(); },
       onglet: el => allerOnglet(el.dataset.o),
@@ -1326,6 +1329,7 @@ export function installerGestion(c) {
       desarchiver: () => archiver(p, false),
       rapport: () => rapportEtat(p),
       'ajout-action': nouvelleAction,
+      'ajout-note': nouvelleNote,
       action: el => { const a = parId(S.actions, el.dataset.gid); if (a) c.ouvrirAction(a); },
       carte: (el, e) => { if (e.target.closest('select, label')) return; const a = parId(S.actions, el.dataset.gid); if (a) c.ouvrirAction(a); },
       bloquant: el => { const b = parId(S.bloquants, el.dataset.gid); if (b) ficheBloquant(b); },
@@ -1366,7 +1370,7 @@ export function installerGestion(c) {
     if (o === 'cloture') c.L23()?.brancherProjet?.(v, p);
     if (o === 'budget') c.M()?.brancherProjet?.(v, p);
     if (o === 'communications') { c.M()?.brancherProjet?.(v, p); c.R()?.brancherReunionsProjet?.(v, p); }
-    if (o === 'apercu') c.L18()?.brancher?.(v);
+    if (o === 'apercu') { c.L18()?.brancher?.(v); c.M()?.brancherNotesLiees?.(v, { projet_id: p.id, titre: p.titre, domaine_id: p.domaine_id }); } // lot 44 : notes dans l'Aperçu
     if (o === 'apercu' || o === 'deploiement') c.D?.()?.brancher?.(v, p); // lot 37
   }
   async function archiver(p, oui) {

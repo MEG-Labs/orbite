@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr-CA" data-theme="registre40">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Lot 44 : note de projet et courriels d’étape (ORBITE)</title>
+<link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+html[data-theme="registre40"] { --nuit:#2a241c; --coque:#342c22; --coque-2:#3d3326; --carton:#1f1a14; --acier:#4a3e2e; --fort:#6b5a42; --craie:#e8dcbf; --brume:#b3a587;
+  --vert:#9fd0a9; --jaune:#e3b96a; --rouge:#ec8f7e; --bleu:#9cbbe6; }
+html[data-theme="registre40-clair"] { --nuit:#e9ddc0; --coque:#f2e9d3; --coque-2:#e3d4b0; --carton:#cdb88c; --acier:#bba674; --fort:#6e604a; --craie:#2b231a; --brume:#5f523e;
+  --vert:#2f5a3a; --jaune:#8a5a12; --rouge:#982c23; --bleu:#24406b; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--nuit); color:var(--craie); font:15px/1.45 "Special Elite","Courier New",monospace; }
+.page { max-width:1280px; margin:0 auto; padding:16px 26px 60px; }
+.m { font-family:"Old Standard TT",Georgia,serif; }
+.note-maq { font:italic 13px "Old Standard TT",serif; color:var(--brume); border:1px dashed var(--acier); padding:6px 10px; margin:0 0 14px; display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; }
+.ecrans { display:flex; gap:0; border:1px solid var(--fort); flex-wrap:wrap; margin-bottom:16px; }
+.ecrans button { background:none; border:0; border-right:1px solid var(--acier); padding:7px 14px; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.12em; text-transform:uppercase; color:var(--brume); }
+.ecrans button[aria-pressed="true"] { background:var(--craie); color:var(--nuit); font-weight:700; }
+.ecran { display:none; } .ecran.on { display:block; }
+.expl { border-left:3px solid var(--jaune); background:var(--coque); padding:8px 12px; margin:0 0 14px; font:13.5px/1.5 "Old Standard TT",serif; color:var(--craie); }
+.expl b { color:var(--jaune); font-weight:700; }
+.btn { background:none; border:1px solid var(--fort); padding:5px 12px; cursor:pointer; font:12px "Old Standard TT",serif; letter-spacing:.1em; text-transform:uppercase; color:var(--craie); white-space:nowrap; }
+.btn.discret { border-color:transparent; color:var(--brume); }
+.btn.primaire { background:var(--craie); color:var(--nuit); font-weight:700; }
+.btn.neuf { outline:2px dashed var(--jaune); outline-offset:3px; }
+.neuf-tag { font:10px "Special Elite",monospace; color:var(--jaune); border:1px solid var(--jaune); padding:0 4px; letter-spacing:.1em; margin-left:6px; vertical-align:middle; transform:rotate(-3deg); display:inline-block; }
+.aide { font:12.5px "Old Standard TT",serif; color:var(--brume); }
+.tk { font:11px "Special Elite",monospace; border:1px solid var(--fort); padding:0 5px; margin-right:6px; color:var(--brume); }
+/* En-tête projet */
+.retour { margin-bottom:8px; }
+.gp-tete { display:flex; justify-content:space-between; align-items:flex-end; gap:14px; border-bottom:2px solid var(--acier); padding-bottom:10px; flex-wrap:wrap; }
+h1 { margin:2px 0 4px; font:700 21px "Old Standard TT",serif; letter-spacing:.1em; text-transform:uppercase; }
+.meta { font:12px "Old Standard TT",serif; color:var(--brume); display:flex; gap:12px; flex-wrap:wrap; }
+.gp-boutons { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.onglets { display:flex; gap:0; margin:12px 0; border-bottom:1px solid var(--acier); flex-wrap:wrap; }
+.onglets span { padding:6px 12px; font:12px "Old Standard TT",serif; letter-spacing:.12em; text-transform:uppercase; color:var(--brume); }
+.onglets span.on { color:var(--craie); border-bottom:2px solid var(--craie); font-weight:700; }
+.grille { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:14px; align-items:start; }
+.bloc { border:1px solid var(--acier); background:var(--coque); margin-bottom:14px; }
+.bloc.neuf { outline:2px dashed var(--jaune); outline-offset:3px; }
+.bloc > header { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; border-bottom:1px solid var(--acier); gap:8px; flex-wrap:wrap; }
+.bloc > header h2 { margin:0; font:700 13px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; }
+.bloc > header h2 .nb { font-weight:400; color:var(--brume); margin-left:6px; }
+.lignes { list-style:none; margin:0; padding:0; }
+.lignes li { padding:8px 14px; border-bottom:1px dotted var(--fort); }
+.lignes li:last-child { border-bottom:0; }
+.lignes .t { display:block; }
+.lignes .mm { font:12px "Old Standard TT",serif; color:var(--brume); }
+.fantome { opacity:.45; filter:blur(.3px); }
+/* Déploiement */
+.outils-dp { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.vague > header { background:var(--coque-2); }
+.site { display:grid; grid-template-columns:70px minmax(0,1fr) 150px 170px 40px; gap:10px; align-items:center; padding:7px 14px; border-bottom:1px dotted var(--fort); }
+.site:last-child { border-bottom:0; }
+.site .num { font-weight:700; }
+.etapes-p { display:inline-flex; gap:3px; } .etapes-p i { width:12px; height:12px; border:1px solid var(--fort); display:inline-block; } .etapes-p i.ok { background:var(--vert); border-color:var(--vert); }
+.statut { font:11px "Special Elite",monospace; letter-spacing:.1em; text-transform:uppercase; border:1px solid var(--fort); padding:1px 6px; }
+.statut.sup { color:var(--jaune); border-color:var(--jaune); } .statut.dep { color:var(--vert); border-color:var(--vert); }
+.ico-mail { background:none; border:1px solid var(--fort); color:var(--craie); cursor:pointer; width:30px; height:26px; font-size:14px; }
+.ico-mail.manque { color:var(--rouge); border-color:var(--rouge); }
+.alerte { color:var(--rouge); }
+/* Dialogue */
+.voile { background:rgba(10,8,5,.55); padding:22px; border:1px dashed var(--acier); }
+.dlg { max-width:880px; margin:0 auto; background:var(--coque); border:1px solid var(--fort); box-shadow:0 10px 40px rgba(0,0,0,.5); }
+.dlg.large { max-width:1040px; }
+.tete-d { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-bottom:2px solid var(--acier); }
+.tete-d h2 { margin:0; font:700 15px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; }
+.corps-d { padding:14px 16px; display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; }
+.champ { display:flex; flex-direction:column; gap:4px; } .champ.large { grid-column:1/-1; }
+.champ > span { font:11px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); }
+input[type=text], input[type=date], select, textarea { background:var(--carton); color:var(--craie); border:1px solid var(--fort); padding:6px 8px; font:14px "Special Elite",monospace; width:100%; }
+textarea { min-height:150px; line-height:1.5; }
+.pied { display:flex; justify-content:space-between; gap:8px; padding:10px 16px; border-top:1px solid var(--acier); flex-wrap:wrap; align-items:center; }
+.pied .d { display:flex; gap:8px; flex-wrap:wrap; }
+.section { grid-column:1/-1; font:700 12px "Old Standard TT",serif; letter-spacing:.16em; text-transform:uppercase; border-bottom:1px solid var(--acier); padding-bottom:3px; margin-top:4px; }
+.puces { display:flex; flex-wrap:wrap; gap:6px; }
+.puce { font:12px "Special Elite",monospace; border:1px dashed var(--fort); padding:2px 7px; cursor:pointer; color:var(--bleu); background:none; }
+.barre-ed { display:flex; gap:4px; } .barre-ed button { background:var(--carton); border:1px solid var(--fort); color:var(--craie); width:30px; height:26px; cursor:pointer; font:13px Georgia,serif; }
+.cases { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 16px; }
+.cases label { display:flex; gap:8px; align-items:center; font-size:14px; padding:3px 0; }
+.cases label small { color:var(--brume); font:12px "Old Standard TT",serif; }
+.dest-plant { border:1px solid var(--acier); margin-bottom:8px; }
+.dest-plant > div:first-child { background:var(--coque-2); padding:4px 10px; font:700 12px "Old Standard TT",serif; letter-spacing:.1em; text-transform:uppercase; display:flex; justify-content:space-between; }
+.dest-plant label { display:grid; grid-template-columns:22px 110px 1fr 1.3fr; gap:6px; padding:4px 10px; font-size:13.5px; border-top:1px dotted var(--fort); align-items:center; }
+.dest-plant label .r { font:12px "Old Standard TT",serif; color:var(--brume); }
+.apercu { background:#fbf8f1; color:#222; font:14px/1.5 Calibri,"Segoe UI",Arial,sans-serif; padding:14px 18px; border:1px solid var(--fort); }
+.apercu .hd { font-size:12.5px; color:#555; border-bottom:1px solid #ddd; padding-bottom:6px; margin-bottom:10px; }
+.apercu table { border-collapse:collapse; margin:6px 0 10px; } .apercu td, .apercu th { border:1px solid #bbb; padding:3px 10px; font-size:13px; text-align:left; } .apercu th { background:#eee; }
+.var { background:rgba(156,187,230,.18); color:var(--bleu); padding:0 2px; }
+.etape-ed { border:1px solid var(--acier); margin-bottom:8px; }
+.etape-ed .l1 { display:grid; grid-template-columns:24px minmax(0,1fr) 130px 160px 110px; gap:8px; align-items:center; padding:6px 10px; }
+.etape-ed .modele { border-top:1px dashed var(--fort); padding:10px 12px; display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; background:var(--coque-2); }
+.badge-m { font:11px "Special Elite",monospace; color:var(--vert); border:1px solid var(--vert); padding:0 5px; letter-spacing:.08em; }
+.badge-m.non { color:var(--brume); border-color:var(--fort); }
+.bandeau-q { border:2px solid var(--jaune); background:var(--coque); padding:12px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; justify-content:space-between; max-width:880px; margin:0 auto 12px; }
+.bandeau-q .q { font:15px "Old Standard TT",serif; }
+.annu { display:grid; grid-template-columns:90px 1.2fr 150px 1.2fr 1.6fr 60px; gap:8px; padding:6px 12px; border-bottom:1px dotted var(--fort); align-items:center; font-size:14px; }
+.annu.th { font:11px "Old Standard TT",serif; letter-spacing:.14em; text-transform:uppercase; color:var(--brume); border-bottom:1px solid var(--acier); }
+.annu.groupe { background:var(--coque-2); font:700 12.5px "Old Standard TT",serif; letter-spacing:.08em; }
+.flux { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:6px 0 16px; }
+.flux div { border:1px solid var(--acier); background:var(--coque); padding:8px 10px; font:13px "Old Standard TT",serif; }
+.flux b { display:block; font:700 12px "Old Standard TT",serif; letter-spacing:.12em; text-transform:uppercase; color:var(--jaune); margin-bottom:2px; }
+@media (max-width:820px) { .grille, .corps-d, .cases, .flux { grid-template-columns:1fr; } .site { grid-template-columns:50px 1fr 40px; } .site .x { display:none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note-maq"><span>Maquette · Lot 44 · thème Registre 40 · données fictives. Les éléments <span style="color:var(--jaune)">pointillés jaunes</span> sont nouveaux.</span>
+    <button class="btn" id="theme">Clair / sombre</button></div>
+
+  <div class="flux">
+    <div><b>1 · Annuaire</b>Les contacts de chaque plant, saisis une fois (rôle, nom, courriel), servent à tous les projets.</div>
+    <div><b>2 · Modèle</b>Chaque étape du projet peut avoir un modèle : objet, texte, Cc fixes, variables.</div>
+    <div><b>3 · Courriel</b>Bouton ✉ : tu coches les plants, tous leurs contacts vont en À, ORBITE fait un brouillon Outlook groupé.</div>
+    <div><b>4 · Retour</b>De retour dans ORBITE : « Courriel envoyé ? » → l’étape est cochée pour les plants du courriel.</div>
+  </div>
+
+  <nav class="ecrans" id="ecrans">
+    <button data-e="e1" aria-pressed="true">A · Projet + Note</button>
+    <button data-e="e2" aria-pressed="false">B · Onglet Déploiement</button>
+    <button data-e="e3" aria-pressed="false">C · Étapes et modèles</button>
+    <button data-e="e4" aria-pressed="false">D · Courriel d’étape</button>
+    <button data-e="e5" aria-pressed="false">E · Au retour</button>
+    <button data-e="e6" aria-pressed="false">F · Annuaire des plants</button>
+  </nav>
+
+  <!-- ===================== A ===================== -->
+  <section class="ecran on" id="e1">
+    <p class="expl"><b>Note de projet.</b> Un bouton « ＋ Note » s’ajoute à côté de « ＋ Action » dans l’en-tête de <i>tous</i> les projets (peu importe le gabarit). Il ouvre une note en pleine page, déjà liée au projet et à son domaine, titrée « Note · <i>titre du projet</i> » (modifiable). Le bloc « Notes et cahiers » (qui n’existait que dans Communications, gabarit Complet) apparaît aussi dans l’Aperçu. Le bouton reste offert sur un projet clos (une note n’est pas du travail à faire); seul « ＋ Action » disparaît.</p>
+    <div class="retour"><button class="btn discret">‹ Projets</button></div>
+    <div class="gp-tete">
+      <div><h1><span class="tk">PRJ-2026-015</span>Déploiement des outils en magasin</h1>
+        <div class="meta"><span>Standard</span><span>En cours</span><span>Cible : 30 avr. 2027</span><span>Domaine : Travail</span></div></div>
+      <div class="gp-boutons"><button class="btn">PDF ▾</button><button class="btn">Rapport d’état</button><button class="btn">Modifier</button><button class="btn">Archiver</button>
+        <button class="btn neuf">＋ Note</button><button class="btn primaire">＋ Action</button></div>
+    </div>
+    <div class="onglets"><span class="on">Aperçu</span><span>Charte</span><span>Parties prenantes</span><span>Plan</span><span>Déploiement</span><span>Travail</span><span>RAID</span><span>Décisions</span></div>
+    <div class="grille">
+      <div class="fantome">
+        <div class="bloc"><header><h2>Météo et avancement</h2></header><div style="padding:30px 14px" class="aide">(contenu actuel de l’Aperçu, inchangé)</div></div>
+        <div class="bloc"><header><h2>Déploiement</h2></header><div style="padding:30px 14px" class="aide">(bloc actuel)</div></div>
+      </div>
+      <div>
+        <div class="bloc neuf"><header><h2>Notes et cahiers <span class="nb">3</span></h2><div class="gp-boutons"><button class="btn discret">+ Note</button><button class="btn discret">+ Cahier</button></div></header>
+          <ul class="lignes">
+            <li><span class="t"><span class="tk">NOT-0142</span>Note · Déploiement des outils en magasin</span><span class="mm">Note · 18 déc. 2026</span></li>
+            <li><span class="t"><span class="tk">NOT-0131</span>Retour vague 2 — irritants terrain</span><span class="mm">Rencontre · 11 déc. 2026</span></li>
+            <li><span class="t"><span class="tk">NOT-0117</span>Liste des formateurs par région</span><span class="mm">Note · 2 déc. 2026</span></li>
+          </ul></div>
+        <div class="bloc fantome"><header><h2>Bloquants</h2></header><div style="padding:24px 14px" class="aide">(blocs actuels)</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== B ===================== -->
+  <section class="ecran" id="e2">
+    <p class="expl"><b>Où sont les boutons ✉.</b> (1) Sur l’en-tête de chaque vague : « ✉ Courriel d’étape… » ouvre la fenêtre avec les plants de la vague pré-cochés. (2) Au bout de chaque ligne de site : ✉ ouvre la fenêtre avec ce plant seul (tu peux en cocher d’autres). (3) Dans la fiche d’un site, à côté de chaque étape qui a un modèle. Le ✉ est <span class="alerte">rouge</span> quand le plant n’a aucun contact dans l’annuaire. Nouveau bouton « Annuaire des plants… » dans la barre d’outils.</p>
+    <div class="outils-dp">
+      <div class="gp-boutons"><button class="btn discret">Tout réduire</button><button class="btn discret">Coller des sites…</button></div>
+      <div class="gp-boutons"><button class="btn discret neuf">Annuaire des plants…</button><button class="btn discret">Étapes (5)…</button><button class="btn discret">⇉ Fusionner des vagues…</button><button class="btn">＋ Vague</button></div>
+    </div>
+    <div class="bloc vague">
+      <header><h2>▾ Vague 3 <span class="nb">6</span> <span class="aide" style="letter-spacing:0;text-transform:none;font-weight:400">· cible 15 janv. 2027</span></h2>
+        <div class="gp-boutons"><span class="aide">2 en déploiement · 0 déployé</span><button class="btn discret neuf">✉ Courriel d’étape…</button><button class="btn discret">✓ Étape pour la vague…</button><button class="btn discret">⇄ Déplacer des sites…</button><button class="btn discret">Modifier</button></div></header>
+      <div class="site"><span class="num">32</span><span>Drummondville</span><span class="x"><span class="etapes-p"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><i></i></span> <span class="aide">3/5</span></span><span class="x"><span class="statut sup">En déploiement</span></span><button class="ico-mail" title="Courriel d’étape pour ce plant">✉</button></div>
+      <div class="site"><span class="num">45</span><span>Victoriaville</span><span class="x"><span class="etapes-p"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><i></i></span> <span class="aide">3/5</span></span><span class="x"><span class="statut sup">En déploiement</span></span><button class="ico-mail">✉</button></div>
+      <div class="site"><span class="num">51</span><span>Sherbrooke</span><span class="x"><span class="etapes-p"><i class="ok"></i><i class="ok"></i><i></i><i></i><i></i></span> <span class="aide">2/5</span></span><span class="x"><span class="statut">À faire</span></span><button class="ico-mail">✉</button></div>
+      <div class="site"><span class="num">58</span><span>Saint-Hyacinthe</span><span class="x"><span class="etapes-p"><i class="ok"></i><i class="ok"></i><i></i><i></i><i></i></span> <span class="aide">2/5</span></span><span class="x"><span class="statut">À faire</span></span><button class="ico-mail manque" title="Aucun contact pour ce plant dans l’annuaire">✉</button></div>
+      <div class="site"><span class="num">61</span><span>Granby</span><span class="x"><span class="etapes-p"><i class="ok"></i><i class="ok"></i><i></i><i></i><i></i></span> <span class="aide">2/5</span></span><span class="x"><span class="statut">À faire</span></span><button class="ico-mail">✉</button></div>
+      <div class="site"><span class="num">67</span><span>Trois-Rivières</span><span class="x"><span class="etapes-p"><i class="ok"></i><i class="ok"></i><i></i><i></i><i></i></span> <span class="aide">2/5</span></span><span class="x"><span class="statut">À faire</span></span><button class="ico-mail">✉</button></div>
+    </div>
+  </section>
+
+  <!-- ===================== C ===================== -->
+  <section class="ecran" id="e3">
+    <p class="expl"><b>Modèle par étape.</b> Dans « Étapes… », chaque étape a une ligne « Modèle de courriel » repliable. Les variables entre accolades se remplacent à l’ouverture du courriel; cliquer une puce l’insère au curseur. Mise en forme simple : <b>**gras**</b>, <i>_italique_</i>, listes « - ». « Copier les modèles d’un autre projet… » reprend les modèles des étapes du même nom (tu confirmes étape par étape). L’étape automatique « Vague déterminée » n’a pas de modèle.</p>
+    <div class="voile"><div class="dlg large">
+      <div class="tete-d"><h2>Étapes du déploiement</h2><button class="btn discret">✕</button></div>
+      <div style="padding:12px 16px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px"><span class="aide">Ordre · Libellé · Portée · Mise en service · Modèle</span><button class="btn neuf">Copier les modèles d’un autre projet…</button></div>
+        <div class="etape-ed"><div class="l1"><span>1</span><input type="text" value="Vague déterminée" disabled><span class="aide">automatique</span><span></span><span class="badge-m non">—</span></div></div>
+        <div class="etape-ed"><div class="l1"><span>2</span><input type="text" value="Avis de déploiement envoyé"><select><option>Par vague</option></select><label class="aide"><input type="checkbox"> mise en service</label><span class="badge-m">✉ modèle</span></div>
+          <div class="modele">
+            <div class="section" style="grid-column:1/-1">Modèle de courriel <span class="neuf-tag">NOUVEAU</span></div>
+            <label class="champ large"><span>Objet</span><input type="text" value="{projet} — Avis de déploiement, {vague} ({date_cible})"></label>
+            <div class="champ large"><span>Variables</span><div class="puces">
+              <button class="puce">{projet}</button><button class="puce">{numero_projet}</button><button class="puce">{etape}</button><button class="puce">{vague}</button><button class="puce">{date_cible}</button>
+              <button class="puce">{plants}</button><button class="puce">{tableau_plants}</button><button class="puce">{date}</button><button class="puce">{signature}</button></div>
+              <span class="aide">{plants} = « 32 Drummondville » (un plant) ou « 32 Drummondville, 45 Victoriaville et 51 Sherbrooke » · {tableau_plants} = tableau Numéro | Plant | Statut · {signature} = réglage « Signature des courriels ».</span></div>
+            <div class="champ large"><span>Texte</span>
+              <div class="barre-ed" style="margin-bottom:4px"><button><b>G</b></button><button><i>I</i></button><button>•</button><button>⊞</button></div>
+<textarea>Bonjour,
+
+Le déploiement des nouveaux outils arrive dans vos magasins : **{plants}**, {vague}, avec une date cible au **{date_cible}**.
+
+{tableau_plants}
+
+À prévoir de votre côté :
+- identifier un employé-ressource par magasin;
+- bloquer 45 minutes pour la formation.
+
+Merci et bonne journée,
+{signature}</textarea></div>
+            <label class="champ"><span>Cc fixes (facultatif)</span><input type="text" value="formation@exemple.com"></label>
+            <label class="champ"><span>Rôles visés dans l’annuaire</span><select><option>Tous les rôles</option><option>Directeur seulement</option><option>Directeur + Gérant</option></select></label>
+          </div></div>
+        <div class="etape-ed"><div class="l1"><span>3</span><input type="text" value="Formation donnée"><select><option>Par site</option></select><label class="aide"><input type="checkbox"> mise en service</label><span class="badge-m non">＋ modèle</span></div></div>
+        <div class="etape-ed"><div class="l1"><span>4</span><input type="text" value="Mise en service"><select><option>Par site</option></select><label class="aide"><input type="checkbox" checked> mise en service</label><span class="badge-m">✉ modèle</span></div></div>
+        <div class="etape-ed"><div class="l1"><span>5</span><input type="text" value="Fin du support"><select><option>Par site</option></select><label class="aide"><input type="checkbox"> mise en service</label><span class="badge-m">✉ modèle</span></div></div>
+      </div>
+      <div class="pied"><button class="btn">＋ Étape</button><div class="d"><button class="btn discret">Annuler</button><button class="btn primaire">Enregistrer</button></div></div>
+    </div></div>
+    <p class="aide" style="max-width:1040px;margin:10px auto 0">« Rôles visés » est un simple filtre de départ (pas de À/Cc par rôle) : par défaut tous les contacts des plants cochés vont en À, et tu ajustes dans Outlook.</p>
+  </section>
+
+  <!-- ===================== D ===================== -->
+  <section class="ecran" id="e4">
+    <p class="expl"><b>Un seul courriel groupé.</b> Tu choisis l’étape (seules celles qui ont un modèle), tu coches les plants (pré-cochés : ceux de la vague où l’étape n’est pas encore faite), et tous leurs contacts vont en À. Décoche une personne au besoin, ajoute une adresse libre. L’aperçu montre le résultat. <b>Nouvel Outlook :</b> « Ouvrir dans Outlook » télécharge un brouillon .eml (corps HTML + en-tête X-Unsent) qui s’ouvre en mode rédaction; si ton poste l’ouvre en lecture seule, « Copier + nouveau courriel » est le plan B fiable : le texte mis en forme va dans le presse-papiers et Outlook s’ouvre avec destinataires et objet, tu fais Ctrl+V.</p>
+    <div class="voile"><div class="dlg large">
+      <div class="tete-d"><h2>Courriel d’étape · Vague 3</h2><button class="btn discret">✕</button></div>
+      <div class="corps-d">
+        <label class="champ"><span>Étape</span><select><option>Avis de déploiement envoyé (une fois pour la vague)</option><option>Mise en service</option><option>Fin du support</option></select></label>
+        <label class="champ"><span>Plants</span><select><option>Vague 3 (6 plants)</option><option>Tous les plants du projet</option></select></label>
+        <div class="champ large"><span>Plants inclus · 5 sur 6</span>
+          <div class="cases">
+            <label><input type="checkbox" checked> 32 Drummondville <small>· 2 contacts</small></label>
+            <label><input type="checkbox" checked> 45 Victoriaville <small>· 3 contacts</small></label>
+            <label><input type="checkbox" checked> 51 Sherbrooke <small>· 2 contacts</small></label>
+            <label><input type="checkbox" disabled> <span class="alerte">58 Saint-Hyacinthe</span> <small class="alerte">· aucun contact — <u>ajouter</u></small></label>
+            <label><input type="checkbox" checked> 61 Granby <small>· 2 contacts</small></label>
+            <label><input type="checkbox" checked> 67 Trois-Rivières <small>· 1 contact</small></label>
+          </div></div>
+        <div class="champ"><span>Destinataires (À) · 10</span>
+          <div class="dest-plant"><div><span>32 Drummondville</span><span class="aide">2/2</span></div>
+            <label><input type="checkbox" checked><span class="r">Directeur</span><span>J. Tremblay</span><span>dir32@exemple.com</span></label>
+            <label><input type="checkbox" checked><span class="r">Gérant</span><span>M. Côté</span><span>ger32@exemple.com</span></label></div>
+          <div class="dest-plant"><div><span>45 Victoriaville</span><span class="aide">2/3</span></div>
+            <label><input type="checkbox" checked><span class="r">Directeur</span><span>A. Roy</span><span>dir45@exemple.com</span></label>
+            <label><input type="checkbox" checked><span class="r">Gérant</span><span>S. Gagnon</span><span>ger45@exemple.com</span></label>
+            <label><input type="checkbox"><span class="r">Commis</span><span>L. Morin</span><span>com45@exemple.com</span></label></div>
+          <div class="aide">… 51, 61, 67 (repliés)</div>
+          <label class="champ" style="margin-top:8px"><span>Autres adresses (À)</span><input type="text" placeholder="adresse@exemple.com; …"></label>
+          <label class="champ" style="margin-top:6px"><span>Cc</span><input type="text" value="formation@exemple.com"></label>
+        </div>
+        <div class="champ"><span>Aperçu</span>
+          <div class="apercu"><div class="hd"><b>Objet :</b> Déploiement des outils en magasin — Avis de déploiement, Vague 3 (15 janv. 2027)</div>
+            Bonjour,<br><br>Le déploiement des nouveaux outils arrive dans vos magasins : <b>32 Drummondville, 45 Victoriaville, 51 Sherbrooke, 61 Granby et 67 Trois-Rivières</b>, Vague 3, avec une date cible au <b>15 janv. 2027</b>.
+            <table><tr><th>Numéro</th><th>Plant</th><th>Statut</th></tr><tr><td>32</td><td>Drummondville</td><td>En déploiement</td></tr><tr><td>45</td><td>Victoriaville</td><td>En déploiement</td></tr><tr><td>51</td><td>Sherbrooke</td><td>À faire</td></tr><tr><td>61</td><td>Granby</td><td>À faire</td></tr><tr><td>67</td><td>Trois-Rivières</td><td>À faire</td></tr></table>
+            À prévoir de votre côté :<ul style="margin:4px 0"><li>identifier un employé-ressource par magasin;</li><li>bloquer 45 minutes pour la formation.</li></ul>
+            Merci et bonne journée,<br>Marc-Étienne<br><span style="color:#777">Chargé de projet</span></div>
+          <span class="aide">Le corps peut encore être retouché ici, pour ce courriel seulement (le modèle ne change pas).</span>
+        </div>
+      </div>
+      <div class="pied"><span class="aide">Plant 58 exclu : aucun contact.</span>
+        <div class="d"><button class="btn discret">Annuler</button><button class="btn">Copier + nouveau courriel</button><button class="btn primaire">Ouvrir dans Outlook (.eml)</button></div></div>
+    </div></div>
+  </section>
+
+  <!-- ===================== E ===================== -->
+  <section class="ecran" id="e5">
+    <p class="expl"><b>Au retour dans ORBITE.</b> ORBITE ne peut pas savoir si le courriel est vraiment parti : quand tu reviens sur l’onglet après l’ouverture du brouillon, ce bandeau s’affiche en haut de l’onglet Déploiement. « Cocher » coche l’étape pour les plants du courriel (ou pour la vague si l’étape est « par vague ») à la date choisie, et garde l’objet en valeur de l’étape (ex. « Courriel envoyé le 18 déc. »). Si l’étape est la « mise en service », les sites passent En déploiement comme aujourd’hui. Le bandeau reste jusqu’à ta réponse, même si tu changes de page; un journal des courriels n’est pas conservé (seule la coche).</p>
+    <div class="bandeau-q">
+      <div class="q">✉ Courriel « <b>Avis de déploiement envoyé</b> » ouvert pour <b>Vague 3</b> (5 plants). <b>Envoyé ?</b></div>
+      <div class="gp-boutons"><label class="aide">Fait le <input type="date" value="2026-12-18" style="width:150px"></label><button class="btn primaire">Cocher l’étape</button><button class="btn">Pas encore</button><button class="btn discret">Rouvrir le brouillon</button></div>
+    </div>
+    <div class="fantome"><div class="outils-dp"><div class="gp-boutons"><button class="btn discret">Tout réduire</button></div><div class="gp-boutons"><button class="btn discret">Étapes (5)…</button><button class="btn">＋ Vague</button></div></div>
+      <div class="bloc vague"><header><h2>▾ Vague 3 <span class="nb">6</span></h2></header><div style="padding:40px 14px" class="aide">(sites de la vague)</div></div></div>
+  </section>
+
+  <!-- ===================== F ===================== -->
+  <section class="ecran" id="e6">
+    <p class="expl"><b>Annuaire des plants</b> (commun à tous les projets; s’ouvre depuis l’onglet Déploiement, et aussi depuis Plus → Annuaire des plants). Un plant = un numéro (le même que le numéro de site des projets) et un nom; chaque contact = rôle, nom, courriel. Les rôles sont une liste libre qui se complète d’elle-même. « Coller depuis Excel » accepte quatre colonnes <i>Numéro ↹ Rôle ↹ Nom ↹ Courriel</i> et met à jour les contacts existants (même plant + même courriel). Le filtre « Plants de ce projet sans contact » montre ce qui manque.</p>
+    <div class="voile"><div class="dlg large">
+      <div class="tete-d"><h2>Annuaire des plants</h2><button class="btn discret">✕</button></div>
+      <div style="padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="text" placeholder="Rechercher un plant, un nom, un courriel…" style="max-width:360px">
+        <select style="max-width:280px"><option>Tous les plants (84)</option><option>Plants de PRJ-2026-015 (42)</option><option>Plants de PRJ-2026-015 sans contact (3)</option></select>
+        <span style="flex:1"></span><button class="btn">Coller depuis Excel…</button><button class="btn primaire">＋ Contact</button></div>
+      <div style="padding:0 0 8px">
+        <div class="annu th"><span>Plant</span><span>Nom du plant</span><span>Rôle</span><span>Nom</span><span>Courriel</span><span></span></div>
+        <div class="annu groupe"><span>32</span><span>Drummondville</span><span></span><span></span><span class="aide" style="font-weight:400">2 contacts</span><span></span></div>
+        <div class="annu"><span></span><span></span><span>Directeur</span><span>J. Tremblay</span><span>dir32@exemple.com</span><button class="btn discret">✎</button></div>
+        <div class="annu"><span></span><span></span><span>Gérant</span><span>M. Côté</span><span>ger32@exemple.com</span><button class="btn discret">✎</button></div>
+        <div class="annu groupe"><span>45</span><span>Victoriaville</span><span></span><span></span><span class="aide" style="font-weight:400">3 contacts</span><span></span></div>
+        <div class="annu"><span></span><span></span><span>Directeur</span><span>A. Roy</span><span>dir45@exemple.com</span><button class="btn discret">✎</button></div>
+        <div class="annu"><span></span><span></span><span>Gérant</span><span>S. Gagnon</span><span>ger45@exemple.com</span><button class="btn discret">✎</button></div>
+        <div class="annu"><span></span><span></span><span>Commis</span><span>L. Morin</span><span>com45@exemple.com</span><button class="btn discret">✎</button></div>
+        <div class="annu groupe"><span class="alerte">58</span><span class="alerte">Saint-Hyacinthe</span><span></span><span></span><span class="alerte" style="font-weight:400">aucun contact</span><span></span></div>
+      </div>
+      <div class="pied"><span class="aide">Les contacts ne sont pas des fiches de Parties prenantes (comme au lot 37 : numéro + nom suffisent).</span><div class="d"><button class="btn primaire">Fermer</button></div></div>
+    </div></div>
+  </section>
+</div>
+<script>
+document.getElementById('theme').onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === 'registre40' ? 'registre40-clair' : 'registre40'; };
+document.querySelectorAll('#ecrans button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#ecrans button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('.ecran').forEach(s => s.classList.toggle('on', s.id === b.dataset.e));
+  window.scrollTo(0, 0);
+});
+</script>
+</body>
+</html>

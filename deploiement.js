@@ -22,6 +22,8 @@
 //
 //   Sans la migration, actif() est faux : ni case dans Modifier, ni onglet.
 
+import { installerCourriels } from './courriels.js'; // lot 44 : courriels d’étape + annuaire des plants
+
 const STATUTS = { a_faire: 'À faire', en_deploiement: 'En déploiement', deploye: 'Déployé', na: 'Non applicable' };
 const CLS = { a_faire: '', en_deploiement: 'sup', deploye: 'dep', na: 'na' };
 const FILTRES = [['tous', 'Tous'], ['a_faire', 'À faire'], ['en_deploiement', 'En déploiement'], ['deploye', 'Déployés'], ['na', 'N/A']];
@@ -66,6 +68,8 @@ export function installerDeploiement(c) {
     return k;
   }
   const pct = (x, sur) => sur ? Math.round(100 * x / sur) : 0;
+  // Lot 44 : courriels d’étape et annuaire des plants (inactif sans la migration 20261218_courriels_etapes.sql).
+  const K = installerCourriels({ ...c, D: { etapes, vagues, sites, cocheDe, appliquerCoche: x => appliquerCoche(x), messageErreur } });
 
   /* ================= Petits morceaux d’affichage ================= */
   const bloc = (titre, nb, corps, outils = '', cls = '') => `<section class="bloc ${cls}"><header><h2>${titre}${nb != null ? ` <span class="nb">${nb}</span>` : ''}</h2>${outils ? `<div class="gp-boutons">${outils}</div>` : ''}</header>${corps}</section>`;
@@ -98,7 +102,7 @@ export function installerDeploiement(c) {
     return `<li class="ligne gp-ligne dp-ligne${caseACocher ? '' : ' sans-case'}" data-dp="site" data-dpid="${s.id}" role="button" tabindex="0">
       ${caseACocher ? `<input type="checkbox" class="dp-case" data-dp="choisir" data-dpid="${s.id}" ${sel?.has(s.id) ? 'checked' : ''} aria-label="Choisir ${esc(s.numero)} ${esc(s.nom)}">` : ''}
       <div><div class="titre">${num(s)}${esc(s.nom)}</div>${meta.length ? `<div class="meta">${meta.map(m => `<span>${m}</span>`).join('')}</div>` : ''}</div>
-      <div class="dp-droite">${prog}${statut(s)}${s.statut === 'en_deploiement' ? `<button type="button" class="btn" data-dp="fermer" data-dpid="${s.id}" title="Fin de la période de support : le site passe à Déployé">Fermer le support ›</button>` : ''}</div></li>`;
+      <div class="dp-droite">${prog}${statut(s)}${K.boutonSite(s)}${s.statut === 'en_deploiement' ? `<button type="button" class="btn" data-dp="fermer" data-dpid="${s.id}" title="Fin de la période de support : le site passe à Déployé">Fermer le support ›</button>` : ''}</div></li>`;
   }
 
   /* ================= Onglet Déploiement ================= */
@@ -112,9 +116,9 @@ export function installerDeploiement(c) {
       <div class="dp-gauche"><div class="onglets">${FILTRES.map(([f, l]) => `<button type="button" data-dp="filtre" data-f="${f}" aria-pressed="${filtre === f}">${l} ${nbF[f]}</button>`).join('')}</div>
         <div class="onglets">${[['vagues', 'Par vague'], ['liste', 'Liste']].map(([m, l]) => `<button type="button" data-dp="vue" data-m="${m}" aria-pressed="${mode === m}">${l}</button>`).join('')}</div>
         ${mode === 'vagues' && vs.length ? `<div class="onglets"><button type="button" data-dp="replier-tout" data-m="1">▸ Tout réduire</button><button type="button" data-dp="replier-tout" data-m="0">▾ Tout déplier</button></div>` : ''}</div>
-      <div class="gp-boutons"><button type="button" class="btn discret" data-dp="etapes">Étapes (${es.length})…</button>${vs.length > 1 ? '<button type="button" class="btn discret" data-dp="fusionner" title="Regrouper plusieurs vagues en une seule">⇉ Fusionner des vagues…</button>' : ''}<button type="button" class="btn" data-dp="nouvelle-vague">＋ Vague</button>
+      <div class="gp-boutons">${K.boutonAnnuaire()}<button type="button" class="btn discret" data-dp="etapes">Étapes (${es.length})…</button>${vs.length > 1 ? '<button type="button" class="btn discret" data-dp="fusionner" title="Regrouper plusieurs vagues en une seule">⇉ Fusionner des vagues…</button>' : ''}<button type="button" class="btn" data-dp="nouvelle-vague">＋ Vague</button>
         <button type="button" class="btn" data-dp="coller">＋ Sites…</button><button type="button" class="btn" data-dp="nouveau-site">＋ Site</button></div></div>`;
-    if (!ss.length) return `${outils}${bloc('Sites', 0, vide('Aucun site. « ＋ Sites… » colle une liste (un site par ligne : numéro, puis nom), « ＋ Site » en ajoute un.'))}`;
+    if (!ss.length) return `${K.bandeau(p)}${outils}${bloc('Sites', 0, vide('Aucun site. « ＋ Sites… » colle une liste (un site par ligne : numéro, puis nom), « ＋ Site » en ajoute un.'))}`;
     let corps = '';
     if (mode === 'liste') {
       const l = ss.filter(passe);
@@ -134,8 +138,8 @@ export function installerDeploiement(c) {
         const resume = `<div class="dp-resume" data-dp="replier" data-dpid="${esc(v.id)}" title="Déplier">${barre(kv)}<div class="dp-legende"><span>${pct(sup + dep, kv.vises)} % mis en service</span><span>${kv.af} à faire</span><span>${sup} en déploiement</span><span>${dep} déployé${dep > 1 ? 's' : ''}</span>${kv.na ? `<span>${kv.na} N/A</span>` : ''}${esV.length ? `<span>étapes de vague ${esV.filter(e => cocheVague(v, e)).length}/${esV.length}</span>` : ''}${enRetard ? '<span class="retard">cible dépassée</span>' : ''}${filtre !== 'tous' ? `<span>${l.length} pour ce filtre</span>` : ''}</div></div>`;
         corps += bloc(titre, tous.length,
           reduit ? resume : `${parVague ? `<div class="dp-pv-ligne">${parVague}</div>` : ''}${l.length ? `<ul class="lignes">${l.map(s => ligneSite(s, es)).join('')}</ul>` : vide('Aucun site dans cette vague. Coche des sites dans « Sans vague », puis « Mettre dans une vague… », ou « ⇄ Déplacer des sites… » depuis une autre vague.')}`,
-          reduit ? `<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`
-            : `<span class="aide">${sup} en déploiement · ${dep} déployé${dep > 1 ? 's' : ''}</span><button type="button" class="btn discret" data-dp="etape-vague" data-dpid="${v.id}" title="Cocher une étape pour tous les sites de la vague">✓ Étape pour la vague…</button>${tous.length ? `<button type="button" class="btn discret" data-dp="deplacer" data-dpid="${v.id}" title="Envoyer des sites de cette vague dans une autre vague">⇄ Déplacer des sites…</button>` : ''}<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`,
+          reduit ? `${K.boutonVague(v)}<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`
+            : `<span class="aide">${sup} en déploiement · ${dep} déployé${dep > 1 ? 's' : ''}</span>${K.boutonVague(v)}<button type="button" class="btn discret" data-dp="etape-vague" data-dpid="${v.id}" title="Cocher une étape pour tous les sites de la vague">✓ Étape pour la vague…</button>${tous.length ? `<button type="button" class="btn discret" data-dp="deplacer" data-dpid="${v.id}" title="Envoyer des sites de cette vague dans une autre vague">⇄ Déplacer des sites…</button>` : ''}<button type="button" class="btn discret" data-dp="vague" data-dpid="${v.id}">Modifier</button>`,
           reduit ? 'dp-reduit' : '');
       }
       const sans = ss.filter(s => !s.vague_id && s.statut !== 'na' && passe(s));
@@ -153,7 +157,7 @@ export function installerDeploiement(c) {
         <ul class="lignes">${na.map(s => ligneSite(s, es)).join('')}</ul></details>`;
       if (!corps) corps = bloc('Sites', 0, vide('Aucun site pour ce filtre.'));
     }
-    return `${tuiles(k)}${outils}${corps}`;
+    return `${K.bandeau(p)}${tuiles(k)}${outils}${corps}`;
   }
 
   /* ================= Bloc de l’Aperçu ================= */
@@ -195,6 +199,11 @@ export function installerDeploiement(c) {
       deplacer: el => { const x = parId(S.depVagues, el.dataset.dpid); if (x) deplacer(x); }, // lot 42
       fusionner: () => fusionner(p), // lot 42
       etapes: () => gererEtapes(p),
+      // Lot 44 : courriels d’étape, annuaire, bandeau « Envoyé ? ».
+      courriel: el => K.ouvrirCourriel(p, { vagueId: el.dataset.dpid }),
+      'courriel-site': el => K.ouvrirCourriel(p, { siteIds: [el.dataset.dpid] }),
+      annuaire: () => K.ouvrirAnnuaire(p),
+      ...K.handlers(v),
     };
     v.addEventListener('click', e => {
       const el = e.target.closest('[data-dp]'); if (!el || !v.contains(el)) return;
@@ -235,7 +244,7 @@ export function installerDeploiement(c) {
       const sous = e.auto ? '<span class="dp-auto">automatique : faite quand le site a une vague</span>'
         : !modifiable ? `<span class="dp-auto">se coche dans la vague${quoi.vagueNom ? ` (${esc(quoi.vagueNom)})` : ''}</span>` : '';
       return `<li><input type="checkbox" class="dp-case" name="e_${id}" ${x ? 'checked' : ''} ${modifiable ? '' : 'disabled'} aria-label="${esc(e.libelle)}">
-        <div><span class="dp-n">${i + 1}.</span> ${esc(e.libelle)} ${sous}
+        <div><span class="dp-n">${i + 1}.</span> ${esc(e.libelle)} ${sous}${quoi.courriel && K.aModele(e) ? ` <button type="button" class="btn discret dp-mail-mini" data-dp-courriel="${e.id}" title="Courriel d’étape pour ce plant">✉ courriel</button>` : ''}
           ${e.champ && (modifiable || x?.valeur) ? `<div class="dp-sous"><input name="v_${id}" placeholder="${esc(e.champ)}" aria-label="${esc(e.champ)}" value="${esc(x?.valeur || '')}" ${modifiable ? '' : 'disabled'}></div>` : ''}
           ${e.mise_en_service ? '<span class="dp-bascule">↳ Cocher cette étape met le site en service : statut En déploiement, date de mise en service = date de l’étape.</span>' : ''}</div>
         <span class="dp-quand">${modifiable ? `<input type="date" name="d_${id}" value="${esc(x?.fait_le || '')}" aria-label="Fait le" title="Fait le (vide = aujourd’hui en cochant)">` : x?.auto ? 'fait' : x ? (x.fait_le ? esc(courtD(x.fait_le)) : 'fait') : ''}</span></li>`;
@@ -258,7 +267,7 @@ export function installerDeploiement(c) {
         <label class="champ" data-si="en_deploiement deploye"><span>Mis en service le</span><input type="date" name="mise_en_service" value="${esc(s.mise_en_service || '')}"></label>
         <label class="champ" data-si="deploye"><span>Support fermé le</span><input type="date" name="ferme_le" value="${esc(s.ferme_le || '')}"></label>
         ${s.statut === 'en_deploiement' && s.mise_en_service ? `<div class="dp-encart">En période de support depuis le <b>${esc(courtD(s.mise_en_service))}</b> (${ecartJours(s.mise_en_service, auj)} jours). Quand le site n’a plus besoin de toi : <b>Fermer le support</b> (le site passe à Déployé).</div>` : ''}
-        ${es.length ? `<p class="section-fiche">Étapes · ${nbFaites(s, es)} sur ${es.length}</p>${listeEtapes(es, { cocheDe: e => cocheDe(s, e), modifiable, vagueNom: v?.nom })}` : nouveau ? '<p class="aide champ large">Les étapes se cochent une fois le site créé.</p>' : ''}
+        ${es.length ? `<p class="section-fiche">Étapes · ${nbFaites(s, es)} sur ${es.length}</p>${listeEtapes(es, { cocheDe: e => cocheDe(s, e), modifiable, vagueNom: v?.nom, courriel: K.actif() && s.statut !== 'na' })}` : nouveau ? '<p class="aide champ large">Les étapes se cochent une fois le site créé.</p>' : ''}
         <label class="champ large"><span>Note</span><textarea name="note" rows="2">${esc(s.note || '')}</textarea></label>
       </div>
       <div class="pied">${nouveau ? '' : '<button type="button" class="btn danger gauche" data-dp-suppr>Supprimer</button>'}
@@ -288,6 +297,8 @@ export function installerDeploiement(c) {
     const st = d.querySelector('[name=statut]');
     const montrer = () => d.querySelectorAll('[data-si]').forEach(el => { el.hidden = !el.dataset.si.split(' ').includes(st.value); });
     st.onchange = montrer; montrer();
+    // Lot 44 : ✉ d’une étape → fenêtre « Courriel d’étape » pour ce plant (la fiche se ferme sans enregistrer).
+    d.querySelectorAll('[data-dp-courriel]').forEach(b => b.onclick = () => { const p = parId(S.projets, s.projet_id); d.close(); if (p) K.ouvrirCourriel(p, { etapeId: b.dataset.dpCourriel, siteIds: [s.id] }); });
     const f = d.querySelector('[data-dp-fermer]');
     if (f) f.onclick = async () => { if (f.dataset.ok !== '1') { f.dataset.ok = '1'; f.textContent = 'Confirmer : Déployé'; f.classList.add('primaire'); return; } d.close(); await fermerSupport(s); };
     const x = d.querySelector('[data-dp-suppr]');
@@ -594,24 +605,25 @@ export function installerDeploiement(c) {
     const nbCoches = id => S.depCoches.filter(x => x.etape_id === id).length;
     const d = dialogue(`<form>
       <div class="tete-d"><h2>Étapes du déploiement</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
-      <div class="corps"><div class="champ large" data-lignes></div>
-        <div class="champ large"><button type="button" class="btn" data-ajout>＋ Étape</button></div>
+      <div class="corps">${K.hautEtapes(p)}<div class="champ large" data-lignes></div>
+        <div class="champ large"><button type="button" class="btn" data-ajout>＋ Étape</button></div>${K.basEtapes()}
         <p class="aide champ large">Par site : cochée site par site. Par vague : cochée une fois pour la vague, vaut pour tous ses sites (ex. un billet par vague).
           « Mise en service » : la cocher met le site En déploiement (une seule étape; changer d’étape ne modifie pas les sites déjà en service).
           La portée d’une étape déjà cochée ne change plus.</p></div>
       <div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Enregistrer</button></div>
-    </form>`, async () => {
+    </form>`, async fd => {
       lire();
       if (lignes.some(l => !l.libelle.trim())) { toast('Chaque étape doit avoir un libellé.'); return false; }
       for (const l of retirees) { const { error } = await sb.from('deploiement_etapes').delete().eq('id', l.id); if (error) { toast('Échec : ' + messageErreur(error)); return false; } }
       // Retirer d’abord l’ancienne « mise en service » (index unique), puis enregistrer dans l’ordre.
       const ordonnees = [...lignes.filter(l => !l.mise_en_service), ...lignes.filter(l => l.mise_en_service)];
       for (const l of ordonnees) {
-        const ligne = { ordre: lignes.indexOf(l) + 1, libelle: l.libelle.trim(), portee: l.portee, champ: (l.champ || '').trim() || null, mise_en_service: !!l.mise_en_service };
+        const ligne = { ordre: lignes.indexOf(l) + 1, libelle: l.libelle.trim(), portee: l.portee, champ: (l.champ || '').trim() || null, mise_en_service: !!l.mise_en_service, ...(l.auto ? {} : K.champsModele(l)) };
         const r = l.id ? await sb.from('deploiement_etapes').update(ligne).eq('id', l.id) : await sb.from('deploiement_etapes').insert({ ...ligne, projet_id: p.id, auto: l.auto || null });
         if (r.error) { toast(`Échec (« ${ligne.libelle} ») : ${messageErreur(r.error)}`); await rafraichir(); return false; }
       }
-      toast('Étapes enregistrées'); await rafraichir();
+      const errSig = await K.sauverSignature(fd);
+      toast(errSig ? `Étapes enregistrées, mais signature : ${errSig}` : 'Étapes enregistrées'); await rafraichir();
     });
     d.classList.add('gp-large');
     const zone = d.querySelector('[data-lignes]');
@@ -619,7 +631,7 @@ export function installerDeploiement(c) {
       zone.querySelectorAll('[data-i]').forEach(el => {
         const l = lignes[+el.dataset.i];
         l.libelle = el.querySelector('[data-k=libelle]').value;
-        if (!l.auto) { l.portee = el.querySelector('[data-k=portee]').value; l.champ = el.querySelector('[data-k=champ]').value; l.mise_en_service = el.querySelector('[data-k=mes]').checked; }
+        if (!l.auto) { l.portee = el.querySelector('[data-k=portee]').value; l.champ = el.querySelector('[data-k=champ]').value; l.mise_en_service = el.querySelector('[data-k=mes]').checked; K.lireModele(el, l); }
       });
     }
     function dessiner() {
@@ -633,11 +645,12 @@ export function installerDeploiement(c) {
           <div class="dp-ed-opts">${l.auto ? '<span class="dp-auto">automatique : faite quand le site a une vague</span>' : `
             <select data-k="portee" ${coches ? 'disabled title="Déjà cochée : portée fixe"' : ''} aria-label="Portée"><option value="site" ${l.portee !== 'vague' ? 'selected' : ''}>Par site</option><option value="vague" ${l.portee === 'vague' ? 'selected' : ''}>Par vague</option></select>
             <input data-k="champ" value="${esc(l.champ || '')}" placeholder="Valeur à saisir (facultatif, ex. N° de billet)" aria-label="Valeur à saisir">
-            <label class="champ case"><input type="radio" name="mes" data-k="mes" ${l.mise_en_service ? 'checked' : ''}><span>Mise en service</span></label>`}</div></div>`;
+            <label class="champ case"><input type="radio" name="mes" data-k="mes" ${l.mise_en_service ? 'checked' : ''}><span>Mise en service</span></label>`}</div>${K.editeurModele(l)}</div>`;
       }).join('') : '<p class="aide">Aucune étape.</p>';
     }
     zone.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.var) { K.insererVariable(b); return; } // lot 44 : variable insérée au curseur, sans redessiner
       lire();
       if (b.dataset.haut) { const i = +b.dataset.haut; [lignes[i - 1], lignes[i]] = [lignes[i], lignes[i - 1]]; }
       if (b.dataset.bas) { const i = +b.dataset.bas; [lignes[i + 1], lignes[i]] = [lignes[i], lignes[i + 1]]; }
@@ -648,6 +661,7 @@ export function installerDeploiement(c) {
       }
       dessiner();
     });
+    K.suivreFocus(zone); K.brancherHaut(d, { lignes: () => lignes, lire, dessiner });
     d.querySelector('[data-ajout]').onclick = () => { lire(); lignes.push({ libelle: '', portee: 'site', champ: '', mise_en_service: false }); dessiner(); zone.querySelector('[data-i]:last-child [data-k=libelle]')?.focus(); };
     dessiner();
   }

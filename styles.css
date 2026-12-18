@@ -2433,3 +2433,54 @@ html body .pastille.lv-pas.lv-a_faire:not(.pastille-cal) { border-style: dashed;
 #toast.visible:has(.toast-annuler) { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
 .toast-annuler { background: none; border: 1px solid currentColor; color: inherit; font: 700 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 3px 10px; cursor: pointer; border-radius: var(--r); }
 .toast-annuler:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+/* ================= Lot 44 : courriels d’étape + annuaire des plants ================= */
+.dp-mail { background: none; border: 1px solid var(--acier); color: var(--craie); border-radius: 6px; width: 32px; height: 28px; cursor: pointer; font-size: 15px; line-height: 1; }
+.dp-mail:hover { border-color: var(--orange); color: var(--orange-pale, var(--orange)); }
+.dp-mail.manque { color: var(--rouge); border-color: var(--rouge); }
+.dp-mail-mini { padding: 1px 6px; font-size: 12px; }
+.dp-attente { align-items: center; }
+.dp-attente input[type=date] { width: auto; margin-left: 4px; }
+.dp-modele { grid-column: 2 / -1; border: 1px dashed var(--acier); border-radius: 6px; padding: 6px 10px; }
+.dp-modele > summary { cursor: pointer; font-size: 13px; color: var(--brume); }
+.dp-badge-m { font-size: 11px; border: 1px solid var(--acier); border-radius: 4px; padding: 0 5px; margin-left: 6px; color: var(--brume); }
+.dp-badge-m.ok { color: var(--vert); border-color: var(--vert); }
+.dp-modele-corps { display: grid; gap: 8px; margin-top: 8px; }
+.dp-modele-corps textarea { min-height: 150px; font-family: inherit; }
+.dp-modele-l2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dp-puces { display: flex; flex-wrap: wrap; gap: 5px; }
+.dp-puce { background: none; border: 1px dashed var(--acier); color: var(--orange-pale, var(--orange)); border-radius: 4px; padding: 1px 7px; font: 12px var(--mono, monospace); cursor: pointer; }
+.dp-puce:hover { border-style: solid; }
+.dp-copier-m > span { font-size: 12.5px; color: var(--brume); }
+.dp-copier-l { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dp-copier-l select { flex: 1 1 260px; min-width: 0; }
+.dp-signature > summary { cursor: pointer; font-size: 13px; color: var(--brume); }
+.dp-signature textarea { margin-top: 6px; width: 100%; }
+dialog.ce-dialogue { width: min(1060px, 100vw - 24px); }
+.ce-plants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; }
+.ce-plants label { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; font-size: 14px; }
+.ce-plants small { color: var(--brume); }
+.ce-manque, .ce-manque b { color: var(--rouge); }
+.ce-ajout { padding: 0 6px; font-size: 12px; }
+.ce-gauche, .ce-droite { align-self: start; gap: 6px; }
+.ce-dest { border: 1px solid var(--acier); border-radius: 6px; margin-bottom: 6px; }
+.ce-dest > summary { display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px; background: var(--coque-2); cursor: pointer; font-size: 13px; }
+.ce-dest label { display: grid; grid-template-columns: 20px 90px minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; align-items: center; padding: 4px 10px; border-top: 1px solid var(--acier); font-size: 13px; }
+.ce-mail { overflow-wrap: anywhere; }
+.ce-apercu { background: #fbf8f1; color: #222; font: 14px/1.5 Calibri, "Segoe UI", Arial, sans-serif; padding: 12px 16px; border: 1px solid var(--acier); border-radius: 6px; max-height: 420px; overflow: auto; }
+.ce-apercu .ce-hd { font-size: 12.5px; color: #555; border-bottom: 1px solid #ddd; padding-bottom: 6px; margin-bottom: 10px; }
+.ce-retouche > summary { cursor: pointer; font-size: 12.5px; color: var(--brume); margin-top: 6px; }
+.ce-retouche textarea { width: 100%; margin-top: 6px; }
+.ce-annu-outils { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--acier); }
+.ce-annu-outils input[type=search] { flex: 1 1 260px; min-width: 0; }
+.ce-annu-outils select { flex: 0 1 280px; }
+.ce-espace { flex: 1; }
+.ce-annu { overflow: auto; max-height: 60vh; }
+.ce-annu-l { display: grid; grid-template-columns: minmax(0, 1.4fr) 130px minmax(0, 1fr) minmax(0, 1.5fr) 44px; gap: 8px; align-items: center; padding: 5px 18px; border-bottom: 1px solid var(--acier); font-size: 13.5px; }
+.ce-annu-l.ce-th { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--brume); }
+.ce-annu-l.ce-groupe { background: var(--coque-2); }
+@media (max-width: 720px) {
+  .ce-plants, .dp-modele-l2 { grid-template-columns: 1fr; }
+  .ce-dest label { grid-template-columns: 20px minmax(0, 1fr); } .ce-dest label > span:nth-of-type(1) { display: none; }
+  .ce-annu-l { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 40px; } .ce-annu-l > span:nth-child(2), .ce-annu-l > span:nth-child(3) { display: none; }
+}
