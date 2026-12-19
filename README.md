@@ -23,7 +23,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | Vie | Transports | Trajets de la semaine, responsable et statut, génération de la semaine type |
 | | Horaires | Qui est où : semaine type par personne, exceptions datées HOR-AAAA-NNN, jours fériés du Québec, école selon le calendrier scolaire (jour du cycle, cours spéciaux) |
 | | Véhicules | Programme d'entretien saisonnier, interventions, pneus montés, dépenses |
-| | Achats | Liste par magasin, commandes à recevoir, historique |
+| | Achats | Liste par magasin et dans l'ordre du parcours (départements), mode « En magasin », commandes à recevoir, historique |
 | | Abonnements | Budget mensuel et annuel, facturations et fins d'essai à venir |
 | | Bibliothèque | En lecture, prochain livre, avis, terminés |
 | | Routines | Habitudes, cible et réalisations sur 7 jours |
@@ -323,6 +323,18 @@ Données importées de Notion le 6 novembre 2026 (colonne `notion_id` pour la tr
 - **Retour** : chaque écran (module, projet, note, tâche pleine page, sous-onglet) est une entrée de l'historique du navigateur. Bouton Précédent, Alt+←, bouton « retour » de la souris et retour Android ramènent à l'écran précédent, dans le bon onglet ORBITE; une fenêtre ouverte se ferme d'abord. Les filtres (recherche, tri) ne créent pas d'entrée, ils sont gardés avec l'écran (`annuler.js`, `installerRetour`).
 - **Annuler** (migration `20261217_annuler.sql`) : chaque clic ou touche démarre un geste; les écritures des 30 s suivantes portent l'en-tête `x-orbite-geste`, et le déclencheur `zz_journal` (posé sur toutes les tables du schéma public) garde l'état avant / après dans `prive.journal` (effets des autres déclencheurs et cascades compris). **Ctrl+Z** (hors champ texte : là, Ctrl+Z défait la frappe) ou le bouton **Annuler** du message appelle `annuler_geste` : remise en état en une transaction, déclencheurs utilisateur suspendus, clés étrangères vérifiées. Pile des 20 derniers gestes de la session.
 - **Refusé** : registres numérotés ou officiels (décisions, sceaux, rapports, Registre et ses vérifications/propriétaires, décorations, insignes, grades), réglages, abonnements aux notifications, tour de table figé, compte rendu traité, et toute ligne modifiée depuis. Chargement et tâches de fond ne sont jamais journalisés. Journal gardé 2 jours (`journal_purger` au démarrage). Nouvelle table : `select prive.journal_installer();`.
+
+## Achats : magasins et départements ordonnés (lot 45)
+
+Migration `supabase/migrations/20261219_achats_magasins.sql` (à exécuter avant de pousser le code; sans elle, magasin et département restent en texte libre).
+
+- **Données** : `achats_magasins` (nom, ordre, archivé) et `achats_departements` (propres à un magasin : nom unique dans le magasin, ordre du parcours, archivé). Les achats pointent vers eux (`magasin_id`, `departement_id`); les colonnes texte `magasin` et `departement` restent, tenues à jour par la base (déclencheur `achats_lieux`) pour le PDF, la recherche et le registre. Renommer un magasin ou un département renomme ses achats.
+- **Nom tapé** (capture rapide, file hors ligne, « ＋ Nouveau… » de la fiche) : la base retrouve le magasin ou le département par son nom (sans tenir compte des majuscules), sinon le crée à la fin de l'ordre.
+- **Onglet Magasins** : magasins et départements réordonnés par glisser-déposer (poignée ⠿, souris ou doigt; ↑ ↓ au clavier). Toucher un nom : renommer, archiver (s'il sert à un achat, historique compris) ou supprimer (sinon). Les archivés se restaurent en bas de l'onglet.
+- **À acheter** : regroupé par magasin, puis par département dans l'ordre du parcours (01, 02…), « Sans département » en dernier, « Magasin à préciser » à la fin.
+- **Mode « En magasin »** (bouton de l'en-tête ou « En magasin ▸ » d'un magasin) : un écran à gros éléments, seulement les articles à acheter du magasin choisi, dans l'ordre du parcours. Un toucher : « Reçu » (barré, tampon REÇU, il reste affiché jusqu'à la sortie); un second toucher : remis à « À acheter ». Compteur et jauge. Le bouton Retour ramène à la liste.
+- **Fiche d'achat** : listes déroulantes Magasin et Département (filtré selon le magasin, dans l'ordre du parcours); changer de magasin vide le département.
+- Non fait : la sauvegarde hebdo (Edge Function `sauvegarde`) ne liste pas encore ces deux tables.
 
 ## Automatisations (Supabase)
 

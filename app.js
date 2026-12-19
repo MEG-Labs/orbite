@@ -180,6 +180,9 @@ async function chargerDonnees() {
     intEnt: sb.from('interventions_entretiens').select('*'),
     livres: sb.from('livres').select('*').order('titre'),
     achats: sb.from('achats').select('*'),
+    // Lot 45 : magasins et départements ordonnés. Tables absentes (migration 20261219 pas encore faite) → null : texte libre, comme avant.
+    achMagasins: sb.from('achats_magasins').select('*').order('ordre').then(r => r.error ? { data: null } : r),
+    achDepts: sb.from('achats_departements').select('*').order('ordre').then(r => r.error ? { data: null } : r),
     abonnements: sb.from('abonnements').select('*').order('nom'),
     trajets: sb.from('trajets').select('*').order('date_heure'),
     routines: sb.from('routines').select('*'),
@@ -1274,7 +1277,10 @@ function ouvrirCapture() {
   // projet, notes · Jalon : projet (requis), date cible, notes · Rappel : date et heure (requises), notes · Achat : magasin,
   // quantité, besoin pour le, prix, projet · Note : type, cahier, projet, texte. Le reste vit dans « Plus de détails ».
   const T = (...types) => `data-types="${types.join('|')}"`;
-  const magasins = [...new Set(S.achats.map(a => a.magasin).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  // Lot 45 : magasins dans l’ordre du parcours (un nom inconnu crée le magasin à l’enregistrement, côté base).
+  const magasins = Array.isArray(S.achMagasins)
+    ? S.achMagasins.filter(m => !m.archive).sort((a, b) => (a.ordre - b.ordre) || a.nom.localeCompare(b.nom, 'fr')).map(m => m.nom)
+    : [...new Set(S.achats.map(a => a.magasin).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const TYPES_NOTE = ['Note', 'Idée', 'Compte rendu', 'Décision', 'Référence', 'Bilan'];
   const d = dialogueAvert(`<form class="capture-rapide" novalidate>
     <div class="tete-d"><h2>Capture rapide</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>

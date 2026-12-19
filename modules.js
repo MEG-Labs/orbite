@@ -259,7 +259,20 @@ export function installerModules(c) {
 
   /* ================= Achats ================= */
   const STATUTS_ACHAT = ['À compléter', 'À acheter', 'Commandé', 'Partiellement reçu', 'Reçu', 'Annulé', 'Abandonné'];
-  function ligneAchat(a) {
+  const A_ACHETER = ['À compléter', 'À acheter'];
+  // Lot 45 : magasins et départements ordonnés (migration 20261219). Sans la migration (S.achMagasins = null) : texte libre, comme avant.
+  // Les colonnes texte achats.magasin / achats.departement restent tenues à jour par la base (déclencheur achats_lieux).
+  const lieuxOk = () => Array.isArray(S.achMagasins) && Array.isArray(S.achDepts);
+  const parOrdre = (x, y) => (x.ordre - y.ordre) || x.nom.localeCompare(y.nom, 'fr');
+  const parItem = (x, y) => (x.item || '').localeCompare(y.item || '', 'fr');
+  const magasinsListe = (tous = false) => (S.achMagasins || []).filter(m => tous || !m.archive).sort(parOrdre);
+  const deptsDe = (magId, tous = false) => (S.achDepts || []).filter(d => d.magasin_id === magId && (tous || !d.archive)).sort(parOrdre);
+  const deux = n => String(n).padStart(2, '0');
+  // Numéro du département dans le parcours (01, 02…), compté sur les départements actifs du magasin.
+  const rangDept = d => { const i = deptsDe(d.magasin_id).indexOf(d); return i < 0 ? '' : deux(i + 1); };
+  const libDept = d => `${rangDept(d) ? rangDept(d) + ' · ' : ''}${d.nom}${d.archive ? ' (archivé)' : ''}`;
+
+  function ligneAchatHtml(a, sansDept) {
     const p = parId(S.projets, a.projet_id);
     const total = a.quantite && a.prix_unitaire ? a.quantite * a.prix_unitaire : null;
     const fait = a.statut === 'Reçu';
@@ -267,26 +280,62 @@ export function installerModules(c) {
       <button class="coche ${fait ? 'fait' : ''}" data-recu="${a.id}" aria-label="${fait ? 'Remettre à acheter' : 'Marquer reçu'} : ${esc(a.item)}"></button>
       <div><div class="titre">${tk('achats', a)}${esc(a.item)}</div><div class="meta">
         ${a.quantite ? `<span>${esc(a.quantite)} ${esc(a.unite || '')}</span>` : '<span class="retard">Quantité à préciser</span>'}
-        ${a.departement ? `<span>${esc(a.departement)}</span>` : ''}${p ? `<span>${tk('projets', p)}${esc(p.titre)}</span>` : ''}
+        ${a.departement && !sansDept ? `<span>${esc(a.departement)}</span>` : ''}${p ? `<span>${tk('projets', p)}${esc(p.titre)}</span>` : ''}
         ${a.priorite ? `<span class="retard">${esc(a.priorite)}</span>` : ''}${a.besoin_pour ? `<span>Pour le ${esc(jourDate(a.besoin_pour))}</span>` : ''}
         ${!['À acheter', 'Reçu'].includes(a.statut) ? pastille(a.statut) : ''}${a.budget_ligne_id ? '<span>budget</span>' : ''}${a.facture_chemin ? '<span>facture</span>' : ''}</div></div>
       <div class="droite">${fmtArgent(total)}</div></li>`;
   }
+  // Utilisée aussi par les blocs Budget et Achats d’un projet (.map(ligneAchat)) : un seul paramètre.
+  function ligneAchat(a) { return ligneAchatHtml(a, false); }
+
+  // Sections d’un magasin dans l’ordre du parcours; les articles sans département viennent en dernier.
+  function sectionsDepts(magId, its) {
+    const ds = deptsDe(magId, true);
+    const secs = ds.map(d => ({ titre: libDept(d), items: its.filter(a => a.departement_id === d.id).sort(parItem) })).filter(s => s.items.length);
+    const sans = its.filter(a => !a.departement_id || !ds.some(d => d.id === a.departement_id)).sort(parItem);
+    if (sans.length) secs.push({ titre: 'Sans département', items: sans });
+    return secs;
+  }
+  function corpsAcheterOrdonne(items) {
+    const blocs = magasinsListe(true).map(m => {
+      const its = items.filter(a => a.magasin_id === m.id);
+      if (!its.length) return '';
+      const corps = sectionsDepts(m.id, its).map(s => `<h3 class="ach-dept">${esc(s.titre)}</h3><ul class="lignes">${s.items.map(a => ligneAchatHtml(a, true)).join('')}</ul>`).join('');
+      return bloc(esc(m.nom), its.length, corps, `<button type="button" class="btn" data-parcours="${m.id}">En magasin ▸</button>`, 'ach-mag');
+    });
+    const sans = items.filter(a => !a.magasin_id).sort(parItem);
+    if (sans.length) blocs.push(bloc('Magasin à préciser', sans.length, `<ul class="lignes">${sans.map(ligneAchat).join('')}</ul>`));
+    return blocs.join('') || bloc('Liste', 0, vide('Rien à acheter. Note un article dès que tu y penses.'));
+  }
+
   function vueAchats(v) {
-    const onglet = S.filtres.achats || 'acheter';
-    const groupes = { acheter: ['À compléter', 'À acheter'], recevoir: ['Commandé', 'Partiellement reçu'], historique: ['Reçu', 'Annulé', 'Abandonné'] };
-    const items = S.achats.filter(a => groupes[onglet].includes(a.statut)).sort((a, b) => b.cree_le.localeCompare(a.cree_le));
+    const lieux = lieuxOk();
+    if (lieux && S.filtres.sous === 'parcours') return vueParcours(v);
+    let onglet = S.filtres.achats || 'acheter';
+    if (onglet === 'magasins' && !lieux) onglet = 'acheter';
+    const groupes = { acheter: A_ACHETER, recevoir: ['Commandé', 'Partiellement reçu'], historique: ['Reçu', 'Annulé', 'Abandonné'] };
+    const items = onglet === 'magasins' ? [] : S.achats.filter(a => groupes[onglet].includes(a.statut)).sort((a, b) => b.cree_le.localeCompare(a.cree_le));
     let corps;
-    if (onglet === 'acheter') {
-      const parMag = {};
-      items.forEach(a => (parMag[a.magasin || 'Magasin à préciser'] ||= []).push(a));
-      corps = Object.keys(parMag).sort().map(m => bloc(esc(m), parMag[m].length, `<ul class="lignes">${parMag[m].map(ligneAchat).join('')}</ul>`)).join('') || bloc('Liste', 0, vide('Rien à acheter. Note un article dès que tu y penses.'));
+    if (onglet === 'magasins') corps = corpsMagasins();
+    else if (onglet === 'acheter') {
+      if (lieux) corps = corpsAcheterOrdonne(items);
+      else {
+        const parMag = {};
+        items.forEach(a => (parMag[a.magasin || 'Magasin à préciser'] ||= []).push(a));
+        corps = Object.keys(parMag).sort().map(m => bloc(esc(m), parMag[m].length, `<ul class="lignes">${parMag[m].map(ligneAchat).join('')}</ul>`)).join('') || bloc('Liste', 0, vide('Rien à acheter. Note un article dès que tu y penses.'));
+      }
     } else corps = bloc(onglet === 'recevoir' ? 'À recevoir' : 'Historique', items.length, items.length ? `<ul class="lignes">${items.map(ligneAchat).join('')}</ul>` : vide(onglet === 'recevoir' ? 'Aucune commande en attente.' : 'Rien dans l’historique.'));
-    v.innerHTML = entete('Achats', 'Tout ce qu’il faut acheter, par magasin. Le projet est facultatif.', '<button class="btn primaire" id="ajAchat">Ajouter un article</button>') + `
+    const onglets = [['acheter', 'À acheter'], ['recevoir', 'À recevoir'], ['historique', 'Historique'], ...(lieux ? [['magasins', 'Magasins']] : [])];
+    const nbOnglet = k => k === 'magasins' ? magasinsListe().length : S.achats.filter(a => groupes[k].includes(a.statut)).length;
+    // Premier magasin (dans l’ordre) qui a quelque chose à acheter : cible du bouton « En magasin » de l’en-tête.
+    const premierMag = lieux ? magasinsListe().find(m => S.achats.some(a => a.magasin_id === m.id && A_ACHETER.includes(a.statut))) : null;
+    v.innerHTML = entete('Achats', lieux ? 'Tout ce qu’il faut acheter, par magasin et dans l’ordre du parcours. Le projet est facultatif.' : 'Tout ce qu’il faut acheter, par magasin. Le projet est facultatif.',
+      `${premierMag ? `<button class="btn" data-parcours="${premierMag.id}">En magasin</button>` : ''}<button class="btn primaire" id="ajAchat">Ajouter un article</button>`) + `
       <div class="outils"><div class="onglets">
-        ${[['acheter', 'À acheter'], ['recevoir', 'À recevoir'], ['historique', 'Historique']].map(([k, l]) => `<button aria-pressed="${onglet === k}" data-onglet="${k}">${l} <span class="nb">${S.achats.filter(a => groupes[k].includes(a.statut)).length}</span></button>`).join('')}
+        ${onglets.map(([k, l]) => `<button aria-pressed="${onglet === k}" data-onglet="${k}">${l} <span class="nb">${nbOnglet(k)}</span></button>`).join('')}
       </div></div><div class="pile">${corps}</div>`;
     v.querySelectorAll('[data-onglet]').forEach(b => b.onclick = () => { S.filtres.achats = b.dataset.onglet; c.rendre(); });
+    v.querySelectorAll('[data-parcours]').forEach(b => b.onclick = e => { e.stopPropagation(); ouvrirParcours(b.dataset.parcours); });
     $('#ajAchat').onclick = () => ficheAchat({ statut: 'À acheter', unite: 'unité', quantite: 1 });
     v.querySelectorAll('[data-recu]').forEach(b => b.onclick = async e => {
       e.stopPropagation(); const a = parId(S.achats, b.dataset.recu);
@@ -295,15 +344,232 @@ export function installerModules(c) {
       toast(a.statut === 'Reçu' ? 'Remis à acheter' : 'Reçu'); rafraichir();
     });
     brancher(v, '[data-achat]', el => ficheAchat(parId(S.achats, el.dataset.achat)));
+    if (onglet === 'magasins') brancherMagasins(v);
   }
+
+  /* ---------- Lot 45 : mode « En magasin » (parcours) ---------- */
+  // Écran plein (S.filtres.sous = 'parcours' : une entrée dans l’historique, le bouton Retour ramène à la liste).
+  // Les articles touchés pendant le parcours (S.filtres.achatsParcours.vus) restent affichés, barrés, jusqu’à la sortie.
+  function ouvrirParcours(magId) {
+    S.filtres.sous = 'parcours'; S.filtres.achatsParcours = { mag: magId, vus: [] };
+    c.rendre(); window.scrollTo(0, 0);
+  }
+  function quitterParcours() {
+    delete S.filtres.sous; delete S.filtres.achatsParcours; S.filtres.achats = 'acheter';
+    rafraichir(); window.scrollTo(0, 0);
+  }
+  function vueParcours(v) {
+    const p = S.filtres.achatsParcours ||= { mag: null, vus: [] };
+    p.vus ||= [];
+    const mags = magasinsListe();
+    if (!mags.some(m => m.id === p.mag)) {
+      p.mag = (mags.find(m => S.achats.some(a => a.magasin_id === m.id && A_ACHETER.includes(a.statut))) || mags[0])?.id || null;
+      p.vus = [];
+    }
+    const recu = a => a.statut === 'Reçu';
+    const its = S.achats.filter(a => a.magasin_id === p.mag && (A_ACHETER.includes(a.statut) || p.vus.includes(a.id)));
+    const total = its.length, faits = its.filter(recu).length, reste = total - faits;
+    const secs = p.mag ? sectionsDepts(p.mag, its) : [];
+    const meta = a => [a.quantite ? `${+a.quantite} ${a.unite || ''}`.trim() : 'Quantité à préciser', numero('achats', a), a.notes ? a.notes.split('\n')[0].slice(0, 60) : ''].filter(Boolean).map(esc).join(' · ');
+    const prio = a => /^[12]/.test(a.priorite || '') ? `<span class="pc-prio">${esc(a.priorite.replace(/^\d\s*—\s*/, ''))}</span>` : '';
+    v.innerHTML = `<div class="parcours">
+      <div class="parcours-tete"><h1>En magasin</h1><button type="button" class="btn" id="pcQuitter">Quitter</button></div>
+      <div class="parcours-barre">
+        <label class="champ"><span>Magasin</span><select id="pcMag">${mags.map(m => `<option value="${m.id}" ${m.id === p.mag ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</select></label>
+        <div class="parcours-compte" aria-live="polite"><b>${faits} / ${total}</b><span>${total ? reste ? `reste ${reste} article${reste > 1 ? 's' : ''}` : 'parcours complet' : ''}</span></div>
+      </div>
+      <div class="parcours-jauge" role="progressbar" aria-label="Articles pris" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${faits}"><span style="width:${total ? Math.round(faits / total * 100) : 0}%"></span></div>
+      ${total ? secs.map(s => {
+        const r = s.items.filter(a => !recu(a)).length;
+        return `<section class="parcours-dept"><h2><span>${esc(s.titre)}</span><span class="aide">${r ? `${r} à prendre` : 'complet'}</span></h2>
+          <ul>${s.items.map(a => `<li><button type="button" class="parcours-art ${recu(a) ? 'recu' : ''}" data-pc="${a.id}" aria-pressed="${recu(a)}">
+            <span class="pc-boite" aria-hidden="true"></span>
+            <span class="pc-texte"><span class="pc-nom">${esc(a.item)}</span><span class="pc-meta">${meta(a)}</span></span>
+            ${recu(a) ? '<span class="pc-tampon">Reçu</span>' : prio(a)}</button></li>`).join('')}</ul></section>`;
+      }).join('') : vide(mags.length ? 'Rien à acheter dans ce magasin.' : 'Aucun magasin. Ajoute-en un dans l’onglet Magasins.')}
+      <div class="parcours-pied"><button type="button" class="btn primaire" id="pcFin">Terminer le parcours</button>
+        <p class="aide">Un toucher : reçu. Un second toucher : remis à acheter.</p></div>
+    </div>`;
+    v.querySelector('#pcQuitter').onclick = quitterParcours;
+    v.querySelector('#pcFin').onclick = quitterParcours;
+    v.querySelector('#pcMag').onchange = e => { p.mag = e.target.value; p.vus = []; c.rendre(); };
+    v.querySelectorAll('[data-pc]').forEach(b => b.onclick = async () => {
+      const a = parId(S.achats, b.dataset.pc); if (!a) return;
+      const avant = a.statut, apres = avant === 'Reçu' ? 'À acheter' : 'Reçu';
+      if (!p.vus.includes(a.id)) p.vus.push(a.id);
+      // Affichage immédiat (réseau lent en magasin), puis enregistrement; retour en arrière si l’écriture échoue.
+      a.statut = apres; c.rendre();
+      document.querySelector(`[data-pc="${a.id}"]`)?.focus({ preventScroll: true });
+      const { error } = await sb.from('achats').update({ statut: apres }).eq('id', a.id);
+      if (error) { a.statut = avant; c.rendre(); return toast('Non enregistré : ' + error.message); }
+      toast(apres === 'Reçu' ? `Reçu : ${a.item}` : `Remis à acheter : ${a.item}`);
+    });
+  }
+
+  /* ---------- Lot 45 : onglet Magasins (ordre du parcours) ---------- */
+  function corpsMagasins() {
+    const ouverts = (k, id) => S.achats.filter(a => a[k] === id && A_ACHETER.includes(a.statut)).length;
+    const mags = magasinsListe();
+    const blocs = mags.map(m => {
+      const ds = deptsDe(m.id), n = ouverts('magasin_id', m.id);
+      return `<section class="bloc mag-bloc" data-ordre-id="${m.id}">
+        <header><button type="button" class="poignee-ord" data-poignee aria-label="Déplacer le magasin ${esc(m.nom)} (flèches haut et bas au clavier)">⠿</button>
+          <h2><button type="button" class="mag-lien" data-mag-ouvrir="${m.id}" title="Renommer ou archiver">${esc(m.nom)}</button> <span class="nb">${ds.length}</span></h2>
+          <span class="aide">${n ? `${n} à acheter` : 'rien à acheter'}</span></header>
+        <ol class="mag-depts">${ds.map((d, i) => { const k = ouverts('departement_id', d.id); return `<li class="mag-dept" data-ordre-id="${d.id}">
+          <button type="button" class="poignee-ord" data-poignee aria-label="Déplacer ${esc(d.nom)} (flèches haut et bas au clavier)">⠿</button>
+          <span class="mag-rang">${deux(i + 1)}</span>
+          <button type="button" class="mag-lien mag-nom" data-dept-ouvrir="${d.id}" title="Renommer ou archiver">${esc(d.nom)}</button>
+          <span class="aide">${k ? `${k} à acheter` : '—'}</span></li>`; }).join('')}</ol>
+        ${ds.length ? '' : '<p class="aide mag-vide">Aucun département. Ajoute-les dans l’ordre de ton parcours.</p>'}
+        <button type="button" class="btn mag-ajout" data-dept-ajouter="${m.id}">＋ Ajouter un département</button></section>`;
+    }).join('');
+    const archMags = (S.achMagasins || []).filter(m => m.archive).sort(parOrdre);
+    const archDepts = (S.achDepts || []).filter(d => d.archive && !parId(S.achMagasins, d.magasin_id)?.archive).sort(parOrdre);
+    const nbArch = archMags.length + archDepts.length;
+    const archives = nbArch ? `<details class="bloc mag-archives"><summary>Archivés <span class="nb">${nbArch}</span></summary><ul class="lignes">
+      ${archMags.map(m => `<li class="ligne ferme"><div><div class="titre">${esc(m.nom)}</div><div class="meta"><span>Magasin</span></div></div><button type="button" class="btn" data-restaurer="achats_magasins:${m.id}">Restaurer</button></li>`).join('')}
+      ${archDepts.map(d => `<li class="ligne ferme"><div><div class="titre">${esc(d.nom)}</div><div class="meta"><span>Département de ${esc(parId(S.achMagasins, d.magasin_id)?.nom || '?')}</span></div></div><button type="button" class="btn" data-restaurer="achats_departements:${d.id}">Restaurer</button></li>`).join('')}
+    </ul></details>` : '';
+    return `<p class="aide mag-consigne">Place les magasins et leurs départements dans l’ordre où tu les traverses : glisse la poignée ⠿ (ou ↑ ↓ au clavier). La liste À acheter et le mode En magasin suivent cet ordre. Touche un nom pour le renommer ou l’archiver.</p>
+      <div class="mag-liste">${blocs}</div>${mags.length ? '' : bloc('Magasins', 0, vide('Aucun magasin. Ajoute le premier.'))}
+      <div class="rangee"><button type="button" class="btn primaire" id="ajMagasin">＋ Magasin</button></div>${archives}`;
+  }
+  function brancherMagasins(v) {
+    const liste = v.querySelector('.mag-liste');
+    if (liste) rendreOrdonnable(liste, '.mag-bloc', 'achats_magasins');
+    v.querySelectorAll('.mag-depts').forEach(ol => rendreOrdonnable(ol, '.mag-dept', 'achats_departements'));
+    v.querySelector('#ajMagasin').onclick = () => ficheLieu('achats_magasins', {});
+    v.querySelectorAll('[data-mag-ouvrir]').forEach(b => b.onclick = () => ficheLieu('achats_magasins', parId(S.achMagasins, b.dataset.magOuvrir)));
+    v.querySelectorAll('[data-dept-ouvrir]').forEach(b => b.onclick = () => ficheLieu('achats_departements', parId(S.achDepts, b.dataset.deptOuvrir)));
+    v.querySelectorAll('[data-dept-ajouter]').forEach(b => b.onclick = () => ficheLieu('achats_departements', { magasin_id: b.dataset.deptAjouter }));
+    v.querySelectorAll('[data-restaurer]').forEach(b => b.onclick = async () => {
+      const [table, id] = b.dataset.restaurer.split(':');
+      const { error } = await sb.from(table).update({ archive: false }).eq('id', id);
+      if (error) return toast('Échec : ' + error.message);
+      toast('Restauré'); rafraichir();
+    });
+  }
+  // Fiche d’un magasin ou d’un département : nom; Archiver (s’il sert à un achat) ou Supprimer (sinon).
+  function ficheLieu(table, l) {
+    const estMag = table === 'achats_magasins';
+    const cle = estMag ? 'magasin_id' : 'departement_id';
+    const nb = l.id ? S.achats.filter(a => a[cle] === l.id).length : 0;
+    const mag = estMag ? null : parId(S.achMagasins, l.magasin_id);
+    const freres = estMag ? (S.achMagasins || []) : (S.achDepts || []).filter(x => x.magasin_id === l.magasin_id);
+    const pied = l.id ? `<div class="champ large"><span>${nb ? 'Archiver' : 'Supprimer'}</span><span class="rangee">
+      <button type="button" class="btn ${nb ? '' : 'danger'}" data-lieu-retirer>${nb ? (estMag ? 'Archiver le magasin' : 'Archiver le département') : (estMag ? 'Supprimer le magasin' : 'Supprimer le département')}</button>
+      <span class="aide">${nb ? `${nb} achat${nb > 1 ? 's y sont rattachés' : ' y est rattaché'} (historique compris) : ${estMag ? 'le magasin' : 'le département'} ne peut qu’être archivé. Il disparaît des listes et du parcours; ses achats le gardent.`
+        : estMag ? 'Aucun achat rattaché. Ses départements sont supprimés avec lui.' : 'Aucun achat rattaché.'}</span></span></div>` : '';
+    const d = fiche({ titre: l.id ? l.nom : estMag ? 'Nouveau magasin' : `Nouveau département · ${mag?.nom || ''}`, table, ligne: l, supprimable: false, pied,
+      champs: [{ k: 'nom', l: estMag ? 'Nom du magasin' : 'Nom du département ou rayon', req: true, large: true, titre: true }],
+      avant: val => {
+        if (l.id) return;
+        val.ordre = Math.max(0, ...freres.filter(x => !x.archive).map(x => x.ordre)) + 1; // à la fin du parcours
+        if (!estMag) val.magasin_id = l.magasin_id;
+      } });
+    const b = d.querySelector('[data-lieu-retirer]');
+    if (b) b.onclick = async () => {
+      if (!nb && b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmer la suppression'; return; }
+      const r = nb ? await sb.from(table).update({ archive: true }).eq('id', l.id) : await sb.from(table).delete().eq('id', l.id);
+      if (r.error) return toast('Échec : ' + r.error.message);
+      d.close(); toast(nb ? 'Archivé' : 'Supprimé'); rafraichir();
+    };
+  }
+  // Glisser-déposer d’une liste ordonnée (souris et doigt, poignée [data-poignee]); ↑ ↓ au clavier sur la poignée.
+  // Même principe que les encadrés de l’accueil : fantôme qui suit le pointeur, trou à l’endroit du dépôt, défilement auto.
+  function rendreOrdonnable(liste, sel, table) {
+    const elements = () => [...liste.querySelectorAll(`:scope > ${sel}`)];
+    elements().forEach(el => {
+      const h = el.querySelector(':scope > [data-poignee], :scope > header > [data-poignee]'); if (!h) return;
+      h.addEventListener('keydown', e => {
+        if (e.key === 'ArrowUp' && el.previousElementSibling?.matches(sel)) liste.insertBefore(el, el.previousElementSibling);
+        else if (e.key === 'ArrowDown' && el.nextElementSibling?.matches(sel)) liste.insertBefore(el.nextElementSibling, el);
+        else return;
+        e.preventDefault(); h.focus(); enregistrerOrdre(liste, sel, table);
+      });
+      h.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        h.setPointerCapture(e.pointerId);
+        const r = el.getBoundingClientRect();
+        const g = { dy: e.clientY - r.top, y: e.clientY };
+        const fantome = el.cloneNode(true); fantome.classList.add('fantome-ordre'); fantome.removeAttribute('data-ordre-id');
+        Object.assign(fantome.style, { width: r.width + 'px', left: r.left + 'px', top: r.top + 'px' });
+        const trou = document.createElement(el.tagName === 'LI' ? 'li' : 'div'); trou.className = 'trou-ordre'; trou.style.height = r.height + 'px';
+        // L’élément reste dans la page (masqué) : la capture du pointeur sur sa poignée doit survivre au glissement.
+        el.after(trou); el.classList.add('ordre-masque');
+        document.body.appendChild(fantome); document.body.classList.add('glisse-ordre');
+        if (e.pointerType !== 'mouse' && navigator.vibrate) navigator.vibrate(15);
+        const bandeau = document.querySelector('.bandeau');
+        const placer = () => {
+          fantome.style.top = g.y - g.dy + 'px';
+          const autres = elements().filter(f => f !== el);
+          const avant = autres.find(f => { const fr = f.getBoundingClientRect(); return g.y < fr.top + fr.height / 2; });
+          if (avant) { if (trou.nextElementSibling !== avant) liste.insertBefore(trou, avant); }
+          else { const dernier = autres[autres.length - 1]; if (dernier && trou.previousElementSibling !== dernier) dernier.after(trou); }
+        };
+        const defil = setInterval(() => {
+          const av = scrollY;
+          if (g.y < 80 + (bandeau?.offsetHeight || 0)) window.scrollBy(0, -14); else if (g.y > innerHeight - 110) window.scrollBy(0, 14);
+          if (scrollY !== av) placer();
+        }, 16);
+        const bouger = ev => { g.y = ev.clientY; placer(); };
+        const finir = () => {
+          clearInterval(defil);
+          h.removeEventListener('pointermove', bouger); h.removeEventListener('pointerup', finir); h.removeEventListener('pointercancel', finir);
+          fantome.remove(); trou.replaceWith(el); el.classList.remove('ordre-masque'); document.body.classList.remove('glisse-ordre');
+          enregistrerOrdre(liste, sel, table);
+        };
+        h.addEventListener('pointermove', bouger); h.addEventListener('pointerup', finir); h.addEventListener('pointercancel', finir);
+      });
+    });
+  }
+  async function enregistrerOrdre(liste, sel, table) {
+    const src = table === 'achats_magasins' ? S.achMagasins : S.achDepts;
+    const ids = [...liste.querySelectorAll(`:scope > ${sel}`)].map(el => el.dataset.ordreId);
+    const changes = ids.map((id, i) => [parId(src, id), i + 1]).filter(([x, o]) => x && x.ordre !== o);
+    if (!changes.length) return;
+    changes.forEach(([x, o]) => { x.ordre = o; });
+    // Numéros visibles (01, 02…) remis à jour tout de suite, avant la réponse du serveur.
+    liste.querySelectorAll(`:scope > ${sel} > .mag-rang`).forEach((s, i) => { s.textContent = deux(i + 1); });
+    const res = await Promise.all(changes.map(([x, o]) => sb.from(table).update({ ordre: o }).eq('id', x.id)));
+    const err = res.find(r => r.error)?.error;
+    toast(err ? 'Ordre non enregistré : ' + err.message : 'Ordre enregistré');
+    rafraichir();
+  }
+
   function ficheAchat(a) {
+    const lieux = lieuxOk();
     const magasins = [...new Set([...S.achats.map(x => x.magasin).filter(Boolean)])];
     const postes = () => S.budget.slice().sort((x, y) => (x.lot || '').localeCompare(y.lot || '') || x.poste.localeCompare(y.poste))
       .map(l => [l.id, `${parId(S.projets, l.projet_id)?.titre || ''} · ${(l.lot || '').replace(/^\d+ · /, '')} · ${l.poste}`]);
+    // Lot 45 : listes déroulantes. « ＋ Nouveau… » fait apparaître un champ de nom; la base crée le magasin ou le
+    // département (à la fin de l’ordre) à l’enregistrement. Les archivés ne sont proposés que s’ils sont déjà choisis.
+    const optsMag = () => [...(S.achMagasins || []).filter(m => !m.archive || m.id === a.magasin_id).sort(parOrdre).map(m => [m.id, m.archive ? `${m.nom} (archivé)` : m.nom]),
+      ['__nouveau', '＋ Nouveau magasin…']];
+    const optsDept = magId => !magId ? [] : magId === '__nouveau' ? [['__nouveau', '＋ Nouveau département…']]
+      : [...deptsDe(magId, true).filter(d => !d.archive || d.id === a.departement_id).map(d => [d.id, libDept(d)]), ['__nouveau', '＋ Nouveau département…']];
+    const champsLieu = lieux ? [
+      { k: 'magasin_id', l: 'Magasin', t: 'select', o: optsMag },
+      { k: 'departement_id', l: 'Département ou rayon', t: 'select', o: () => optsDept(a.magasin_id) },
+      { k: 'magasin_nouveau', l: 'Nom du nouveau magasin', virtuel: true },
+      { k: 'departement_nouveau', l: 'Nom du nouveau département', virtuel: true },
+    ] : [];
     const pied = `<div class="champ large facture"><span>Photo ou PDF de la facture</span>
       ${a.facture_chemin ? `<div class="rangee"><button type="button" class="btn" data-voir-facture>Voir la facture</button><span class="aide">Une nouvelle photo remplace l’ancienne.</span></div>` : ''}
       <input type="file" name="facture" accept="image/*,application/pdf"></div>` + (c.achatsDurables?.() ? piedReg('achats', a, '') : '');
-    const d = fiche({ titre: a.id ? a.item : 'Nouvel article', table: 'achats', ligne: a, pied, apres: async (id, val, fd) => {
+    const d = fiche({ titre: a.id ? a.item : 'Nouvel article', table: 'achats', ligne: a, pied, avant: lieux ? (val, fd) => {
+      const nom = k => (fd.get(k) || '').toString().trim();
+      if (val.magasin_id === '__nouveau') {
+        if (!nom('magasin_nouveau')) { toast('Donne un nom au nouveau magasin.'); return false; }
+        val.magasin_id = null; val.magasin = nom('magasin_nouveau');
+      }
+      if (val.departement_id === '__nouveau') {
+        if (!nom('departement_nouveau')) { toast('Donne un nom au nouveau département.'); return false; }
+        val.departement_id = null; val.departement = nom('departement_nouveau');
+      }
+    } : undefined, apres: async (id, val, fd) => {
       const f = fd.get('facture');
       if (!f || !f.size) return;
       // Les problèmes de facture sont renvoyés à fiche(), qui les affiche (un toast ici serait aussitôt remplacé par « Enregistré »).
@@ -319,9 +585,9 @@ export function installerModules(c) {
     }, champs: [
       { k: 'item', l: 'Article', req: true, large: true, titre: true },
       { k: 'statut', l: 'Statut', t: 'select', o: STATUTS_ACHAT, req: true },
-      { k: 'magasin', l: 'Magasin', ph: magasins.join(', ') },
+      ...(lieux ? champsLieu : [{ k: 'magasin', l: 'Magasin', ph: magasins.join(', ') }]),
       { k: 'quantite', l: 'Quantité', t: 'number' }, { k: 'unite', l: 'Unité', ph: 'unité, paquet, boîte…' },
-      { k: 'departement', l: 'Département ou rayon' }, { k: 'priorite', l: 'Priorité', t: 'select', o: ['1 — Urgent', '2 — Bientôt', '3 — Quand possible'] },
+      ...(lieux ? [] : [{ k: 'departement', l: 'Département ou rayon' }]), { k: 'priorite', l: 'Priorité', t: 'select', o: ['1 — Urgent', '2 — Bientôt', '3 — Quand possible'] },
       { k: 'prix_unitaire', l: 'Prix unitaire (CAD)', t: 'number', step: 0.01 }, { k: 'montant_paye', l: 'Montant payé (CAD)', t: 'number', step: 0.01 },
       { k: 'besoin_pour', l: 'Besoin pour le', t: 'date' }, { k: 'projet_id', l: 'Projet', t: 'ref', o: () => S.projets, lib: 'titre' },
       ...(c.achatsDurables?.() ? [{ section: 'Bien durable' },
@@ -334,6 +600,21 @@ export function installerModules(c) {
       { k: 'budget_ligne_id', l: 'Poste de budget (passe à « Payé » quand l’article est reçu)', t: 'select', o: postes, large: true },
       { k: 'notes', l: 'Notes', t: 'textarea' },
     ] });
+    if (lieux) {
+      // Département filtré selon le magasin choisi; changer de magasin vide le département.
+      const sm = d.querySelector('[name=magasin_id]'), sd = d.querySelector('[name=departement_id]');
+      const lm = d.querySelector('[name=magasin_nouveau]').closest('label'), ld = d.querySelector('[name=departement_nouveau]').closest('label');
+      const maj = () => {
+        lm.hidden = sm.value !== '__nouveau'; ld.hidden = sd.value !== '__nouveau';
+        sd.disabled = !sm.value; sd.title = sm.value ? '' : 'Choisis d’abord un magasin';
+      };
+      sm.onchange = () => {
+        sd.innerHTML = '<option value="">—</option>' + optsDept(sm.value || null).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+        maj(); if (sm.value === '__nouveau') d.querySelector('[name=magasin_nouveau]').focus();
+      };
+      sd.onchange = () => { maj(); if (sd.value === '__nouveau') d.querySelector('[name=departement_nouveau]').focus(); };
+      maj();
+    }
     brancherReg(d, () => d.close());
     const vf = d.querySelector('[data-voir-facture]');
     if (vf) vf.onclick = async () => {
