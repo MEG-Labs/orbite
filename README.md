@@ -352,6 +352,17 @@ Bouton **⬇ Étiquette PNG** dans la fiche d'un objet enregistré (`etiquette.j
 - **Semaine type des transports** : le modèle n'existe que dans la base (`prive.generer_semaine_type`); le bouton appelle `creer_semaine_type`.
 - **Dépôt public** : `Claude outputs/`, les sauvegardes et les fichiers `HORS_DEPOT` sont ignorés par `.gitignore`. Aucun nom de personne, de site ou d'employeur dans le code.
 
+## Vitesse, hors ligne et conflits (lot 48)
+
+Migration `20261227_synchro.sql` (avant de pousser le code; sans elle, tout est rechargé à chaque fois, comme avant).
+
+- **Lecture différentielle** : des déclencheurs notent chaque écriture dans `prive.versions`; `etat_tables()` dit en une requête ce qui a changé, et `charger()` (`app.js`) ne relit que ces tables. Tout est relu une fois par jour, à chaque nouvelle version et après une migration. Une migration qui crée une table doit finir par `select prive.journal_installer();`.
+- **Hors ligne** (`horsligne.js`) : modifier une tâche, un achat ou une note, créer une note, compter un café, capturer. Les gestes sont gardés sur l'appareil (`orbite-file`) et envoyés au retour du réseau. L'heure de réalisation et le chrono sont ceux du geste. Le reste (supprimer, projets, registres…) demande le réseau.
+- **Conflits** : seuls les champs changés aux deux endroits posent question. Choix : la mienne, celle en ligne, ou les deux (contenu d'une note). « Plus tard » garde le geste en attente; un bandeau le rappelle.
+- **Ouverture** : `sw.js` sert l'interface depuis l'appareil. ⚠ Tout changement de fichier demande un nouveau numéro de `CACHE` dans `sw.js` **et** de `VERSION` dans `app.js`, sinon il ne sera jamais vu.
+- **Annuler** : créer ou supprimer un élément numéroté (SST, HOR, PRJ) ne s'annule plus; le modifier, oui.
+- **Déconnexion** : efface la copie locale des données et les gestes non envoyés (avec avertissement).
+
 ## Automatisations (Supabase)
 
 | Tâche programmée | Quand (heure de Toronto) | Fonction |

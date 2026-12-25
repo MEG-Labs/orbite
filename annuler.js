@@ -14,6 +14,8 @@
 //    figés, comptes rendus traités, et toute ligne modifiée depuis (rien n'est écrasé).
 //    Les écritures faites sans geste (chargement, rafraîchissement, tâches de fond) ne sont jamais journalisées.
 
+import { fetchDelai } from './horsligne.js'; // lot 48 : délai maximal
+
 const DELAI_GESTE = 30000, MAX_PILE = 20;
 const A = { geste: null, depuis: 0, pause: 0, pile: [], actif: true };
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }));
@@ -39,10 +41,10 @@ export function fetchOrbite(url, opts = {}) {
   const m = (opts.method || 'GET').toUpperCase(), u = String(url?.url || url);
   const g = A.geste;
   const marquer = A.actif && !A.pause && g && Date.now() - A.depuis < DELAI_GESTE && !['GET', 'HEAD', 'OPTIONS'].includes(m)
-    && u.includes('/rest/v1/') && !/\/rpc\/(annuler_geste|journal_purger|reclamer_orbite)/.test(u);
-  if (!marquer) return fetch(url, opts);
+    && u.includes('/rest/v1/') && !/\/rpc\/(annuler_geste|journal_purger|reclamer_orbite|etat_tables)/.test(u);
+  if (!marquer) return u.includes('/rest/v1/') ? fetchDelai(url, opts) : fetch(url, opts);
   const h = new Headers(opts.headers || {}); h.set('x-orbite-geste', g);
-  return fetch(url, { ...opts, headers: h }).then(r => { if (r.ok) noter(g); return r; });
+  return fetchDelai(url, { ...opts, headers: h }).then(r => { if (r.ok) noter(g); return r; });
 }
 
 /* ================= Message (toast) avec « Annuler » ================= */

@@ -2555,3 +2555,17 @@ body:has(.parcours) .fab, body:has(.parcours) .fab-fly { display: none; }
   .parcours-pied { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .parcours-jauge span { transition: none; } }
+
+/* ================= Lot 48 : hors ligne, conflits, nouvelle version ================= */
+.bandeau-horsligne { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.bandeau-horsligne .btn { color: inherit; text-decoration: underline; padding: 2px 6px; }
+.conflit .corps > .large { grid-column: 1 / -1; margin: 0; }
+.conflit-quoi { margin: 0; font-size: 17px; }
+.conflit-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.conflit-cols section { border: 1px solid var(--trait, currentColor); border-radius: var(--r); padding: 10px 12px; min-width: 0; }
+.conflit-cols h3 { margin: 0 0 8px; font-size: 13px; }
+.conflit-cols dl { margin: 0 0 8px; } .conflit-cols dt { font-size: 12px; opacity: .75; }
+.conflit-cols dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 38vh; overflow-y: auto; }
+.conflit .pied { flex-wrap: wrap; }
+.nouvelle-version { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 940; }
+@media (max-width: 760px) { .conflit-cols { grid-template-columns: 1fr; } .conflit-cols dd { max-height: 22vh; } }

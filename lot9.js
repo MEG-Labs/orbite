@@ -447,7 +447,7 @@ export function installerLot9(c) {
       const n = parId(S.notes, pg.id); if (n) Object.assign(n, ligne);
     }
     if (pg.ver === ver) delete brouillons[pg.id];
-    if (page === pg) etat(`Enregistrée à ${fmtHeure.format(new Date())}`);
+    if (page === pg) etat(S.file?.some(x => x.table === 'notes' && x.id === pg.id) ? 'Gardée sur cet appareil, envoi au retour du réseau' : `Enregistrée à ${fmtHeure.format(new Date())}`);
   }
   // Avant tout nouveau rendu (changement d’onglet, de module…) : on enregistre ce qui attend.
   function avantRendre() { if (page?.timer) lancer(); }

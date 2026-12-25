@@ -148,7 +148,7 @@ export function installerExtras(c) {
           ${bloc('Jira', null, `<div class="reglage">
             <p>Les actions dont la référence externe ressemble à <code>PROJ-734</code> ont un lien direct vers Jira (réglage <code>jira_domaine</code>, ex. monequipe.atlassian.net).${jiraActif ? ' Leur statut Jira est relu chaque heure les jours de semaine.' : ''}</p>
             ${jiraActif ? '' : `<p class="aide">Pour afficher aussi le statut Jira, crée un jeton API Atlassian (id.atlassian.com › Sécurité › Jetons API), puis ajoute-le dans Supabase, projet orbite › Edge Functions › Secrets : <code>JIRA_COURRIEL</code> (ton courriel Atlassian) et <code>JIRA_JETON</code>. Vérifie d’abord que la politique de ton employeur le permet.</p>`}</div>`)}
-          ${bloc('Hors ligne', null, `<div class="reglage"><p>Sans réseau, ORBITE affiche la dernière copie de tes données. Les captures faites hors ligne sont envoyées dès le retour du réseau${S.file.length ? ` (${S.file.length} en attente)` : ''}.</p></div>`)}
+          ${bloc('Hors ligne', null, `<div class="reglage"><p>Sans réseau, ORBITE affiche la dernière copie de tes données. Tu peux quand même cocher ou modifier une tâche, un achat ou une note, compter un café et capturer : tout part dès le retour du réseau, et ORBITE te demande quoi garder si l’élément a changé ailleurs entre-temps${S.file.length ? ` (${S.file.length} en attente)` : ''}.</p></div>`)}
         </div>
       </div>`;
     // Notifications
@@ -226,34 +226,8 @@ export function installerExtras(c) {
   }
 
   /* ================= File hors ligne ================= */
-  const CLE_FILE = 'orbite-file';
-  function lireFile() { try { return JSON.parse(localStorage.getItem(CLE_FILE) || '[]'); } catch { return []; } }
-  function ecrireFile(f) { try { localStorage.setItem(CLE_FILE, JSON.stringify(f)); } catch { } S.file = f; }
-  function mettreEnFile(table, ligne) { ecrireFile([...lireFile(), { table, ligne, le: new Date().toISOString(), cle: Math.random().toString(36).slice(2) }]); toast('Hors ligne : capture gardée, envoi au retour du réseau'); }
-  // Envoi de la file : un seul envoi à la fois (dans cet onglet et, si le navigateur le permet, entre onglets), et chaque
-  // capture est retirée de la file dès qu’elle est envoyée, en relisant la file à ce moment-là : une capture ajoutée
-  // pendant l’envoi n’est plus écrasée, et deux envois simultanés n’insèrent plus la même capture deux fois.
-  let envoiEnCours = null;
-  function viderFile() {
-    if (envoiEnCours) return envoiEnCours;
-    const tache = () => envoyerFile();
-    envoiEnCours = (navigator.locks ? navigator.locks.request('orbite-file', tache) : tache()).finally(() => { envoiEnCours = null; });
-    return envoiEnCours;
-  }
-  const memeCapture = (a, b) => a.cle && b.cle ? a.cle === b.cle : a.le === b.le && a.table === b.table;
-  async function envoyerFile() {
-    const f = lireFile(); if (!f.length || !navigator.onLine) return;
-    let envoyees = 0;
-    for (const x of f) {
-      const { error } = await sb.from(x.table).insert(x.ligne);
-      if (error) { if (/fetch|network|load failed/i.test(error.message)) break; continue; } // réseau retombé : on réessaiera
-      ecrireFile(lireFile().filter(y => !memeCapture(y, x)));
-      envoyees++;
-    }
-    if (envoyees) { toast(`${envoyees} capture(s) envoyée(s)`); rafraichir().catch(() => {}); }
-  }
-  S.file = lireFile();
-  window.addEventListener('online', () => viderFile());
+  // Lot 48 : la file, l'envoi et les conflits sont dans horsligne.js.
+  function mettreEnFile(table, ligne) { c.garderCreation(table, ligne); toast('Hors ligne : capture gardée, envoi au retour du réseau'); rafraichir(); }
 
-  return { vues: { delegations: vueDelegations, reglages: vueReglages }, blocPlan, choisirPlan, mettreEnFile, viderFile };
+  return { vues: { delegations: vueDelegations, reglages: vueReglages }, blocPlan, choisirPlan, mettreEnFile };
 }

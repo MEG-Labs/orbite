@@ -18,3 +18,9 @@ export async function tout(faire, { cle = ['id'], max = Infinity } = {}) {
   }
   return { data: lignes, error: null };
 }
+
+// Lot 48 : une table facultative absente (migration pas encore faite) donne null. Toute autre erreur, une panne réseau surtout,
+// est conservée : avant, elle vidait le module à l'écran comme si la migration manquait.
+const absente = e => ['42P01', 'PGRST205', 'PGRST202'].includes(e?.code) || /does not exist|schema cache/i.test(e?.message || '');
+export const facultative = r => r.error && absente(r.error) ? { data: null, error: null } : r;
+export { absente };

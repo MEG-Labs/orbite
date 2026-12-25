@@ -29,11 +29,14 @@ import { installerSst } from './sst.js'; // lot 38 : module SST (demandes, enqu�
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
 import { installerTourDeTable } from './tourdetable.js'; // lot 41 : tour de table de la réunion d’équipe
 import { fetchOrbite, decorerToast, installerAnnuler, installerRetour, sansGeste } from './annuler.js'; // lot 43 : Retour et Annuler (Ctrl+Z)
-import { tout } from './lecture.js'; // lot 47 : lecture au-delà de 1000 lignes
+import { tout, facultative } from './lecture.js'; // lot 47 : lecture au-delà de 1000 lignes
+import { fetchHorsLigne, fetchDelai, estReseau, garderCreation, installerHorsLigne } from './horsligne.js'; // lot 48 : gestes sans réseau, conflits
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets (TCH-0386, PRJ-0012…)
 
 // Lot 43 : fetch qui rattache chaque écriture au geste en cours (en-tête x-orbite-geste) pour pouvoir l’annuler.
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: fetchOrbite } });
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: fetchHorsLigne(fetchOrbite) } });
+// Client direct pour envoyer la file : sans interception ni geste annulable, avec la même session.
+const sbDirect = createClient(SUPABASE_URL, SUPABASE_KEY, { accessToken: async () => (await sb.auth.getSession()).data.session?.access_token || SUPABASE_KEY, global: { fetch: fetchDelai } });
 
 /* ================= Constantes ================= */
 const STATUTS = ['À traiter', 'À faire', 'En cours', 'En pause', 'En attente', 'Bloqué', 'Terminé', 'Annulé', 'Abandonné']; // lot 27 : Abandonné = commencé puis laissé tomber (fermé comme Annulé)
@@ -51,7 +54,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR, H; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -169,119 +172,128 @@ const LOGO = `<svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradien
 async function charger() { return sansGeste(chargerDonnees); }
 async function chargerDonnees() {
   const tables = {
-    actions: tout(() => sb.from('actions').select('*').order('cree_le')),
-    projets: tout(() => sb.from('projets_suivi').select('*').order('titre')),
-    domaines: tout(() => sb.from('domaines').select('*').order('ordre')),
-    personnes: tout(() => sb.from('personnes').select('*').order('nom')),
+    actions: ['actions', () => tout(() => sb.from('actions').select('*').order('cree_le'))],
+    projets: ['projets_suivi', () => tout(() => sb.from('projets_suivi').select('*').order('titre'))],
+    domaines: ['domaines', () => tout(() => sb.from('domaines').select('*').order('ordre'))],
+    personnes: ['personnes', () => tout(() => sb.from('personnes').select('*').order('nom'))],
     // Lot 16 : compagnies multiples. Table absente (migration pas encore faite) → null, et l’app garde une seule compagnie.
-    liensCies: tout(() => sb.from('personnes_compagnies').select('*')).then(r => r.error ? { data: null } : r),
-    vehicules: tout(() => sb.from('vehicules').select('*').order('nom')),
-    entretiens: tout(() => sb.from('entretiens').select('*').order('entretien')),
-    interventions: tout(() => sb.from('interventions').select('*')),
-    intEnt: tout(() => sb.from('interventions_entretiens').select('*'), { cle: ['intervention_id', 'entretien_id'] }),
-    livres: tout(() => sb.from('livres').select('*').order('titre')),
-    achats: tout(() => sb.from('achats').select('*')),
+    liensCies: ['personnes_compagnies', () => tout(() => sb.from('personnes_compagnies').select('*')).then(facultative)],
+    vehicules: ['vehicules', () => tout(() => sb.from('vehicules').select('*').order('nom'))],
+    entretiens: ['entretiens', () => tout(() => sb.from('entretiens').select('*').order('entretien'))],
+    interventions: ['interventions', () => tout(() => sb.from('interventions').select('*'))],
+    intEnt: ['interventions_entretiens', () => tout(() => sb.from('interventions_entretiens').select('*'), { cle: ['intervention_id', 'entretien_id'] })],
+    livres: ['livres', () => tout(() => sb.from('livres').select('*').order('titre'))],
+    achats: ['achats', () => tout(() => sb.from('achats').select('*'))],
     // Lot 45 : magasins et départements ordonnés. Tables absentes (migration 20261219 pas encore faite) → null : texte libre, comme avant.
-    achMagasins: tout(() => sb.from('achats_magasins').select('*').order('ordre')).then(r => r.error ? { data: null } : r),
-    achDepts: tout(() => sb.from('achats_departements').select('*').order('ordre')).then(r => r.error ? { data: null } : r),
-    abonnements: tout(() => sb.from('abonnements').select('*').order('nom')),
-    trajets: tout(() => sb.from('trajets').select('*').order('date_heure')),
-    routines: tout(() => sb.from('routines').select('*')),
-    notes: tout(() => sb.from('notes').select('*')),
-    cahiers: tout(() => sb.from('cahiers').select('*').order('titre')),
-    budget: tout(() => sb.from('budget_lignes').select('*')),
-    regles: tout(() => sb.from('regles_classement').select('*')),
-    unites: tout(() => sb.from('unites').select('*').order('nom')),
-    postes: tout(() => sb.from('postes').select('*')),
-    titulaires: tout(() => sb.from('postes_titulaires').select('*'), { cle: ['poste_id', 'personne_id'] }),
-    participations: tout(() => sb.from('participations').select('*')),
-    reglages: tout(() => sb.from('reglages').select('*'), { cle: ['cle'] }),
-    journal: tout(() => sb.from('journal_jours').select('*').order('date', { ascending: false }), { cle: ['date'], max: 120 }),
-    push: tout(() => sb.from('push_abonnements').select('id,appareil,cree_le')),
+    achMagasins: ['achats_magasins', () => tout(() => sb.from('achats_magasins').select('*').order('ordre')).then(facultative)],
+    achDepts: ['achats_departements', () => tout(() => sb.from('achats_departements').select('*').order('ordre')).then(facultative)],
+    abonnements: ['abonnements', () => tout(() => sb.from('abonnements').select('*').order('nom'))],
+    trajets: ['trajets', () => tout(() => sb.from('trajets').select('*').order('date_heure'))],
+    routines: ['routines', () => tout(() => sb.from('routines').select('*'))],
+    notes: ['notes', () => tout(() => sb.from('notes').select('*'))],
+    cahiers: ['cahiers', () => tout(() => sb.from('cahiers').select('*').order('titre'))],
+    budget: ['budget_lignes', () => tout(() => sb.from('budget_lignes').select('*'))],
+    regles: ['regles_classement', () => tout(() => sb.from('regles_classement').select('*'))],
+    unites: ['unites', () => tout(() => sb.from('unites').select('*').order('nom'))],
+    postes: ['postes', () => tout(() => sb.from('postes').select('*'))],
+    titulaires: ['postes_titulaires', () => tout(() => sb.from('postes_titulaires').select('*'), { cle: ['poste_id', 'personne_id'] })],
+    participations: ['participations', () => tout(() => sb.from('participations').select('*'))],
+    reglages: ['reglages', () => tout(() => sb.from('reglages').select('*'), { cle: ['cle'] })],
+    journal: ['journal_jours', () => tout(() => sb.from('journal_jours').select('*').order('date', { ascending: false }), { cle: ['date'], max: 120 })],
+    push: ['push_abonnements', () => tout(() => sb.from('push_abonnements').select('id,appareil,cree_le'))],
     // Lot 17 : registre des objets. Tables absentes (migration pas encore faite) → null, et le module affiche la marche à suivre.
-    regFamilles: tout(() => sb.from('registre_familles').select('*').order('nom')).then(r => r.error ? { data: null } : r),
-    regDivisions: tout(() => sb.from('divisions').select('*').order('code')).then(r => r.error ? { data: null } : r),
-    regObjets: tout(() => sb.from('registre_objets').select('*').order('numero_enregistrement')).then(r => r.error ? { data: null } : r),
+    regFamilles: ['registre_familles', () => tout(() => sb.from('registre_familles').select('*').order('nom')).then(facultative)],
+    regDivisions: ['divisions', () => tout(() => sb.from('divisions').select('*').order('code')).then(facultative)],
+    regObjets: ['registre_objets', () => tout(() => sb.from('registre_objets').select('*').order('numero_enregistrement')).then(facultative)],
     // Lot 26 : configuration des objets miroirs (migration 20261210). Absente → null : pas de case « Bien durable », pas de pastille.
-    regMiroirs: tout(() => sb.from('registre_miroirs').select('*'), { cle: ['source_table'] }).then(r => r.error ? { data: null } : r),
-    regLiens: tout(() => sb.from('liens_objets').select('*').order('cree_le')).then(r => r.error ? { data: null } : r),
+    regMiroirs: ['registre_miroirs', () => tout(() => sb.from('registre_miroirs').select('*'), { cle: ['source_table'] }).then(facultative)],
+    regLiens: ['liens_objets', () => tout(() => sb.from('liens_objets').select('*').order('cree_le')).then(facultative)],
     // Compteurs (lecture seule) : servent à afficher le numéro prévu pendant la saisie d’un nouvel objet.
     // Historique des propriétaires (migration 20261202). Absente → null : le champ Propriétaire n’apparaît pas.
-    regProprios: tout(() => sb.from('registre_proprietaires_historique').select('*')).then(r => r.error ? { data: null } : r),
+    regProprios: ['registre_proprietaires_historique', () => tout(() => sb.from('registre_proprietaires_historique').select('*')).then(facultative)],
     // Lot 18 : point projets du lundi. Tables absentes → null : pas de pop-up.
-    points: tout(() => sb.from('projets_points').select('*').order('semaine', { ascending: false }), { max: 2000 }).then(r => r.error ? { data: null } : r),
-    pointsSemaines: tout(() => sb.from('projets_points_semaines').select('*').order('semaine', { ascending: false }), { cle: ['semaine'], max: 60 }).then(r => r.error ? { data: null } : r),
-    regCompteurs: tout(() => sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero'), { cle: ['famille_id', 'division_id'] }).then(r => r.error ? { data: null } : r),
+    points: ['projets_points', () => tout(() => sb.from('projets_points').select('*').order('semaine', { ascending: false }), { max: 2000 }).then(facultative)],
+    pointsSemaines: ['projets_points_semaines', () => tout(() => sb.from('projets_points_semaines').select('*').order('semaine', { ascending: false }), { cle: ['semaine'], max: 60 }).then(facultative)],
+    regCompteurs: ['registre_compteurs', () => tout(() => sb.from('registre_compteurs').select('famille_id,division_id,dernier_numero'), { cle: ['famille_id', 'division_id'] }).then(facultative)],
     // Lot 21 : vérifications des objets du registre. Table absente (migration 20261206 pas encore faite) → null : sections Tag et Vérifications masquées.
     // Lot 23-24 : bureaucratie du Centre. Tables absentes (migration 20261208 pas encore faite) → null : modules en attente.
-    decisions: tout(() => sb.from('decisions').select('*')).then(r => r.error ? { data: null } : r),
-    decisionsLiens: tout(() => sb.from('decisions_liens').select('*')).then(r => r.error ? { data: null } : r),
-    sceaux: tout(() => sb.from('sceaux_apposes').select('*').order('date_apposition', { ascending: false }), { max: 1000 }).then(r => r.error ? { data: null } : r),
-    rapports: tout(() => sb.from('rapports').select('*').order('periode_debut', { ascending: false })).then(r => r.error ? { data: null } : r),
-    gradesHist: tout(() => sb.from('personnes_grades_historique').select('*')).then(r => r.error ? { data: null } : r),
-    regVerifs: tout(() => sb.from('registre_verifications').select('*').order('date_verification', { ascending: false }), { max: 5000 }).then(r => r.error ? { data: null } : r),
+    decisions: ['decisions', () => tout(() => sb.from('decisions').select('*')).then(facultative)],
+    decisionsLiens: ['decisions_liens', () => tout(() => sb.from('decisions_liens').select('*')).then(facultative)],
+    sceaux: ['sceaux_apposes', () => tout(() => sb.from('sceaux_apposes').select('*').order('date_apposition', { ascending: false }), { max: 1000 }).then(facultative)],
+    rapports: ['rapports', () => tout(() => sb.from('rapports').select('*').order('periode_debut', { ascending: false })).then(facultative)],
+    gradesHist: ['personnes_grades_historique', () => tout(() => sb.from('personnes_grades_historique').select('*')).then(facultative)],
+    regVerifs: ['registre_verifications', () => tout(() => sb.from('registre_verifications').select('*').order('date_verification', { ascending: false }), { max: 5000 }).then(facultative)],
     // Lot 19 : registre d’attribution des décorations. Table absente (migration pas encore faite) → null : message dans la vue.
-    decoAttributions: tout(() => sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false })).then(r => r.error ? { data: null } : r),
+    decoAttributions: ['decorations_attributions', () => tout(() => sb.from('decorations_attributions').select('*').order('date_attribution', { ascending: false })).then(facultative)],
     // Lot 19 v3 : insignes de fonction (aiguillettes). Table absente (migration 20261205 pas encore faite) → null.
-    insignes: tout(() => sb.from('insignes_fonction').select('*').order('date_debut', { ascending: false })).then(r => r.error ? { data: null } : r),
+    insignes: ['insignes_fonction', () => tout(() => sb.from('insignes_fonction').select('*').order('date_debut', { ascending: false })).then(facultative)],
     // Lot 25 : horaires. Tables absentes (migration 20261209 pas encore faite) → null : module en attente, le reste comme avant.
-    horLignes: tout(() => sb.from('horaires_lignes').select('*')).then(r => r.error ? { data: null } : r),
-    horExceptions: tout(() => sb.from('horaires_exceptions').select('*').order('du')).then(r => r.error ? { data: null } : r),
-    horCours: tout(() => sb.from('horaires_cours').select('*')).then(r => r.error ? { data: null } : r),
-    calScolaire: tout(() => sb.from('calendrier_scolaire').select('*'), { cle: ['date'] }).then(r => r.error ? { data: null } : r),
+    horLignes: ['horaires_lignes', () => tout(() => sb.from('horaires_lignes').select('*')).then(facultative)],
+    horExceptions: ['horaires_exceptions', () => tout(() => sb.from('horaires_exceptions').select('*').order('du')).then(facultative)],
+    horCours: ['horaires_cours', () => tout(() => sb.from('horaires_cours').select('*')).then(facultative)],
+    calScolaire: ['calendrier_scolaire', () => tout(() => sb.from('calendrier_scolaire').select('*'), { cle: ['date'] }).then(facultative)],
     // Lots 29-35 : gestion de projet. Tables absentes (migration 20261212 pas encore faite) → null : ancienne page projet.
-    phases: tout(() => sb.from('phases').select('*')).then(r => r.error ? { data: null } : r),
-    livrables: tout(() => sb.from('livrables').select('*')).then(r => r.error ? { data: null } : r),
-    raci: tout(() => sb.from('raci').select('*')).then(r => r.error ? { data: null } : r),
-    bloquants: tout(() => sb.from('bloquants').select('*')).then(r => r.error ? { data: null } : r),
-    bloquantsLiens: tout(() => sb.from('bloquants_liens').select('*')).then(r => r.error ? { data: null } : r),
-    risques: tout(() => sb.from('risques').select('*')).then(r => r.error ? { data: null } : r),
-    hypotheses: tout(() => sb.from('hypotheses').select('*').order('cree_le')).then(r => r.error ? { data: null } : r),
-    dependances: tout(() => sb.from('dependances').select('*')).then(r => r.error ? { data: null } : r),
-    dap: tout(() => sb.from('decisions_a_prendre').select('*')).then(r => r.error ? { data: null } : r),
-    dmc: tout(() => sb.from('demandes_changement').select('*')).then(r => r.error ? { data: null } : r),
-    lecons: tout(() => sb.from('lecons').select('*').order('cree_le')).then(r => r.error ? { data: null } : r),
-    series: tout(() => sb.from('reunions_series').select('*').order('titre')).then(r => r.error ? { data: null } : r),
-    reunions: tout(() => sb.from('reunions').select('*')).then(r => r.error ? { data: null } : r),
-    reunionsPresences: tout(() => sb.from('reunions_presences').select('*')).then(r => r.error ? { data: null } : r),
-    reunionsElements: tout(() => sb.from('reunions_elements').select('*').order('cree_le')).then(r => r.error ? { data: null } : r),
-    melees: tout(() => sb.from('melees_perso').select('*').order('jour', { ascending: false }), { max: 60 }).then(r => r.error ? { data: null } : r),
+    phases: ['phases', () => tout(() => sb.from('phases').select('*')).then(facultative)],
+    livrables: ['livrables', () => tout(() => sb.from('livrables').select('*')).then(facultative)],
+    raci: ['raci', () => tout(() => sb.from('raci').select('*')).then(facultative)],
+    bloquants: ['bloquants', () => tout(() => sb.from('bloquants').select('*')).then(facultative)],
+    bloquantsLiens: ['bloquants_liens', () => tout(() => sb.from('bloquants_liens').select('*')).then(facultative)],
+    risques: ['risques', () => tout(() => sb.from('risques').select('*')).then(facultative)],
+    hypotheses: ['hypotheses', () => tout(() => sb.from('hypotheses').select('*').order('cree_le')).then(facultative)],
+    dependances: ['dependances', () => tout(() => sb.from('dependances').select('*')).then(facultative)],
+    dap: ['decisions_a_prendre', () => tout(() => sb.from('decisions_a_prendre').select('*')).then(facultative)],
+    dmc: ['demandes_changement', () => tout(() => sb.from('demandes_changement').select('*')).then(facultative)],
+    lecons: ['lecons', () => tout(() => sb.from('lecons').select('*').order('cree_le')).then(facultative)],
+    series: ['reunions_series', () => tout(() => sb.from('reunions_series').select('*').order('titre')).then(facultative)],
+    reunions: ['reunions', () => tout(() => sb.from('reunions').select('*')).then(facultative)],
+    reunionsPresences: ['reunions_presences', () => tout(() => sb.from('reunions_presences').select('*')).then(facultative)],
+    reunionsElements: ['reunions_elements', () => tout(() => sb.from('reunions_elements').select('*').order('cree_le')).then(facultative)],
+    melees: ['melees_perso', () => tout(() => sb.from('melees_perso').select('*').order('jour', { ascending: false }), { max: 60 }).then(facultative)],
     // Lot 41 : tours de table. Table absente (migration 20261216 pas encore faite) → null : pas d’encadré, l’onglet affiche la marche à suivre.
-    tours: tout(() => sb.from('tours_de_table').select('*').order('cree_le', { ascending: false }), { max: 1000 }).then(r => r.error ? { data: null } : r),
+    tours: ['tours_de_table', () => tout(() => sb.from('tours_de_table').select('*').order('cree_le', { ascending: false }), { max: 1000 }).then(facultative)],
     // Lot 37 : déploiement par sites. Tables absentes (migration 20261213 pas encore faite) → null : pas de case ni d’onglet.
-    depProjets: tout(() => sb.from('deploiements').select('*'), { cle: ['projet_id'] }).then(r => r.error ? { data: null } : r),
-    depVagues: tout(() => sb.from('deploiement_vagues').select('*')).then(r => r.error ? { data: null } : r),
-    depEtapes: tout(() => sb.from('deploiement_etapes').select('*')).then(r => r.error ? { data: null } : r),
-    depSites: tout(() => sb.from('deploiement_sites').select('*')).then(r => r.error ? { data: null } : r),
-    depCoches: tout(() => sb.from('deploiement_coches').select('*')).then(r => r.error ? { data: null } : r),
+    depProjets: ['deploiements', () => tout(() => sb.from('deploiements').select('*'), { cle: ['projet_id'] }).then(facultative)],
+    depVagues: ['deploiement_vagues', () => tout(() => sb.from('deploiement_vagues').select('*')).then(facultative)],
+    depEtapes: ['deploiement_etapes', () => tout(() => sb.from('deploiement_etapes').select('*')).then(facultative)],
+    depSites: ['deploiement_sites', () => tout(() => sb.from('deploiement_sites').select('*')).then(facultative)],
+    depCoches: ['deploiement_coches', () => tout(() => sb.from('deploiement_coches').select('*')).then(facultative)],
     // Lot 44 : annuaire des plants (courriels d’étape). Tables absentes (migration 20261218 pas encore faite) → null : pas de bouton ✉.
-    plants: tout(() => sb.from('annuaire_plants').select('*').order('numero')).then(r => r.error ? { data: null } : r),
-    plantsContacts: tout(() => sb.from('annuaire_contacts').select('*')).then(r => r.error ? { data: null } : r),
+    plants: ['annuaire_plants', () => tout(() => sb.from('annuaire_plants').select('*').order('numero')).then(facultative)],
+    plantsContacts: ['annuaire_contacts', () => tout(() => sb.from('annuaire_contacts').select('*')).then(facultative)],
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
-    sstSecteurs: tout(() => sb.from('sst_secteurs').select('*').order('ordre')).then(r => r.error ? { data: null } : r),
-    sstDemandes: tout(() => sb.from('sst_demandes').select('*').order('cree_le', { ascending: false })).then(r => r.error ? { data: null } : r),
-    sstEnquetes: tout(() => sb.from('sst_enquetes').select('*').order('date_evenement', { ascending: false })).then(r => r.error ? { data: null } : r),
-    sstFiches: tout(() => sb.from('sst_fiches_cad').select('*')).then(r => r.error ? { data: null } : r),
-    sstCads: tout(() => sb.from('sst_cadenassages').select('*').order('debut', { ascending: false }), { max: 3000 }).then(r => r.error ? { data: null } : r),
-    sstMembres: tout(() => sb.from('sst_membres').select('*')).then(r => r.error ? { data: null } : r),
-    sstReunions: tout(() => sb.from('sst_reunions').select('*').order('date', { ascending: false })).then(r => r.error ? { data: null } : r),
-    sstDossiers: tout(() => sb.from('sst_dossiers').select('*')).then(r => r.error ? { data: null } : r),
+    sstSecteurs: ['sst_secteurs', () => tout(() => sb.from('sst_secteurs').select('*').order('ordre')).then(facultative)],
+    sstDemandes: ['sst_demandes', () => tout(() => sb.from('sst_demandes').select('*').order('cree_le', { ascending: false })).then(facultative)],
+    sstEnquetes: ['sst_enquetes', () => tout(() => sb.from('sst_enquetes').select('*').order('date_evenement', { ascending: false })).then(facultative)],
+    sstFiches: ['sst_fiches_cad', () => tout(() => sb.from('sst_fiches_cad').select('*')).then(facultative)],
+    sstCads: ['sst_cadenassages', () => tout(() => sb.from('sst_cadenassages').select('*').order('debut', { ascending: false }), { max: 3000 }).then(facultative)],
+    sstMembres: ['sst_membres', () => tout(() => sb.from('sst_membres').select('*')).then(facultative)],
+    sstReunions: ['sst_reunions', () => tout(() => sb.from('sst_reunions').select('*').order('date', { ascending: false })).then(facultative)],
+    sstDossiers: ['sst_dossiers', () => tout(() => sb.from('sst_dossiers').select('*')).then(facultative)],
   };
   const cles = Object.keys(tables);
-  let res;
-  try {
-    res = await Promise.all(Object.values(tables));
-    const err = res.find(r => r.error)?.error;
-    if (err) throw err;
-  } catch (e) {
-    // Hors ligne : on retombe sur la dernière copie locale.
-    const reseau = !navigator.onLine || /fetch|network|load failed/i.test(e.message || '');
-    let copie = null; try { copie = JSON.parse(localStorage.getItem('orbite-cache') || 'null'); } catch { }
-    if (reseau && copie) { Object.assign(S, copie.donnees); S.horsLigne = copie.le; return; }
-    throw e;
-  }
-  cles.forEach((k, i) => { S[k] = res[i].data; });
-  S.horsLigne = null;
+  // Première lecture de la session : on part de la copie de l'appareil.
+  if (!BRUT.size) restaurerCopie();
+  // Lot 48 : une seule requête dit ce qui a changé depuis la dernière lecture.
+  const { data: etat, error: errEtat } = await sb.rpc('etat_tables');
+  if (estReseau(errEtat)) return passerHorsLigne(cles, errEtat);
+  // etat null (migration 20261227 pas faite) : on lit tout, comme avant.
+  const connu = LU.etat, jour = aujourdhui();
+  const complet = !etat || !connu || !BRUT.size || LU.jour !== jour || LU.version !== VERSION || connu.schema !== etat.schema || Date.now() - LU.complet > 24 * 3600e3;
+  const suivies = new Set(etat?.suivies || []);
+  const change = t => [t, ...(etat?.vues?.[t] || [])].some(x => (x === t && etat?.vues?.[t]) ? false : !suivies.has(x) || (etat.versions[x] || '') !== (connu.versions[x] || ''));
+  const aLire = cles.filter(k => complet || !BRUT.has(k) || change(tables[k][0]));
+  const res = await Promise.all(aLire.map(k => tables[k][1]()));
+  const err = res.find(r => r.error)?.error;
+  if (err) { if (estReseau(err)) return passerHorsLigne(cles, err); throw err; }
+  aLire.forEach((k, i) => { BRUT.set(k, JSON.stringify(res[i].data ?? null)); H.chargee(tables[k][0]); });
+  poser(cles);
+  S.horsLigne = null; S.chargeLe = new Date().toISOString();
+  const lot11 = complet || !S.lot11 || change('bacs_sable') || change('bacs_sable_historique'), lot13 = complet || !S.lot13 || S.cafesDuCache || change('cafes');
+  await Promise.all([lot11 && L11.charger(), lot13 && L13.charger()]);
+  if (lot13) S.cafesDuCache = false;
+  Object.assign(LU, { etat, jour, version: VERSION, complet: complet ? Date.now() : LU.complet });
+  if (aLire.length || lot11 || lot13) garderCopie();
+  H.appliquer();
   // Événements passés : terminés automatiquement (aussi fait côté serveur aux 15 minutes).
   const maintenant = new Date(), auj = cleJour(maintenant);
   const passes = S.actions.filter(a => a.type === 'Événement' && !['Terminé', 'Annulé', 'Abandonné'].includes(a.statut) && (
@@ -299,8 +311,32 @@ async function chargerDonnees() {
     const { error } = await sb.from('trajets').update({ statut: 'Fait' }).in('id', trajetsPasses.map(t => t.id));
     if (!error) trajetsPasses.forEach(t => { t.statut = 'Fait'; });
   }
-  await Promise.all([L11.charger(), L13.charger()]);
-  try { localStorage.setItem('orbite-cache', JSON.stringify({ le: new Date().toISOString(), donnees: Object.fromEntries(cles.map(k => [k, S[k]])) })); } catch { }
+}
+/* ---------- Copie locale et lecture différentielle (lot 48) ---------- */
+// BRUT garde chaque table telle que reçue. À chaque rafraîchissement, S est refait à partir d'elle : un changement fait
+// seulement à l'écran (écriture refusée, essai abandonné) ne survit pas, exactement comme avec un rechargement complet.
+const VERSION = 'v117'; // même numéro que sw.js : une nouvelle version relit tout une fois
+const CLE_COPIE = 'orbite-cache';
+const BRUT = new Map(), LU = { etat: null, jour: null, version: null, complet: 0 };
+const poser = cles => cles.forEach(k => { if (BRUT.has(k)) S[k] = JSON.parse(BRUT.get(k)); });
+const ligneBrute = (table, id) => { try { return (JSON.parse(BRUT.get(table) || 'null') || []).find(x => x.id === id) || null; } catch { return null; } };
+function restaurerCopie() {
+  try {
+    const x = JSON.parse(localStorage.getItem(CLE_COPIE) || 'null'); if (!x?.donnees) return;
+    for (const [k, v] of Object.entries(x.donnees)) BRUT.set(k, JSON.stringify(v ?? null));
+    Object.assign(LU, x.lu || {}); S.chargeLe = x.le;
+    if (x.plus) { Object.assign(S, x.plus); S.cafesDuCache = true; }
+  } catch { }
+}
+function garderCopie() {
+  try {
+    const plus = { cafes: S.cafes, lot13: S.lot13, bacs: S.bacs, bacsHist: S.bacsHist, lot11: S.lot11 };
+    localStorage.setItem(CLE_COPIE, `{"le":${JSON.stringify(S.chargeLe)},"lu":${JSON.stringify(LU)},"plus":${JSON.stringify(plus)},"donnees":{${[...BRUT].map(([k, v]) => `${JSON.stringify(k)}:${v}`).join(',')}}}`);
+  } catch { } // mémoire pleine : l'ancienne copie reste, avec son propre état
+}
+function passerHorsLigne(cles, e) {
+  if (!BRUT.size) throw e;
+  poser(cles); S.horsLigne = S.chargeLe || new Date().toISOString(); H.appliquer();
 }
 // Recharger ne fait jamais échouer ce qui vient d’être enregistré : un échec de rechargement est seulement signalé
 // (sinon une fenêtre restait ouverte après un enregistrement réussi, et un deuxième clic créait un doublon).
@@ -405,7 +441,7 @@ function rendre() {
         ${navHtml}
         <div class="compte">${esc(S.session.user.email)}<br><button class="btn discret" id="deco" style="padding:4px 0">Se déconnecter</button></div>
       </nav>
-      <main id="vue">${S.horsLigne ? `<div class="bandeau-horsligne">Hors ligne · données du ${esc(fmtJour.format(new Date(S.horsLigne)))} à ${esc(fmtHeure.format(new Date(S.horsLigne)))}. Tes captures seront envoyées au retour du réseau.</div>` : ''}</main>
+      <main id="vue">${H.bandeau()}</main>
     </div>
     <button class="fab-fly" id="fabFly" aria-label="Consigner une tâche faite sur le fly" title="Fait sur le fly (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg></button>
     <button class="fab" id="fab" aria-label="Capture rapide" title="Capture rapide (N)">${ico('plus')}</button>`;
@@ -414,7 +450,7 @@ function rendre() {
   $('#fab').onclick = () => ouvrirCapture();
   $('#fabFly').onclick = () => ouvrirSurLeFly();
   $('#btnRecherche').onclick = () => L.ouvrirRecherche();
-  $('#deco').onclick = async () => { await sb.auth.signOut(); };
+  $('#deco').onclick = seDeconnecter; H.brancher(app);
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
   const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues, ...SST.vues,
@@ -2175,6 +2211,15 @@ function rendreConnexion(app, message = '') {
   };
 }
 
+// Lot 48 : la déconnexion efface la copie locale des données (elle restait lisible sur l’appareil).
+async function seDeconnecter() {
+  const n = S.file.length;
+  if (n && !confirm(`${n} geste${n > 1 ? 's' : ''} hors ligne pas encore envoyé${n > 1 ? 's' : ''} ser${n > 1 ? 'ont perdus' : 'a perdu'}. Te déconnecter quand même?`)) return;
+  await sb.auth.signOut({ scope: 'local' });
+  H.oublier(); BRUT.clear(); LU.etat = null;
+  try { [CLE_COPIE, 'orbite-onglets', 'orbite-meteo', 'orbite-dp-courriel', ...Object.keys(localStorage).filter(x => /^sb-.*-auth-token/.test(x))].forEach(k => localStorage.removeItem(k)); } catch { }
+  location.reload(); // rien ne reste en mémoire
+}
 async function demarrer(session) {
   if (!session) { S.session = null; return rendre(); }
   const { data: ok, error } = await sb.rpc('reclamer_orbite');
@@ -2184,7 +2229,7 @@ async function demarrer(session) {
   const h = location.hash.slice(1); L9.restaurer(h); // onglets de l’appareil, puis lien direct éventuel
   $('#app').innerHTML = '<div class="connexion"><p style="color:var(--brume);font-family:var(--mono)">Chargement…</p></div>';
   majMeteo();
-  try { await charger(); M.synchroTheme(); rendre(); AN.purger(); X.viderFile(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
+  try { await charger(); M.synchroTheme(); rendre(); AN.purger(); H.vider(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
 }
 
 M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
@@ -2197,7 +2242,7 @@ L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate
   personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources(), ...L25.sources(), ...G.sources(), ...SST.sources()],
   horaires: () => L25 }); // lot 25 : conflits avec les horaires, barre de charge selon mon horaire
 
-X = installerExtras({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
+X = installerExtras({ garderCreation, sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
   visible: a => L6.visible(a), boutonPlacer: () => L6.boutonPlacer() });
 
 L6 = installerLot6({ sb, S, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, fmtHeure, dialogue, rafraichir, rendre: () => rendre(), ouvert, depuisLocal,
@@ -2245,6 +2290,22 @@ G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, 
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });
 R = installerReunions({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure,
   ouvert, ouvrirAction, ouvrirNote: n => L9.ouvrirNote(n), G: () => G, T: () => T });
+// Lot 48 : gestes hors ligne.
+const LIB_CHAMPS = { titre: 'Titre', statut: 'Statut', contenu: 'Contenu', type: 'Type', priorite: 'Priorité', echeance: 'Échéance', planifie_debut: 'Début', planifie_fin: 'Fin', relance: 'Relance', projet_id: 'Projet', domaine_id: 'Domaine', notes: 'Notes', prochain_geste: 'Prochain geste',
+  item: 'Article', unite: 'Unité', besoin_pour: 'Pour le', quantite: 'Quantité', magasin: 'Magasin', magasin_id: 'Magasin', departement: 'Département', departement_id: 'Département', prix_unitaire: 'Prix unitaire', date: 'Date', mots_cles: 'Mots-clés', archivee: 'Archivée', plan_du_jour: 'Plan du jour', duree_min: 'Durée prévue (min)', delegue_a_id: 'Délégué à', cahier_id: 'Cahier', action_id: 'Tâche liée' };
+const quandFait = le => { const j = cleJour(le); return `${j === aujourdhui() ? 'aujourd’hui' : 'le ' + jourDate(j)} à ${fmtHeure.format(new Date(le))}`; };
+H = installerHorsLigne({ S, sbDirect, renouveler: () => sb.auth.refreshSession(), ligneBrute, rafraichir, rendre: () => rendre(), toast, esc, dialogue, quand: quandFait,
+  libChamp: k => LIB_CHAMPS[k] || k.replace(/_id$/, '').replace(/_/g, ' '),
+  decrire: e => { const l = { ...ligneBrute(e.table, e.id), ...e.corps, id: e.id }; return `${tk(e.table, l)}<b>${esc(l.titre || l.item || l.nom || 'Sans titre')}</b>`; },
+  valeur: (k, v) => {
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '<i>vide</i>';
+    const ref = { projet_id: S.projets, domaine_id: S.domaines, delegue_a_id: S.personnes, cahier_id: S.cahiers, magasin_id: S.achMagasins, departement_id: S.achDepts, action_id: S.actions }[k];
+    if (ref) { const x = parId(ref, v); return esc(x?.titre || x?.nom || v); }
+    if (k === 'priorite') return esc(PRIOS[v] || v);
+    if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
+    if (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)) return esc(quandFait(v));
+    return esc(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : v);
+  } });
 AN = installerAnnuler({ sb, S, toast, rafraichir }); // lot 43 : Ctrl+Z
 RETOUR = installerRetour({ S, rendre: () => rendre(), L9 }); // lot 43 : bouton Précédent
 T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, ouvert, G: () => G }); // lot 41
@@ -2272,7 +2333,19 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && S.session && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); ouvrirSurLeFly(); }
   if (e.key.toLowerCase() === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey && S.session && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); ouvrirSurLeFly({ interruption: true }); }
   if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey && S.session && S.lot11 && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); L11.plancher() ? L11.retour() : L11.partir(); }
-  if (e.key.toLowerCase() === 'n' && S.session && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); ouvrirCapture(); }
+  if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && S.session && !document.querySelector('dialog[open]') && !(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable)) { e.preventDefault(); ouvrirCapture(); }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session && !document.querySelector('dialog[open]') && !L9.editionEnCours()) rafraichir().then(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }).catch(() => {}); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Lot 48 : l’interface s’ouvre depuis l’appareil (sw.js). Une nouvelle version s’installe en arrière-plan : juste après l’ouverture,
+// la page se recharge toute seule; plus tard, un bandeau le propose (rien n’est interrompu).
+if ('serviceWorker' in navigator) {
+  const avant = navigator.serviceWorker.controller, ouvertLe = Date.now();
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r?.update?.().catch(() => {}); })).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!avant) return; // toute première installation
+    if (Date.now() - ouvertLe < 8000 && !document.querySelector('dialog[open]') && !L9.editionEnCours()) return location.reload();
+    if (document.querySelector('.nouvelle-version')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primaire nouvelle-version'; b.textContent = 'Nouvelle version d’ORBITE · Recharger';
+    b.onclick = () => location.reload(); document.body.appendChild(b);
+  });
+}

@@ -1,10 +1,10 @@
 // ORBITE : coquille hors ligne, notifications.
-const CACHE = 'orbite-v116';
-const COQUILLE = ['./', 'index.html', 'styles.css', 'app.js', 'lecture.js', 'modules.js', 'extras.js', 'lot5.js', 'lot6.js', 'lot7.js', 'lot8.js', 'lot9.js', 'lot10.js', 'lot11.js', 'lot12.js', 'lot13.js', 'lot14.js', 'lot15.js', 'lot16.js', 'lot17.js', 'lot18.js', 'lot19.js', 'lot20.js', 'lot21.js', 'tickets.js', 'sceau.js', 'lot23.js', 'lot24.js', 'lot25.js', 'gestion.js', 'deploiement.js', 'courriels.js', 'sst.js', 'sst.css', 'reunions.js', 'tourdetable.js', 'annuler.js', 'pdf.js', 'pdf-fiches.js', 'jspdf.umd.min.js', 'qrcode-lib.js', 'etiquette.js', 'equipement.html', 'theme-cyberpunk.css', 'theme-ardoise.css', 'theme-operations.css', 'theme-registre40.css', 'config.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'manifest.webmanifest'];
+const CACHE = 'orbite-v117';
+const COQUILLE = ['./', 'index.html', 'styles.css', 'app.js', 'lecture.js', 'horsligne.js', 'modules.js', 'extras.js', 'lot5.js', 'lot6.js', 'lot7.js', 'lot8.js', 'lot9.js', 'lot10.js', 'lot11.js', 'lot12.js', 'lot13.js', 'lot14.js', 'lot15.js', 'lot16.js', 'lot17.js', 'lot18.js', 'lot19.js', 'lot20.js', 'lot21.js', 'tickets.js', 'sceau.js', 'lot23.js', 'lot24.js', 'lot25.js', 'gestion.js', 'deploiement.js', 'courriels.js', 'sst.js', 'sst.css', 'reunions.js', 'tourdetable.js', 'annuler.js', 'pdf.js', 'pdf-fiches.js', 'jspdf.umd.min.js', 'qrcode-lib.js', 'etiquette.js', 'equipement.html', 'theme-cyberpunk.css', 'theme-ardoise.css', 'theme-operations.css', 'theme-registre40.css', 'config.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'manifest.webmanifest'];
 const LIBS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(COQUILLE).then(() => c.add(LIBS).catch(() => {}))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(COQUILLE.map(u => new Request(u, { cache: 'reload' }))).then(() => c.add(LIBS).catch(() => {}))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim()));
@@ -18,18 +18,12 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // Interface : réseau d'abord, cache en secours.
-  // cache: 'no-cache' : on contourne le cache HTTP de GitHub Pages (10 min) pour voir les mises à jour tout de suite.
-  // Seule une bonne réponse (200) remplace la copie en cache : une erreur passagère (404 pendant un déploiement, 5xx) ne doit
-  // jamais écraser un bon fichier, sinon ORBITE ne démarrerait plus hors ligne. En cas d'erreur, la copie en cache est servie.
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
-    if (r.ok) {
-      const copie = r.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copie));
-      return r;
-    }
-    return caches.match(e.request).then(enCache => enCache || r);
-  }).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
+  // Lot 48. Interface : copie de l'appareil d'abord (ouverture immédiate, même avec un réseau très faible). Chaque version a son
+  // propre cache, rempli au complet à l'installation : les fichiers servis ensemble viennent toujours de la même version.
+  // ⚠ Tout changement de fichier demande donc un nouveau numéro de CACHE, sinon il ne sera jamais vu.
+  const page = e.request.mode === 'navigate';
+  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: page })).then(enCache => enCache
+    || fetch(e.request, { cache: 'no-cache' }).catch(err => { if (page) return caches.match('./').then(r => r || Promise.reject(err)); throw err; })));
 });
 
 self.addEventListener('push', e => {
