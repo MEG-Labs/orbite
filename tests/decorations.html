@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests décorations</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; background: #f4f3ef; color: #222; }
+  @media (prefers-color-scheme: dark) { body { background: #1c1d1f; color: #e8e6df; } }
+  h1 { font-size: 18px; } .ok { color: #2e7d32; } .ko { color: #c62828; font-weight: 700; }
+  li { margin: 2px 0; } #resume { font-weight: 700; font-size: 16px; }
+  .pieces { display: flex; flex-wrap: wrap; gap: 10px; background: #191b1d; padding: 10px; border-radius: 6px; align-items: flex-end; }
+</style>
+</head>
+<body>
+<!-- Tests des règles pures de lot19.js (aucune base, aucune donnée réelle). Ouvrir via un serveur local :
+     http://localhost:PORT/tests/decorations.html — le résumé en haut doit indiquer 0 échec. -->
+<h1>Décorations v3 — tests des règles</h1>
+<p id="resume">…</p>
+<ul id="liste"></ul>
+<h2>Pièces (contrôle visuel)</h2>
+<div class="pieces" id="pieces"></div>
+<script type="module">
+import { DECORATIONS, PRESEANCE, dispositionPlastron, etatDecoration, verifierAttribution, agrafesDe,
+  croixSVG, medailleSVG, barretteSVG, plaqueSVG, fourragereSVG, aiguilletteSVG, agrafeSVG, tronquer } from '../lot19.js';
+
+const res = [];
+const egal = (nom, obtenu, attendu) => { const a = JSON.stringify(obtenu), b = JSON.stringify(attendu); res.push({ nom, ok: a === b, detail: a === b ? '' : `obtenu ${a}, attendu ${b}` }); };
+const vrai = (nom, cond, detail = '') => res.push({ nom, ok: !!cond, detail: cond ? '' : detail });
+
+// --- Catalogue ---
+egal('12 décorations', DECORATIONS.length, 12);
+egal('Préséance v3', PRESEANCE, ['DEC-08', 'DEC-07', 'DEC-09', 'DEC-10', 'DEC-04', 'DEC-06', 'DEC-05', 'DEC-03', 'DEC-02', 'DEC-01', 'DEC-11']);
+DECORATIONS.forEach(d => egal(`${d.num} : ruban à 100 %`, d.ruban.reduce((s, [, p]) => s + p, 0), 100));
+
+// --- Plastron (section 7) ---
+egal('Plastron 7 pièces', dispositionPlastron(['DEC-01', 'DEC-03', 'DEC-04', 'DEC-05', 'DEC-06', 'DEC-07', 'DEC-08']),
+  [['DEC-01'], ['DEC-07', 'DEC-08', 'DEC-04'], ['DEC-05', 'DEC-06', 'DEC-03']]);
+egal('Plastron 11 pièces', dispositionPlastron(DECORATIONS.map(d => d.num)),
+  [['DEC-01', 'DEC-11'], ['DEC-07', 'DEC-08', 'DEC-09'], ['DEC-04', 'DEC-10', 'DEC-06'], ['DEC-03', 'DEC-05', 'DEC-02']]);
+egal('Plastron : DEC-12 jamais', dispositionPlastron(['DEC-12']), []);
+egal('Plastron 3 pièces : une rangée pleine', dispositionPlastron(['DEC-01', 'DEC-02', 'DEC-03']), [['DEC-02', 'DEC-03', 'DEC-01']]);
+
+// --- États ---
+const A = (num, n, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: num + i, personne_id: 'p', decoration_num: num, annulee: false,
+  date_attribution: `2026-01-${String(i + 1).padStart(2, '0')}`, cree_le: String(i), objet_reference: 'Objet ' + (i + 1), ...extra }));
+egal('DEC-09 rang 1', etatDecoration('DEC-09', A('DEC-09', 1)).losanges, []);
+egal('DEC-09 rang 4', etatDecoration('DEC-09', A('DEC-09', 4)).losanges, ['argent', 'argent', 'argent']);
+egal('DEC-09 rang 5 : 1 or', etatDecoration('DEC-09', A('DEC-09', 5)).losanges, ['or']);
+egal('DEC-10 rang 4', etatDecoration('DEC-10', A('DEC-10', 4)).losanges, ['or', 'or', 'or']);
+egal('DEC-11 1 événement', etatDecoration('DEC-11', A('DEC-11', 1)).losanges, []);
+egal('DEC-11 6 événements : 3 bronze', etatDecoration('DEC-11', A('DEC-11', 6)).losanges, ['bronze', 'bronze', 'bronze']);
+egal('DEC-12 2 torsades', etatDecoration('DEC-12', A('DEC-12', 2)).torsades, 2);
+egal('Annulées ignorées', etatDecoration('DEC-10', [...A('DEC-10', 2), { ...A('DEC-10', 1)[0], id: 'x', annulee: true }]).n, 2);
+
+// --- Agrafes ---
+egal('Agrafes DEC-04 : texte et métal', agrafesDe('DEC-04', A('DEC-04', 2)), [{ texte: 'Objet 1', metal: 'or' }, { texte: 'Objet 2', metal: 'or' }]);
+egal('Agrafes DEC-11 : bronze', agrafesDe('DEC-11', A('DEC-11', 2)).map(a => a.metal), ['bronze', 'bronze']);
+egal('Pas d’agrafe DEC-03', agrafesDe('DEC-03', A('DEC-03', 2)), []);
+egal('Troncature', tronquer('Un nom bien trop long', 10), 'Un nom bi…');
+
+// --- Règles (mêmes refus que le déclencheur) ---
+const P = { id: 'p', nature: 'Personne', numero_enregistrement: 'P-0001' };
+const base = { personne_id: 'p', date_attribution: '2026-12-01', sphere: 'professionnel', fait_justificatif: 'Fait précis et daté.' };
+egal('DEC-09 ponctuelle acceptée', verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'ponctuelle', periode_debut: null }, [], P), null);
+const sous12 = verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'annuelle', periode_debut: '2026-03-01' }, [], P);
+vrai('DEC-09 annuelle < 12 mois refusée', sous12?.type === 'regle' && /Seuil non atteint/.test(sous12.msg), JSON.stringify(sous12));
+const ann = [{ ...A('DEC-09', 1)[0], periode_debut: '2025-01-01', date_attribution: '2026-01-02' }];
+const chev = verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'annuelle', periode_debut: '2025-06-01' }, ann, P);
+vrai('DEC-09 chevauchement refusé', chev?.type === 'regle' && /Chevauchement/.test(chev.msg), JSON.stringify(chev));
+egal('DEC-09 année suivante acceptée', verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'annuelle', periode_debut: '2025-01-01' },
+  [{ ...ann[0], periode_debut: '2024-01-01' }], P), null);
+egal('DEC-09 ponctuelle ne chevauche pas', verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'ponctuelle', periode_debut: null }, ann, P), null);
+vrai('DEC-09 6e refusée', /Plafond atteint/.test(verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'ponctuelle' }, A('DEC-09', 5), P)?.msg || ''));
+vrai('DEC-09 annuelle sans début : champ', verifierAttribution({ ...base, decoration_num: 'DEC-09', voie: 'annuelle', periode_debut: null }, [], P)?.type === 'champ');
+vrai('DEC-10 doublon (casse/espaces) refusé', /déjà valu la Croix de l’Initiative/.test(verifierAttribution({ ...base, decoration_num: 'DEC-10', objet_reference: '  OBJET 1 ' }, A('DEC-10', 1), P)?.msg || ''));
+vrai('DEC-10 5e refusée', /Plafond atteint/.test(verifierAttribution({ ...base, decoration_num: 'DEC-10', objet_reference: 'Nouvelle' }, A('DEC-10', 4), P)?.msg || ''));
+vrai('DEC-10 sans initiative : champ', verifierAttribution({ ...base, decoration_num: 'DEC-10', objet_reference: '' }, [], P)?.type === 'champ');
+vrai('DEC-11 même événement refusé', /déjà valu la Médaille commémorative/.test(verifierAttribution({ ...base, decoration_num: 'DEC-11', objet_reference: 'objet 2' }, A('DEC-11', 3), P)?.msg || ''));
+egal('DEC-11 événement distinct accepté (sans plafond)', verifierAttribution({ ...base, decoration_num: 'DEC-11', objet_reference: 'Autre étape' }, A('DEC-11', 9), P), null);
+vrai('DEC-12 4e refusée', /Plafond atteint/.test(verifierAttribution({ ...base, decoration_num: 'DEC-12', objet_reference: 'Nouveau' }, A('DEC-12', 3), P)?.msg || ''));
+vrai('DEC-12 accomplissement déjà décoré refusé', /déjà valu la Fourragère/.test(verifierAttribution({ ...base, decoration_num: 'DEC-12', objet_reference: 'Objet 1' }, A('DEC-12', 1), P)?.msg || ''));
+
+// --- Dessins : aucun chevron (polyline en V), rôle et libellé présents ---
+const svgs = [croixSVG('DEC-09', etatDecoration('DEC-09', A('DEC-09', 5))), croixSVG('DEC-10', etatDecoration('DEC-10', A('DEC-10', 3)), 94, agrafesDe('DEC-10', A('DEC-10', 3))),
+  medailleSVG('DEC-11', etatDecoration('DEC-11', A('DEC-11', 2)), 84, agrafesDe('DEC-11', A('DEC-11', 2))), barretteSVG('DEC-11', etatDecoration('DEC-11', A('DEC-11', 4))),
+  plaqueSVG(), fourragereSVG({ torsades: 1 }), fourragereSVG({ torsades: 3 }), aiguilletteSVG('centre', null), aiguilletteSVG('delegation', 'execution'),
+  aiguilletteSVG('delegation', 'direction'), agrafeSVG('Nom générique très long', 'or')];
+svgs.forEach((s, i) => vrai(`SVG ${i + 1} : role="img" et aria-label`, /role="img"/.test(s) && /aria-label="[^"]+"/.test(s)));
+egal('Barrette DEC-12 : aucune', barretteSVG('DEC-12', null), '');
+vrai('Aiguillette exécution en argent', aiguilletteSVG('delegation', 'execution').includes('#c9ced6') && !aiguilletteSVG('delegation', 'execution').includes('#d3ab2e'));
+document.getElementById('pieces').innerHTML = svgs.join('');
+
+const ko = res.filter(r => !r.ok);
+document.getElementById('resume').innerHTML = `${res.length} tests · <span class="${ko.length ? 'ko' : 'ok'}">${ko.length} échec${ko.length > 1 ? 's' : ''}</span>`;
+document.getElementById('liste').innerHTML = res.map(r => `<li class="${r.ok ? 'ok' : 'ko'}">${r.ok ? '✓' : '✗'} ${r.nom}${r.detail ? ' — ' + r.detail : ''}</li>`).join('');
+window.resultats = { total: res.length, echecs: ko };
+</script>
+</body>
+</html>

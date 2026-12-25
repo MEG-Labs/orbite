@@ -1,0 +1,10 @@
+# Dépôt PUBLIC : rien de personnel ni de professionnel ici.
+Claude outputs/
+*HORS_DEPOT*
+# Sauvegardes et scripts de restauration (contiennent toutes les données)
+orbite-20*.json
+*-restauration.sql
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini

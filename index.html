@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1F2A">
+<meta name="robots" content="noindex, nofollow">
+<title>ORBITE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-maskable-192.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme-cyberpunk.css" id="themeCss" media="not all">
+<link rel="stylesheet" href="theme-ardoise.css">
+<link rel="stylesheet" href="theme-operations.css">
+<link rel="stylesheet" href="theme-registre40.css">
+<link rel="stylesheet" href="sst.css">
+<script>
+// Thème choisi sur cet appareil, appliqué avant l’affichage pour éviter un flash.
+// Sans choix enregistré : Ardoise & laiton sombre.
+(function () { var t = 'ardoise'; try { t = localStorage.getItem('orbite-theme') || t; } catch (e) {}
+  document.documentElement.dataset.theme = t;
+  if (t === 'cyberpunk') { document.getElementById('themeCss').media = 'all';
+    document.querySelector('meta[name=theme-color]').content = '#07060D'; }
+  var barre = { ardoise: '#1d1f24', 'ardoise-clair': '#1d1f24', operations: '#1b3374', 'operations-clair': '#213f90', registre40: '#1f1a14', 'registre40-clair': '#cdb88c' }[t];
+  if (barre) document.querySelector('meta[name=theme-color]').content = barre; })();
+</script>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
