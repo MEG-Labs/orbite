@@ -12,7 +12,7 @@
 //   est_titulaire     ma propre fiche (une seule); seule fiche qui peut porter le niveau 20
 // Les compagnies (plusieurs, chacune avec son département) viennent du lot 16 (table `personnes_compagnies`).
 // Le niveau de sécurité (NS-0 à NS-5) n’est jamais stocké : il est toujours déduit du grade par niveauSecurite().
-// Seules les personnes de nature « Personne » ont une fiche (pas les équipes ni les compagnies).
+// Seules les natures « Personne » et « IA » (lot 49) ont une fiche (pas les équipes ni les compagnies). « Ma fiche » : une personne.
 // Où ça s’affiche : section « Fiche » dans la fiche d’une personne (carte format passeport en direct, imprimer, .txt),
 // sous-onglets « Fiches » (cartes filtrables) et « Par grade » (organigramme du 20 au 1) de Parties prenantes,
 // pastille 24 px + code dans Personnes.
@@ -225,6 +225,7 @@ export function imprimerHtml(html) {
   setTimeout(() => window.print(), 50);
 }
 
+const aFiche = nature => nature === 'Personne' || nature === 'IA';
 export function installerLot15(c) {
   const { S, esc, toast, parId } = c;
   const rendre = () => c.rendre();
@@ -362,7 +363,7 @@ export function installerLot15(c) {
     if (!migre()) return '';
     const autre = titulaireAutre(p), choisis = p.domaine_ids || [];
     const doms = S.domaines.filter(d => d.actif !== false || choisis.includes(d.id));
-    return `<fieldset class="fiche-perso" data-fiche ${p.nature && p.nature !== 'Personne' ? 'hidden' : ''}>
+    return `<fieldset class="fiche-perso" data-fiche ${p.nature && !aFiche(p.nature) ? 'hidden' : ''}>
       <legend>Fiche ${p.numero_personnel ? '· ' + esc(p.numero_personnel) + ' · ' + esc(p.numero_enregistrement || '') : ''}</legend>
       <input type="hidden" name="renouveler" value="">
       <label class="champ"><span>Grade</span><select name="grade">${optionsGrade(p.grade ? +p.grade : null, autre)}</select></label>
@@ -402,7 +403,7 @@ export function installerLot15(c) {
     // Nature : la fiche ne s’applique qu’aux personnes.
     const nat = f.elements.nature;
     // Une personne qui a déjà un grade garde la section visible (pour pouvoir retirer le grade avant de changer de nature).
-    if (nat) nat.addEventListener('change', () => { fs.hidden = nat.value !== 'Personne' && !f.elements.grade.value; });
+    if (nat) nat.addEventListener('change', () => { fs.hidden = !aFiche(nat.value) && !f.elements.grade.value; });
     // Ma fiche : choisir le 20 coche la case; décocher la case retire le 20.
     const tit = f.elements.est_titulaire, sel = f.elements.grade;
     sel.addEventListener('change', () => {
@@ -431,13 +432,14 @@ export function installerLot15(c) {
   function ligneFiche(fd, p) {
     if (!migre()) return { ligne: {} };
     const nature = fd.get('nature') || p.nature || 'Personne';
-    if (nature !== 'Personne') {
-      if (fd.get('grade')) return { erreur: 'Une fiche (grade) ne s’applique qu’à une personne : choisis « — Aucun grade » avant de changer la nature.' };
+    if (!aFiche(nature)) {
+      if (fd.get('grade')) return { erreur: 'Une fiche (grade) ne s’applique qu’à une personne ou à une IA : choisis « — Aucun grade » avant de changer la nature.' };
       // Grade retiré en même temps que la nature change : on efface le grade (le n° personnel reste attribué).
       return { ligne: p.grade || p.est_titulaire ? { grade: null, est_titulaire: false } : {} };
     }
     const g = fd.get('grade') ? +fd.get('grade') : null;
     const titulaire = fd.has('est_titulaire');
+    if (nature === 'IA' && (titulaire || g === 20)) return { erreur: 'Le niveau 20 — Centre et « C’est ma fiche » sont réservés à une personne.' };
     if (g === 20 && !titulaire) {
       const autre = titulaireAutre(p);
       return { erreur: autre ? `Le niveau 20 — Centre est réservé à ta fiche, qui est déjà ${autre.nom}.` : 'Le niveau 20 — Centre demande la case « C’est ma fiche ».' };
@@ -459,7 +461,7 @@ export function installerLot15(c) {
     const m = e?.message || '';
     if (/grade_20_reserve/.test(m)) return 'Le niveau 20 — Centre est réservé à ta propre fiche.';
     if (/un_seul_titulaire/.test(m)) return 'Une autre fiche est déjà marquée « C’est ma fiche ».';
-    if (/fiche_personne_seulement|titulaire_personne/.test(m)) return 'Seule une personne (pas une équipe ni une compagnie) peut avoir une fiche.';
+    if (/fiche_personne_seulement|titulaire_personne/.test(m)) return 'Seule une personne ou une IA (pas une équipe ni une compagnie) peut avoir une fiche.';
     return 'Échec : ' + m;
   }
 
@@ -510,7 +512,7 @@ export function installerLot15(c) {
   function vueFiches(v) {
     if (!migre()) { v.innerHTML = `<section class="bloc"><div class="vide">${MSG_MIGRATION}</div></section>`; return; }
     const f = S.filtres;
-    const gens = S.personnes.filter(p => p.nature === 'Personne');
+    const gens = S.personnes.filter(p => aFiche(p.nature));
     const avecGrade = gens.filter(p => p.grade);
     const liste = filtrer(avecGrade, f).sort((a, b) => b.grade - a.grade || a.nom.localeCompare(b.nom, 'fr'));
     const sans = gens.length - avecGrade.length;
@@ -541,7 +543,7 @@ export function installerLot15(c) {
   function vueGrades(v) {
     if (!migre()) { v.innerHTML = `<section class="bloc"><div class="vide">${MSG_MIGRATION}</div></section>`; return; }
     const f = S.filtres;
-    const gens = filtrer(S.personnes.filter(p => p.nature === 'Personne' && p.grade), f);
+    const gens = filtrer(S.personnes.filter(p => aFiche(p.nature) && p.grade), f);
     const parNiveau = g => gens.filter(p => +p.grade === g).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     const carteT = p => {
       const cie = c.compagniesDe(p)[0], nomCie = cie ? parId(S.unites, cie.compagnie_id)?.nom : '';

@@ -363,6 +363,20 @@ Migration `20261227_synchro.sql` (avant de pousser le code; sans elle, tout est 
 - **Annuler** : créer ou supprimer un élément numéroté (SST, HOR, PRJ) ne s'annule plus; le modifier, oui.
 - **Déconnexion** : efface la copie locale des données et les gestes non envoyés (avec avertissement).
 
+## Bureaux : plan de l'étage (lot 49)
+
+Module **Bureaux** (Pilotage, après Agenda; sous « Plus » sur mobile) : `bureaux.js`, `bureaux.css`, migration `20261228_bureaux.sql` (avant de pousser le code; sans elle, le module affiche la marche à suivre et le reste ne change pas).
+
+- **Dépôt public** : le tracé de l'étage, les noms des locaux et les noms des personnes ne sont **que dans la base**. Ils se chargent par un script `*HORS_DEPOT*.sql`, à exécuter après la migration. Le code ne contient qu'un moteur d'affichage et le catalogue du mobilier.
+- **Bureaux** (`bureaux`) : un par personne ou IA des Parties prenantes. Local, rôle sur la plaque, couleur, lien facultatif (`http(s)` seulement, nouvel onglet), statut, tâche épinglée. Retirer un bureau le désactive et libère le local; la personne et ses tâches restent.
+- **Statuts** déclarés à la main : Au travail, En pause, En réunion, Hors ligne, En congé. Le jeton est à sa place si « Au travail », sinon dans la salle dont `bureaux_locaux.statuts` contient le statut. Au travail, En pause et En réunion sont « à confirmer » le lendemain.
+- **Suggestion** (ma fiche seulement) : selon l'agenda (événement en cours, présence requise), puis Horaires (congé, début ou fin de journée). ORBITE demande, il ne change jamais le statut tout seul.
+- **Tâche en cours** : la tâche épinglée si elle est ouverte, sinon la première « En cours », sinon « Aucune tâche en cours ». « Assigner » = déléguer (`actions.delegue_a_id`), donc visible aussi dans Délégations.
+- **Tableau d'affichage**, en lecture seule : retards, plan et échéances du jour par personne, habitudes, cafés, promesses.
+- **Aménager l'étage** : « Qui va où » (une personne par local; un local occupé fait un échange) et « Mobilier » (ajouter, glisser, tourner, retourner, agrandir, colorer, dupliquer, retirer; place des jetons). Clavier : flèches (Maj = grand pas), R, Suppr, Ctrl+Z. Rien n'est écrit avant « Enregistrer »; tout part en un seul appel (`bureaux_amenager`, tout ou rien), donc Ctrl+Z défait ensuite l'aménagement au complet. Les murs ne se modifient pas dans l'interface.
+- **Ajouter un type de meuble** : une entrée dans `CATALOGUE` (`bureaux.js`), dessinée autour de 0,0. Aucune migration.
+- **Nature « IA »** (Parties prenantes) : peut porter un grade; les deux numéros définitifs et la validité sont alors attribués par la base, comme pour une personne. Jamais « ma fiche » ni le niveau 20.
+
 ## Automatisations (Supabase)
 
 | Tâche programmée | Quand (heure de Toronto) | Fonction |

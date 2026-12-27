@@ -1,0 +1,133 @@
+/* ORBITE · Lot 49 : module Bureaux (bureaux.js). Couleurs tirées des variables du thème actif : aucun réglage par thème requis. */
+.bx { --bx-encre: var(--craie); --bx-sol: color-mix(in srgb, var(--nuit) 93%, var(--craie)); --bx-mur: color-mix(in srgb, var(--craie) 48%, var(--nuit));
+  --bx-bois: color-mix(in srgb, #8a5a2b 48%, var(--nuit)); --bx-bois2: color-mix(in srgb, #a8763e 52%, var(--nuit)); --bx-trame: color-mix(in srgb, var(--craie) 7%, transparent); }
+.bx .sous-titre { margin-bottom: 14px; }
+.bx-corps { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+.bx-gauche { grid-column: 1; grid-row: 1; min-width: 0; }
+.bx-tableau { grid-column: 2; grid-row: 1; }
+.bx button:focus-visible, .bx-dialogue button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+/* ---------- Plan ---------- */
+.bx-zones { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
+.bx-zones button { min-height: 44px; padding: 0 13px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--brume); font: 14px var(--mono); cursor: pointer; }
+.bx-zones button[aria-pressed="true"] { color: var(--craie); border-bottom-color: var(--orange); font-weight: 700; }
+.bx-cadre { position: relative; overflow: hidden; }
+.bx-toile { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .35s ease; }
+.bx-etage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bx-toile > [data-surcouche] { position: absolute; inset: 0; pointer-events: none; }
+.bx-etage .sol { fill: var(--bx-sol); }
+.bx-etage pattern path { stroke: var(--bx-trame); stroke-width: 2; }
+.bx-etage pattern .plein { fill: var(--bx-trame); stroke: none; }
+.bx-etage .murs path { fill: none; stroke: var(--bx-mur); stroke-linecap: square; }
+.bx-etage .fenetres path { fill: none; stroke: #7fa3cf; stroke-width: 5; }
+.bx-etage .portes path { fill: none; stroke: var(--bx-encre); stroke-width: 1.6; stroke-opacity: .6; }
+.bx-etage .traits path { fill: none; stroke: var(--bx-encre); stroke-width: 1.6; stroke-opacity: .5; }
+/* Mobilier (plan et vignettes de la palette) */
+.bx svg .b, .bx svg .b2, .bx svg .s, .bx svg .n, .bx svg .tr { stroke: var(--bx-encre); stroke-width: 1.6; }
+.bx svg .b { fill: var(--bx-bois); } .bx svg .b2 { fill: var(--bx-bois2); } .bx svg .s { fill: var(--bx-sol); } .bx svg .n { fill: #26221d; }
+.bx svg .f { fill: #efe5cc; stroke: #2b231a; stroke-width: 1; }
+.bx svg .t { fill: none; stroke: var(--bx-encre); stroke-width: 1.6; } .bx svg .t.gros { stroke-width: 3.6; stroke-linecap: round; } .bx svg .t.pale { stroke-opacity: .45; }
+.bx svg .prise { fill: transparent; stroke: none; }
+.bx-salle, .bx-nom, .bx-pion { position: absolute; width: 0; height: 0; }
+.bx-salle > span, .bx-nom > span, .bx-pion > span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) scale(calc(1 / var(--z, 1))); white-space: nowrap; }
+.bx-salle > span { font: 700 13px/1.2 var(--mono); text-align: center; background: var(--bx-sol); padding: 1px 6px; }
+.bx-salle small { display: block; font: 12.5px/1.2 var(--mono); color: var(--brume); }
+.bx-nom > span { font: 13px/1.1 var(--sans); color: var(--brume); padding: 3px 5px; }
+.bx-nom.pris > span { color: var(--craie); background: var(--coque); border: 1px solid var(--acier); }
+.bx-pion { z-index: 2; transition: left .45s ease, top .45s ease; }
+.bx-jeton { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 4px solid; background: #1b1712; color: #f6ecd4; font: 700 12px/1 var(--sans); box-shadow: 0 0 0 2px var(--craie), 0 3px 6px rgba(0, 0, 0, .5); }
+.bx-jeton.flou { border-style: dashed; }
+.bx-local { position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+.bx-local.pris { opacity: .42; }
+.bx .bx-local:hover { background-color: var(--craie) !important; opacity: .25; }
+.bx .bx-local:focus-visible { background-color: var(--orange) !important; opacity: .5; outline: 0; }
+.bx.gens .bx-local.vide { background-color: var(--vert); opacity: .28; }
+.bx.gens .bx-local.vide:hover { background-color: var(--vert) !important; opacity: .55; }
+.bx.gens .bx-local.choisi { opacity: .85; }
+.bx .voile { opacity: .25; }
+/* Mode Mobilier */
+.bx.mobilier .bx-local { pointer-events: none; } .bx.mobilier .bx-local.pris { opacity: .2; }
+.bx.mobilier [data-meuble] { cursor: grab; touch-action: none; }
+.bx.mobilier [data-meuble]:hover .prise { fill: color-mix(in srgb, var(--craie) 14%, transparent); }
+.bx-sel { fill: none; stroke: var(--orange); stroke-width: calc(4px / var(--z, 1)); stroke-dasharray: 9 5; pointer-events: none; }
+.bx-siege { position: absolute; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px dashed var(--craie); background: transparent; transform: translate(-50%, -50%) scale(calc(1 / var(--z, 1))); cursor: grab; pointer-events: auto; touch-action: none; }
+
+/* ---------- Aménager ---------- */
+.bx-edition { border: 1px dashed var(--brume); background: var(--coque); padding: 12px 14px; margin-bottom: 12px; }
+.bx-edition > header { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bx-edition .onglets button { min-height: 44px; }
+.bx-actions { display: flex; gap: 8px; flex-wrap: wrap; } .bx-actions .btn, .bx-outils .btn, .bx-sugg .btn, .bx-choix .btn, .bx-liste .btn { min-height: 44px; }
+.bx .btn:disabled { opacity: .45; cursor: default; }
+.bx-consigne { margin: 12px 0 10px; color: var(--brume); }
+.bx-gens { display: flex; flex-wrap: wrap; gap: 8px; } .bx-gens + .btn { margin-top: 10px; min-height: 44px; }
+.bx-gens button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 14px 4px 10px; background: none; border: 1px solid var(--acier); border-radius: var(--r); text-align: left; cursor: pointer; }
+.bx-gens button[aria-pressed="true"] { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); background: var(--coque-2); }
+.bx-gens i { width: 14px; height: 30px; background: var(--bx-c); flex: none; } .bx-gens small { display: block; color: var(--brume); font-size: 13px; }
+.bx-groupes { flex-wrap: wrap; width: fit-content; max-width: 100%; }
+.bx-palette { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bx-palette button { width: 104px; padding: 8px 6px; background: var(--bx-sol); border: 1px solid var(--acier); border-radius: var(--r); cursor: pointer; font-size: 13px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.bx-palette button:hover { border-color: var(--brume); } .bx-palette svg { width: 48px; height: 48px; }
+.bx-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--acier); }
+.bx-outils b { margin-right: 6px; } .bx-outils .btn { padding: 8px 11px; }
+.bx-couleur { display: inline-flex; align-items: center; gap: 6px; }
+.bx input[type="color"], .bx-dialogue input[type="color"] { width: 48px; height: 44px; padding: 3px; cursor: pointer; }
+
+/* ---------- Cartes ---------- */
+.bx-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 14px; }
+.bx-carte { position: relative; display: flex; flex-direction: column; border: 1px solid var(--acier); border-top: 6px solid var(--bx-c); background: var(--coque); padding: 12px 14px; transition: opacity .2s; }
+.bx-ouvrir { position: absolute; inset: 0; background: none; border: 0; cursor: pointer; } .bx-ouvrir:hover { box-shadow: inset 0 0 0 1px var(--brume); }
+.bx-plaque { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; }
+.bx-plaque h3 { margin: 0; font: 700 17px/1.2 var(--sans); overflow-wrap: anywhere; } .bx-plaque p { margin: 2px 0 0; color: var(--brume); font-size: 14px; }
+.bx-sans-grade { display: grid; place-items: center; width: 34px; height: 44px; border: 1px dashed var(--brume); color: var(--brume); }
+.bx-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; } .bx-etat small { color: var(--brume); font-size: 13px; }
+.bx-statut { font: 700 12.5px/1 var(--mono); padding: 6px 8px; border: 1.5px solid; border-radius: 3px; white-space: nowrap; }
+.bx-statut.s-travail { color: #8fb4ea; } .bx-statut.s-pause { color: #c3abe3; } .bx-statut.s-reunion { color: var(--rouge); } .bx-statut.s-hors { color: var(--brume); } .bx-statut.s-conge { color: var(--vert); }
+.bx-statut.flou, .bx-statut.s-hors { border-style: dashed; }
+html[data-theme$="-clair"] .bx-statut.s-travail { color: #24406b; } html[data-theme$="-clair"] .bx-statut.s-pause { color: #553a78; }
+html[data-theme^="registre40"] .bx-statut { transform: rotate(-2deg); text-transform: uppercase; letter-spacing: .06em; border: 3px double; font-family: var(--sans); padding: 6px 8px 4px; }
+html[data-theme^="registre40"] .bx-statut.flou, html[data-theme^="registre40"] .bx-statut.s-hors { border: 1.5px dashed; }
+.bx-tache { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--acier); display: grid; }
+.bx-tache small { color: var(--brume); font-size: 13px; }
+.bx-tache button { position: relative; min-height: 32px; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bx-tache button:hover { text-decoration: underline; }
+.bx-sugg { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .bx-sugg p { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--brume); }
+.bx-lien { position: relative; align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin-top: auto; }
+
+/* ---------- Tableau d'affichage ---------- */
+.bx-tableau { background: var(--bx-bois); border: 5px solid var(--bx-mur); padding: 0 12px 12px; } .bx-tableau:not([open]) { padding-bottom: 0; }
+.bx-tableau summary { display: flex; flex-direction: column; justify-content: center; min-height: 54px; padding: 8px 0; cursor: pointer; font: 700 17px/1.25 var(--mono); list-style: none; } .bx-tableau summary::-webkit-details-marker { display: none; }
+.bx-tableau summary small { font-weight: 400; font-size: 14px; }
+.bx-feuilles { display: grid; gap: 14px; }
+.bx-feuille { position: relative; background: var(--coque); padding: 12px 13px; box-shadow: 0 2px 5px rgba(0, 0, 0, .35); }
+.bx-feuille::before { content: ""; position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; border-radius: 50%; background: #a63a2e; box-shadow: 0 2px 2px rgba(0, 0, 0, .4); }
+.bx-feuille h3 { margin: 0 0 4px; padding-bottom: 4px; border-bottom: 1px solid var(--acier); font: 700 15px/1.2 var(--mono); } .bx-feuille h3 .nb { color: var(--brume); font-weight: 400; }
+.bx-feuille h4 { margin: 8px 0 0; font: 14px/1.2 var(--mono); color: var(--brume); } .bx-feuille ul, .bx-liste { list-style: none; margin: 0; padding: 0; } .bx-feuille p { margin: 6px 0 0; }
+.bx-lg { display: block; width: 100%; min-height: 44px; padding: 6px 0; background: none; border: 0; border-bottom: 1px solid var(--acier); text-align: left; cursor: pointer; }
+.bx-lg b { display: block; font-weight: 600; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; } .bx-lg small { color: var(--brume); font-size: 13px; }
+.bx-lg.retard small { color: var(--rouge); font-weight: 700; } .bx-lg.faite b { text-decoration: line-through; color: var(--brume); } button.bx-lg:hover b { text-decoration: underline; }
+.bx-lg.hab { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; }
+.bx-lg.hab i { width: 18px; height: 18px; border: 1.5px solid var(--brume); display: grid; place-items: center; font: 700 13px/1 var(--mono); } .bx-lg.hab i.fait { color: var(--vert); border-color: var(--vert); }
+li.bx-lg.hab { cursor: default; } li.bx-lg.hab i { visibility: hidden; }
+
+/* ---------- Fiche d'un bureau ---------- */
+.bx-dialogue h3 { grid-column: 1 / -1; margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--acier); font: 700 15px/1.2 var(--mono); } .bx-dialogue [data-vivant] h3:first-child { margin-top: 0; padding-top: 0; border: 0; } .bx-dialogue h3 .nb { color: var(--brume); font-weight: 400; }
+.bx-choix { display: flex; flex-wrap: wrap; gap: 8px; } .bx-choix [aria-pressed="true"] { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); font-weight: 700; }
+.bx-liste li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--acier); } .bx-liste .bx-lg { border: 0; flex: 1; min-width: 0; } .bx-defile { max-height: 260px; overflow: auto; }
+.bx-assigner { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed var(--brume); display: grid; gap: 10px; }
+.bx-couleurs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .bx-couleurs button { width: 44px; height: 44px; border: 1px solid var(--acier); border-radius: var(--r); cursor: pointer; } .bx-couleurs button[aria-pressed="true"] { outline: 3px solid var(--craie); outline-offset: -1px; }
+.bx-couleurs label { display: inline-flex; align-items: center; gap: 6px; } .bx-id { margin: 4px 0 8px; }
+
+@media (max-width: 1240px) { .bx-corps { grid-template-columns: minmax(0, 1fr); } .bx-tableau, .bx-gauche { grid-column: 1; grid-row: auto; } }
+@media (max-width: 760px) {
+  .bx-cadre.tout .bx-salle small, .bx-cadre.tout .bx-nom:not(.pris) { display: none; }
+  .bx-cadre.tout .bx-salle > span { font-size: 12px; padding: 0 3px; } .bx-cadre.tout .bx-nom > span { font-size: 11px; padding: 2px; }
+  .bx-cadre.tout .bx-jeton { width: 26px; height: 26px; border-width: 3px; font-size: 11px; }
+  .bx-actions, .bx-actions .btn { flex: 1 1 auto; }
+  /* Aménagement sur téléphone : le plan d'abord, les outils juste en dessous. */
+  .bx.edition .outils, .bx.edition .bx-tableau { display: none; } .bx-gauche { display: flex; flex-direction: column; } .bx-gauche > .bx-edition { order: 1; margin: 12px 0 0; }
+}
+@media (max-width: 560px) {
+  .bx-cadre.tout .bx-salle, .bx-cadre.tout .bx-nom { display: none; } .bx-cadre.tout .bx-jeton { width: 22px; height: 22px; border-width: 2px; font-size: 10px; }
+  .bx-cartes { grid-template-columns: minmax(0, 1fr); } .bx-carte.voile { display: none; }
+  .bx-palette { flex-wrap: nowrap; overflow-x: auto; } .bx-palette button { flex: none; width: 92px; }
+}
+@media (prefers-reduced-motion: reduce) { .bx-toile, .bx-pion, .bx-carte { transition: none; } }

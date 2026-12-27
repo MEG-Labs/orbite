@@ -27,6 +27,7 @@ import { installerGestion } from './gestion.js'; // lots 29-35 : gestion de proj
 import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiement par sites (onglet Déploiement)
 import { installerSst } from './sst.js'; // lot 38 : module SST (demandes, enquêtes, cadenassage, comité)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
+import { installerBureaux } from './bureaux.js'; // lot 49 : plan de l’étage, qui est où
 import { installerTourDeTable } from './tourdetable.js'; // lot 41 : tour de table de la réunion d’équipe
 import { fetchOrbite, decorerToast, installerAnnuler, installerRetour, sansGeste } from './annuler.js'; // lot 43 : Retour et Annuler (Ctrl+Z)
 import { tout, facultative } from './lecture.js'; // lot 47 : lecture au-delà de 1000 lignes
@@ -54,11 +55,12 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR, H; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR, H, BX; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
   { k: 'agenda', l: 'Agenda', g: 'Pilotage', principal: true },
+  { k: 'bureaux', l: 'Bureaux', g: 'Pilotage' }, // lot 49 : plan de l’étage, statuts, tableau d’affichage
   { k: 'projets', l: 'Projets', g: 'Pilotage', principal: true },
   { k: 'portefeuille', l: 'Portefeuille', g: 'Pilotage' }, // lot 35 : tous les projets actifs, santé sur 5 axes
   { k: 'reunions', l: 'Réunions', g: 'Pilotage' }, // lot 34 : séries, comptes rendus, modèles Plaud
@@ -134,6 +136,7 @@ function toast(msg) {
 }
 
 const ICONES = {
+  bureaux: '<path d="M3 21V3h12v5h6v13zM3 12h7M15 8v5M10 21v-5" fill="none" stroke="currentColor" stroke-width="2"/>',
   accueil: '<path d="M3 11 12 4l9 7v9H3z" fill="none" stroke="currentColor" stroke-width="2"/>',
   agenda: '<rect x="3" y="5" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/>',
   projets: '<path d="M3 7h7l2 2h9v11H3z" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -260,6 +263,11 @@ async function chargerDonnees() {
     // Lot 44 : annuaire des plants (courriels d’étape). Tables absentes (migration 20261218 pas encore faite) → null : pas de bouton ✉.
     plants: ['annuaire_plants', () => tout(() => sb.from('annuaire_plants').select('*').order('numero')).then(facultative)],
     plantsContacts: ['annuaire_contacts', () => tout(() => sb.from('annuaire_contacts').select('*')).then(facultative)],
+    // Lot 49 : bureaux. Tables absentes (migration 20261228 pas encore faite) → null : le module affiche la marche à suivre.
+    bxEtages: ['bureaux_etages', () => tout(() => sb.from('bureaux_etages').select('*')).then(facultative)],
+    bxLocaux: ['bureaux_locaux', () => tout(() => sb.from('bureaux_locaux').select('*')).then(facultative)],
+    bxMeubles: ['bureaux_meubles', () => tout(() => sb.from('bureaux_meubles').select('*')).then(facultative)],
+    bxBureaux: ['bureaux', () => tout(() => sb.from('bureaux').select('*')).then(facultative)],
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
     sstSecteurs: ['sst_secteurs', () => tout(() => sb.from('sst_secteurs').select('*').order('ordre')).then(facultative)],
     sstDemandes: ['sst_demandes', () => tout(() => sb.from('sst_demandes').select('*').order('cree_le', { ascending: false })).then(facultative)],
@@ -315,7 +323,7 @@ async function chargerDonnees() {
 /* ---------- Copie locale et lecture différentielle (lot 48) ---------- */
 // BRUT garde chaque table telle que reçue. À chaque rafraîchissement, S est refait à partir d'elle : un changement fait
 // seulement à l'écran (écriture refusée, essai abandonné) ne survit pas, exactement comme avec un rechargement complet.
-const VERSION = 'v117'; // même numéro que sw.js : une nouvelle version relit tout une fois
+const VERSION = 'v118'; // même numéro que sw.js : une nouvelle version relit tout une fois
 const CLE_COPIE = 'orbite-cache';
 const BRUT = new Map(), LU = { etat: null, jour: null, version: null, complet: 0 };
 const poser = cles => cles.forEach(k => { if (BRUT.has(k)) S[k] = JSON.parse(BRUT.get(k)); });
@@ -453,7 +461,7 @@ function rendre() {
   $('#deco').onclick = seDeconnecter; H.brancher(app);
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues, ...SST.vues,
+  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...BX.vues, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues, ...SST.vues,
     reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); L25.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
@@ -2041,7 +2049,7 @@ function ouvrirPersonne(p) {
     <div class="tete-d"><h2>${nouveau ? 'Nouvelle personne' : esc(p.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
     <div class="corps">
       <label class="champ large"><span>Nom</span><input name="nom" required value="${esc(p.nom)}" ${nouveau ? 'autofocus' : ''}></label>
-      <label class="champ"><span>Nature</span><select name="nature">${['Personne', 'Équipe', ...(p.nature === 'Organisation' ? ['Organisation'] : [])].map(n => `<option value="${n}" ${n === p.nature ? 'selected' : ''}>${n === 'Organisation' ? 'Compagnie (fiche de contact)' : n}</option>`).join('')}</select></label>
+      <label class="champ"><span>Nature</span><select name="nature">${['Personne', ...(Array.isArray(S.bxBureaux) || p.nature === 'IA' ? ['IA'] : []), 'Équipe', ...(p.nature === 'Organisation' ? ['Organisation'] : [])].map(n => `<option value="${n}" ${n === p.nature ? 'selected' : ''}>${n === 'Organisation' ? 'Compagnie (fiche de contact)' : n}</option>`).join('')}</select></label>
       <label class="champ"><span>${L16.actif() ? 'Compagnie principale' : 'Compagnie'}</span><select name="compagnie_id">${opts(L9.compagnies().concat(S.unites.filter(u => u.id === p.compagnie_id && u.actif === false)), p.compagnie_id)}<option value="__nouvelle">＋ Nouvelle compagnie…</option></select></label>
       <label class="champ champ-nouvelle-cie" hidden><span>Nom de la nouvelle compagnie</span><input name="nouvelle_cie" autocomplete="off"></label>
       <label class="champ"><span>Département</span><select name="departement_id"></select></label>
@@ -2309,6 +2317,9 @@ H = installerHorsLigne({ S, sbDirect, renouveler: () => sb.auth.refreshSession()
 AN = installerAnnuler({ sb, S, toast, rafraichir }); // lot 43 : Ctrl+Z
 RETOUR = installerRetour({ S, rendre: () => rendre(), L9 }); // lot 43 : bouton Précédent
 T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, ouvert, G: () => G }); // lot 41
+BX = installerBureaux({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, jourDate, fmtHeure, ouvert, ouvrirAction, ouvrirPersonne,
+  horaires: () => L25, habitudes: () => M.habitudesEtat(), cafes: () => S.lot13 ? S.cafes.filter(x => cleJour(x.pris_le) === aujourdhui()).length : null,
+  plaquette: (g, l) => L15.plaquetteSVG(g, l), pastille: p => L15.pastille(p) }); // lot 49
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session || RETOUR?.venantDuRetour()) return; // lot 43 : changement d’adresse causé par le bouton Précédent
