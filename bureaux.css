@@ -116,6 +116,14 @@ li.bx-lg.hab { cursor: default; } li.bx-lg.hab i { visibility: hidden; }
 .bx-couleurs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .bx-couleurs button { width: 44px; height: 44px; border: 1px solid var(--acier); border-radius: var(--r); cursor: pointer; } .bx-couleurs button[aria-pressed="true"] { outline: 3px solid var(--craie); outline-offset: -1px; }
 .bx-couleurs label { display: inline-flex; align-items: center; gap: 6px; } .bx-id { margin: 4px 0 8px; }
 
+/* ---------- Occupants (lot 50) ---------- */
+.bx-locaux { margin-top: 14px; } .bx-locaux h2 .nb { color: var(--brume); font-weight: 400; } .bx-locaux ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.bx-locaux li { border-bottom: 1px solid var(--acier); } .bx-locaux li button { position: relative; display: grid; align-content: center; width: 100%; min-height: 62px; padding: 7px 12px 7px 26px; background: none; border: 0; text-align: left; cursor: pointer; } .bx-locaux li button:hover { background: var(--coque-2); }
+.bx-locaux i { position: absolute; left: 12px; top: 10px; bottom: 10px; width: 5px; } .bx-locaux small, .bx-locaux li span { color: var(--brume); font-size: 13px; } .bx-locaux li b { overflow-wrap: anywhere; } .bx-locaux em { color: var(--brume); }
+.bx-chercher { margin-top: 12px; max-width: 460px; } .bx-resultats { list-style: none; margin: 4px 0 0; padding: 0; } .bx-resultats > li:not(.bx-creer) button { display: block; width: 100%; min-height: 44px; padding: 6px 10px; background: none; border: 0; border-bottom: 1px solid var(--acier); text-align: left; cursor: pointer; } .bx-resultats > li button:hover { background: var(--coque-2); }
+.bx-resultats small { display: block; color: var(--brume); font-size: 13px; } .bx-creer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; } .bx-creer .btn { min-height: 44px; white-space: normal; }
+.bx-retenu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 0; } .bx-retenu small { color: var(--brume); } .bx-retenu .btn { min-height: 44px; }
+
 @media (max-width: 1240px) { .bx-corps { grid-template-columns: minmax(0, 1fr); } .bx-tableau, .bx-gauche { grid-column: 1; grid-row: auto; } }
 @media (max-width: 760px) {
   .bx-cadre.tout .bx-salle small, .bx-cadre.tout .bx-nom:not(.pris) { display: none; }
@@ -127,7 +135,7 @@ li.bx-lg.hab { cursor: default; } li.bx-lg.hab i { visibility: hidden; }
 }
 @media (max-width: 560px) {
   .bx-cadre.tout .bx-salle, .bx-cadre.tout .bx-nom { display: none; } .bx-cadre.tout .bx-jeton { width: 22px; height: 22px; border-width: 2px; font-size: 10px; }
-  .bx-cartes { grid-template-columns: minmax(0, 1fr); } .bx-carte.voile { display: none; }
+  .bx-cartes { grid-template-columns: minmax(0, 1fr); } .bx-carte.voile, .bx-locaux .voile { display: none; }
   .bx-palette { flex-wrap: nowrap; overflow-x: auto; } .bx-palette button { flex: none; width: 92px; }
 }
 @media (prefers-reduced-motion: reduce) { .bx-toile, .bx-pion, .bx-carte { transition: none; } }

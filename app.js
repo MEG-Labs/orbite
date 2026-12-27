@@ -323,7 +323,7 @@ async function chargerDonnees() {
 /* ---------- Copie locale et lecture différentielle (lot 48) ---------- */
 // BRUT garde chaque table telle que reçue. À chaque rafraîchissement, S est refait à partir d'elle : un changement fait
 // seulement à l'écran (écriture refusée, essai abandonné) ne survit pas, exactement comme avec un rechargement complet.
-const VERSION = 'v118'; // même numéro que sw.js : une nouvelle version relit tout une fois
+const VERSION = 'v119'; // même numéro que sw.js : une nouvelle version relit tout une fois
 const CLE_COPIE = 'orbite-cache';
 const BRUT = new Map(), LU = { etat: null, jour: null, version: null, complet: 0 };
 const poser = cles => cles.forEach(k => { if (BRUT.has(k)) S[k] = JSON.parse(BRUT.get(k)); });

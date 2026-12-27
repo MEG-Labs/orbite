@@ -8,6 +8,8 @@
 //             dans la base : ce fichier est public et ne contient qu'un moteur d'affichage et le catalogue du mobilier.
 //   Brouillon « Aménager l'étage » travaille sur une copie (E) : rien n'est écrit avant « Enregistrer », puis tout part en un
 //             seul appel (bureaux_amenager), donc Ctrl+Z défait l'aménagement au complet.
+//   Occupants (lot 50, bureaux.suivi = false) : une vraie personne dans un vrai local. Son nom est sur le plan et dans la liste des
+//             locaux, sans statut, jeton ni carte : personne ne tiendrait ces statuts à jour.
 //   Tâches    « Assigner » = déléguer (actions.delegue_a_id) : la tâche apparaît aussi dans Délégations.
 import { tk, avecNumero } from './tickets.js';
 
@@ -82,10 +84,21 @@ export function installerBureaux(c) {
   const meubles = () => { const e = etage(); return E ? E.meubles : e ? S.bxMeubles.filter(m => m.actif && m.etage_id === e.id) : []; };
   const personne = b => parId(S.personnes, b.personne_id);
   const moi = b => !!personne(b)?.est_titulaire;
-  const bureaux = () => S.bxBureaux.filter(b => b.actif && personne(b)).sort((a, b) => moi(b) - moi(a) || a.ordre - b.ordre || personne(a).nom.localeCompare(personne(b).nom, 'fr'));
+  const suivi = b => b.suivi !== false; // colonne absente (migration 20261229 pas faite) : tout le monde est suivi, comme avant
+  const occupantsActifs = () => !S.bxBureaux.length || S.bxBureaux.some(b => 'suivi' in b);
+  const MSG_OCCUPANTS = 'Affecter un occupant demande la migration 20261229_bureaux_occupants.sql (Supabase › SQL Editor).';
+  // Bureau enregistré ou ajouté dans le brouillon en cours.
+  const bureau = id => E?.nouveaux.get(id) || parId(S.bxBureaux, id);
+  const bureaux = () => [...S.bxBureaux.filter(b => !E?.nouveaux.has(b.id)), ...(E ? E.nouveaux.values() : [])].filter(b => b.actif && personne(b) && (suivi(b) || localDe(b) || E && (E.nouveaux.has(b.id) || b.local_id))).sort((a, b) => moi(b) - moi(a) || a.ordre - b.ordre || personne(a).nom.localeCompare(personne(b).nom, 'fr'));
   const localDe = b => E ? E.places.get(b.id) || null : b.local_id;
   const siege = l => E?.sieges.get(l.id) || { x: num(l.siege_x), y: num(l.siege_y) };
-  const nomCourt = p => p.nature === 'Personne' ? p.nom.trim().split(/\s+/)[0] : p.nom.trim();
+  // Prénom; avec l'initiale du nom si deux occupants ont le même (« Alex T. »).
+  function nomCourt(p) {
+    if (p.nature !== 'Personne') return p.nom.trim();
+    const m = p.nom.trim().split(/\s+/), jumeau = m.length > 1 && S.bxBureaux.concat(E ? [...E.nouveaux.values()] : []).some(b => { const q = b.actif && b.personne_id !== p.id && personne(b); return q && q.nature === 'Personne' && plat(q.nom.trim().split(/\s+/)[0]) === plat(m[0]); });
+    return jumeau ? `${m[0]} ${m[m.length - 1][0].toUpperCase()}.` : m[0];
+  }
+  const fonctionDe = p => p.fonction || p.relation_role || parId(S.unites || [], p.departement_id)?.nom || '';
   const initiales = p => { const m = p.nom.trim().split(/\s+/); return m.length > 1 ? (m[0][0] + m[m.length - 1][0]).toUpperCase() : m[0].slice(0, 2); };
   const plat = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -96,7 +109,7 @@ export function installerBureaux(c) {
     const j = cleJour(b.statut_depuis), auj = aujourdhui();
     return `depuis ${j === auj ? '' : j === c.plusJours(auj, -1) ? 'hier, ' : 'le ' + jourDate(j) + ', '}${heure(b.statut_depuis)}`;
   }
-  const aConfirmer = b => PASSAGERS.includes(b.statut) && (!b.statut_depuis || cleJour(b.statut_depuis) < aujourdhui());
+  const aConfirmer = b => suivi(b) && PASSAGERS.includes(b.statut) && (!b.statut_depuis || cleJour(b.statut_depuis) < aujourdhui());
 
   /* ---------- Tâches ---------- */
   const estTache = a => a.type !== 'Événement' && a.type !== 'Routine';
@@ -182,7 +195,7 @@ export function installerBureaux(c) {
       const p = l.points || []; if (p.length < 3) return '';
       const xs = p.map(q => num(q[0])), ys = p.map(q => num(q[1])), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, b = chez.get(l.id);
       const coupe = p.map(q => `${((q[0] - x0) / w * 100).toFixed(1)}% ${((q[1] - y0) / h * 100).toFixed(1)}%`).join(',');
-      return `<button type="button" class="bx-local ${b ? 'pris' : 'vide'}${b && E?.main === b.id ? ' choisi' : ''}" data-local="${l.id}" ${mob ? 'tabindex="-1"' : ''} aria-label="${esc(l.nom + (b ? ', ' + personne(b).nom : ', libre'))}"
+      return `<button type="button" class="bx-local ${b ? 'pris' : 'vide'}${b && E?.main === b.id ? ' choisi' : ''}" data-local="${l.id}" ${mob ? 'tabindex="-1"' : ''} title="${esc(l.nom + ' · ' + (b ? personne(b).nom : 'libre'))}" aria-label="${esc(l.nom + (b ? ', ' + personne(b).nom : ', libre'))}"
         style="${pc(x0, y0)};width:${(w / L * 100).toFixed(3)}%;height:${(h / H * 100).toFixed(3)}%;clip-path:polygon(${coupe});${b ? `background-color:${hex(b.couleur)}` : ''}"></button>`;
     }).join('');
     const noms = LOC.map(l => { const b = chez.get(l.id);
@@ -191,7 +204,7 @@ export function installerBureaux(c) {
     const fixes = (e.trace?.noms || []).map(([n, x, y]) => `<span class="bx-salle" style="${pc(x, y)}"><span>${esc(n)}</span></span>`).join('');
     // Jetons : au bureau si « Au travail », sinon dans la salle du statut (côte à côte).
     const rang = new Map();
-    const jetons = B.map(b => {
+    const jetons = B.filter(suivi).map(b => {
       const l = parId(LOC, localDe(b)); let p = null;
       if (b.statut === 'Au travail') p = l && siege(l);
       else { const s = LOC.find(x => x.genre === 'salle' && x.statuts?.includes(b.statut)); if (s) { const i = rang.get(s.id) || 0; rang.set(s.id, i + 1); p = { ...siege(s), i }; } }
@@ -228,8 +241,8 @@ export function installerBureaux(c) {
   /* ================= Cartes ================= */
   const pastilleStatut = b => `<span class="bx-statut s-${STATUTS[b.statut] || 'hors'} ${aConfirmer(b) ? 'flou' : ''}">${esc(b.statut)}</span>`;
   const visible = b => { const p = personne(b);
-    return !(F.statut === 'IA' && p.nature !== 'IA') && !(F.statut === 'Personnes' && p.nature === 'IA') && !(F.statut === 'Au travail' && b.statut !== 'Au travail')
-      && (!F.q || plat([p.nom, b.role, parId(S.bxLocaux, b.local_id)?.nom].join(' ')).includes(plat(F.q))); };
+    return !(F.statut === 'IA' && p.nature !== 'IA') && !(F.statut === 'Personnes' && p.nature === 'IA') && !(F.statut === 'Au travail' && (!suivi(b) || b.statut !== 'Au travail'))
+      && (!F.q || plat([p.nom, b.role, fonctionDe(p), parId(S.bxLocaux, localDe(b))?.nom].join(' ')).includes(plat(F.q))); };
   const lienSur = l => /^https?:\/\/\S+$/i.test(l || '') ? l : null;
   function carte(b) {
     const p = personne(b), t = enCours(b), s = suggestion(b), l = parId(S.bxLocaux, localDe(b)), lien = lienSur(b.lien);
@@ -243,6 +256,15 @@ export function installerBureaux(c) {
       ${lien ? `<a class="bx-lien" href="${esc(lien)}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(nomCourt(p))}</a>` : ''}</section>`;
   }
 
+  /* ================= Liste des locaux (lot 50) ================= */
+  // Même chose que le plan, en texte : pratique sur téléphone, où un local fait quelques millimètres.
+  function listeLocaux() {
+    const L = attribuables(); if (!L.length) return '';
+    const chez = new Map(bureaux().map(b => [localDe(b), b])), n = L.filter(l => chez.has(l.id)).length;
+    return `<section class="bloc bx-locaux"><header><h2>Locaux <span class="nb">${n} occupé${n > 1 ? 's' : ''} sur ${L.length}</span></h2></header><ul>${L.map(l => { const b = chez.get(l.id), p = b && personne(b);
+      return `<li ${b ? `data-ligne="${b.id}"` : 'data-libre'}><button type="button" data-local="${l.id}"><i style="background:${b ? hex(b.couleur) : 'transparent'}"></i><small>${esc(l.nom)}</small>${b ? `<b>${esc(p.nom)}</b><span>${esc(b.role || fonctionDe(p))}</span>` : '<em>Libre. Affecter quelqu’un</em>'}</button></li>`; }).join('')}</ul></section>`;
+  }
+
   /* ================= Vue ================= */
   function vueBureaux(v) {
     racine = v;
@@ -251,18 +273,19 @@ export function installerBureaux(c) {
   }
   function dessiner() {
     const v = racine; if (!v) return;
-    const e = etage(), defil = window.scrollY, B = bureaux();
+    const e = etage(), defil = window.scrollY, B = bureaux().filter(suivi);
     const seg = (k, l, on, attr) => `<button type="button" ${attr}="${esc(k)}" aria-pressed="${on}">${esc(l)}</button>`;
     v.innerHTML = `<div class="bx ${E ? 'edition ' + E.onglet : ''}">
       <div class="entete-vue"><div><h1>Bureaux</h1><p class="sous-titre">Qui est où, et sur quoi. Les statuts sont ceux que tu déclares.</p></div>
-        <div class="boutons"><button type="button" class="btn" data-bx="ajouter">Ajouter un bureau</button>${e && !E ? '<button type="button" class="btn primaire" data-bx="amenager">Aménager l’étage</button>' : ''}</div></div>
+        <div class="boutons"><button type="button" class="btn" data-bx="ajouter">Affecter quelqu’un</button>${e && !E ? '<button type="button" class="btn primaire" data-bx="amenager">Aménager l’étage</button>' : ''}</div></div>
       <div class="outils"><div class="onglets">${['Tous', 'IA', 'Personnes', 'Au travail'].map(x => seg(x, x, F.statut === x, 'data-filtre')).join('')}</div><input type="search" data-cherche placeholder="Chercher un nom, un rôle, un local" aria-label="Chercher un bureau" value="${esc(F.q)}"></div>
       <div class="bx-corps">${tableau()}<div class="bx-gauche">
         ${E ? panneauEdition() : ''}
         ${e ? `<div class="bx-zones">${zones(e).map((z, i) => seg(i, z[0], F.zone === i, 'data-zone')).join('')}</div>
         <div class="bx-cadre ${F.zone ? '' : 'tout'}" style="aspect-ratio:${num(e.largeur)}/${num(e.hauteur)}"><div class="bx-toile" style="${styleZone(e)}">${svgEtage(e)}<div data-surcouche>${surcouche(e)}</div></div></div>`
           : '<section class="bloc"><div class="vide">Aucun plan chargé. Le tracé de l’étage se charge par un script SQL gardé hors du dépôt. Les bureaux fonctionnent quand même, sans plan.</div></section>'}
-        ${E ? '' : B.length ? `<div class="bx-cartes">${B.map(carte).join('')}</div>` : '<section class="bloc"><div class="vide">Aucun bureau. Commence par « Ajouter un bureau ».</div></section>'}
+        ${E ? '' : B.length ? `<div class="bx-cartes">${B.map(carte).join('')}</div>` : '<section class="bloc"><div class="vide">Aucun bureau. Commence par « Affecter quelqu’un ».</div></section>'}
+        ${E ? '' : listeLocaux()}
       </div></div></div>`;
     brancher(v); filtrer(); if (E?.onglet === 'mobilier') majSelection();
     if (Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil);
@@ -271,8 +294,9 @@ export function installerBureaux(c) {
   function filtrer() {
     if (!racine) return;
     bureaux().forEach(b => { const ok = visible(b);
-      racine.querySelectorAll(`[data-carte="${b.id}"], [data-pion="${b.id}"]`).forEach(x => x.classList.toggle('voile', !ok));
-      racine.querySelector(`[data-local="${localDe(b)}"]`)?.classList.toggle('voile', !ok); });
+      racine.querySelectorAll(`[data-carte="${b.id}"], [data-pion="${b.id}"], [data-ligne="${b.id}"]`).forEach(x => x.classList.toggle('voile', !ok));
+      racine.querySelector(`.bx-local[data-local="${localDe(b)}"]`)?.classList.toggle('voile', !ok); });
+    racine.querySelectorAll('[data-libre]').forEach(x => x.classList.toggle('voile', F.statut !== 'Tous' || !!F.q));
   }
   const aller = vue => { S.vue = vue; S.filtres = {}; history.replaceState(null, '', '#' + vue); c.rendre(); window.scrollTo(0, 0); };
   function brancher(v) {
@@ -288,16 +312,16 @@ export function installerBureaux(c) {
     sur('[data-sugg]', x => { x.disabled = true; declarer(parId(S.bxBureaux, x.dataset.sugg), x.dataset.statut).then(ok => { if (!ok) x.disabled = false; }); });
     sur('[data-confirmer]', x => { x.disabled = true; const b = parId(S.bxBureaux, x.dataset.confirmer); declarer(b, b.statut).then(ok => { if (!ok) x.disabled = false; }); });
     sur('[data-refus]', x => { refusee = x.dataset.refus; dessiner(); });
-    sur('[data-bx=ajouter]', () => ajouterBureau());
+    sur('[data-bx=ajouter]', () => affecter());
     sur('[data-bx=amenager]', () => commencer('gens'));
     sur('[data-local]', x => clicLocal(x.dataset.local));
     if (E) brancherEdition(v, sur);
   }
   function clicLocal(id) {
     const b = bureaux().find(x => localDe(x) === id), l = parId(S.bxLocaux, id);
-    if (!E) { if (b) return ouvrirBureau(b.id); commencer('gens'); E.note = `${l.nom} est libre. Choisis qui y mettre, puis touche le local.`; return dessiner(); }
+    if (!E) { if (b) return ouvrirBureau(b.id); return affecter(id); }
     if (E.onglet !== 'gens') return;
-    if (!E.main) { if (b) { E.main = b.id; E.note = ''; } else E.note = 'Choisis d’abord une personne.'; return dessiner(); }
+    if (!E.main) { if (b) { E.main = b.id; E.note = ''; } else E.note = `${l.nom} est libre. Choisis d’abord une personne.`; return dessiner(); }
     placer(E.main, id); dessiner();
   }
 
@@ -306,10 +330,10 @@ export function installerBureaux(c) {
   function commencer(onglet) {
     const e = etage(); if (!e) return toast('Aucun plan chargé');
     E = null; const base = meubles().map(copie);
-    E = { onglet, etage: e.id, places: new Map(S.bxBureaux.map(b => [b.id, b.local_id])), meubles: base, avant: new Map(base.map(m => [m.id, JSON.stringify(m)])), retires: [], sieges: new Map(), sel: null, main: null, note: '', groupe: 'Plantes', histo: [] };
+    E = { onglet, etage: e.id, places: new Map(S.bxBureaux.map(b => [b.id, b.local_id])), meubles: base, avant: new Map(base.map(m => [m.id, JSON.stringify(m)])), retires: [], nouveaux: new Map(), sieges: new Map(), sel: null, main: null, note: '', groupe: 'Plantes', histo: [] };
     dessiner();
   }
-  const photo = () => ({ places: new Map(E.places), meubles: E.meubles.map(m => ({ ...m })), retires: E.retires.slice(), sieges: new Map([...E.sieges].map(([k, v]) => [k, { ...v }])) });
+  const photo = () => ({ places: new Map(E.places), nouveaux: new Map(E.nouveaux), meubles: E.meubles.map(m => ({ ...m })), retires: E.retires.slice(), sieges: new Map([...E.sieges].map(([k, v]) => [k, { ...v }])) });
   const retenir = (p = photo()) => { E.histo.push(p); if (E.histo.length > 60) E.histo.shift(); };
   function defaire() {
     const p = E?.histo.pop(); if (!p) return toast('Rien à défaire dans cet aménagement');
@@ -319,22 +343,25 @@ export function installerBureaux(c) {
     retenir();
     const moiMeme = E.places.get(id), autre = local && [...E.places].find(([k, l]) => l === local && k !== id)?.[0];
     E.places.set(id, local); if (autre) E.places.set(autre, moiMeme || null);
-    const nom = k => nomCourt(personne(parId(S.bxBureaux, k))), nl = parId(S.bxLocaux, local)?.nom;
+    const nom = k => nomCourt(personne(bureau(k))), nl = parId(S.bxLocaux, local)?.nom;
     E.note = !local ? `${nom(id)} n’a plus de local.` : autre ? moiMeme ? `${nom(id)} et ${nom(autre)} échangent leur place.` : `${nom(id)} prend « ${nl} ». ${nom(autre)} n’a plus de local.` : `${nom(id)} va à « ${nl} ».`;
     E.main = null;
   }
   function changements() {
-    const places = [...E.places].filter(([id, l]) => { const b = parId(S.bxBureaux, id); return b && (b.local_id || null) !== (l || null); }).map(([id, l]) => ({ id, local_id: l || null }));
+    const places = [...E.places].filter(([id, l]) => { const b = bureau(id); return b && ((E.nouveaux.has(id) ? null : b.local_id) || null) !== (l || null); }).map(([id, l]) => ({ id, local_id: l || null }));
     const envoi = m => ({ id: m.id, etage_id: m.etage_id, type: m.type, x: arr(m.x), y: arr(m.y), rotation: arr(m.rotation), miroir: !!m.miroir, echelle: m.echelle, largeur: m.largeur, profondeur: m.profondeur, couleur: m.couleur || null, ordre: m.ordre, actif: true });
     const mob = E.meubles.filter(m => E.avant.get(m.id) !== JSON.stringify(m)).map(envoi).concat(E.retires.filter(m => E.avant.has(m.id)).map(m => ({ ...envoi(m), actif: false })));
     const sieges = [...E.sieges].map(([id, p]) => ({ id, x: arr(p.x), y: arr(p.y) }));
-    return { places, meubles: mob, sieges, n: places.length + mob.length + sieges.length };
+    // Un occupant ajouté puis laissé sans local n'est pas créé.
+    const occupants = [...E.nouveaux.values()].filter(b => E.places.get(b.id)).map(b => ({ id: b.id, personne_id: b.personne_id, role: b.role, couleur: b.couleur, suivi: suivi(b) }));
+    return { occupants, places, meubles: mob, sieges, n: places.length + mob.length + sieges.length };
   }
   const arr = v => Math.round(v * 10) / 10;
   async function enregistrer(btn) {
     const { n, ...p } = changements();
     if (!n) { E = null; toast('Rien n’a changé'); return dessiner(); }
     btn.disabled = true;
+    if (p.occupants.length && !occupantsActifs()) { btn.disabled = false; return toast(MSG_OCCUPANTS); }
     const { error } = await sb.rpc('bureaux_amenager', { p });
     if (error) { btn.disabled = false; return toast('Échec, rien n’a été enregistré : ' + messageErreur(error)); }
     E = null; toast('Aménagement enregistré'); await c.rafraichir();
@@ -347,8 +374,9 @@ export function installerBureaux(c) {
   }
   function panneauEdition() {
     const ong = (k, l) => `<button type="button" data-onglet-e="${k}" aria-pressed="${E.onglet === k}">${l}</button>`;
-    const gens = () => `<p class="bx-consigne" role="status">${esc(E.note || (E.main ? `Touche maintenant le local de ${nomCourt(personne(parId(S.bxBureaux, E.main)))}. Un local occupé fait un échange.` : 'Choisis une personne, puis touche son local sur le plan.'))}</p>
+    const gens = () => `<p class="bx-consigne" role="status">${esc(E.note || (E.main ? `Touche maintenant le local de ${nomCourt(personne(bureau(E.main)))}. Un local occupé fait un échange.` : 'Choisis une personne, puis touche son local sur le plan.'))}</p>
       <div class="bx-gens">${bureaux().map(b => `<button type="button" data-main="${b.id}" aria-pressed="${E.main === b.id}" style="--bx-c:${hex(b.couleur)}"><i></i><span>${esc(nomCourt(personne(b)))}<small>${esc(parId(S.bxLocaux, localDe(b))?.nom || 'Sans local')}</small></span></button>`).join('')}</div>
+      <div class="bx-chercher" data-choix-personne></div>
       ${E.main && E.places.get(E.main) ? '<button type="button" class="btn" data-liberer>Libérer son local</button>' : ''}`;
     const mob = () => `<p class="bx-consigne" role="status">Touche un meuble du plan pour le déplacer, ou ajoute-en un. Les cercles pointillés sont les places des jetons : tu peux les glisser aussi.</p>
       <div class="onglets bx-groupes">${GROUPES.map(g => `<button type="button" data-groupe="${g}" aria-pressed="${E.groupe === g}">${g}</button>`).join('')}</div>
@@ -413,6 +441,8 @@ export function installerBureaux(c) {
       E = null; dessiner();
     });
     sur('[data-main]', x => { E.main = E.main === x.dataset.main ? null : x.dataset.main; E.note = ''; dessiner(); });
+    const zc = v.querySelector('[data-choix-personne]');
+    if (zc) choixPersonne(zc, { libelle: 'Placer quelqu’un d’autre des Parties prenantes', exclure: new Set(bureaux().map(b => b.personne_id)), choisir: p => { if (!occupantsActifs()) return toast(MSG_OCCUPANTS); retenir(); const b = provisoire(p); E.nouveaux.set(b.id, b); E.places.set(b.id, null); E.main = b.id; E.note = ''; dessiner(); } });
     sur('[data-liberer]', () => { placer(E.main, null); dessiner(); });
     sur('[data-groupe]', x => { E.groupe = x.dataset.groupe; dessiner(); });
     sur('[data-ajout]', x => ajouterMeuble(x.dataset.ajout));
@@ -462,10 +492,12 @@ export function installerBureaux(c) {
     const d = dialogue(`<form class="bx-fiche"><div class="tete-d"><h2>${esc(p0.nom)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">
         <div class="champ large" data-vivant></div>
+        ${b0.local_id ? '<div class="champ large"><div class="rangee"><button type="button" class="btn" data-remplacer>Affecter quelqu’un d’autre à ce local</button></div></div>' : ''}
         <h3 class="large">Modifier le bureau</h3>
         <label class="champ large"><span>Rôle sur la plaque</span><input name="role" maxlength="80" autocomplete="off" value="${esc(b0.role)}"></label>
         <label class="champ"><span>Local</span><select name="local_id">${optsLocaux}</select></label>
         <label class="champ"><span>Lien (facultatif, ouvre un nouvel onglet)</span><input name="lien" type="url" autocomplete="off" placeholder="https://…" value="${esc(b0.lien)}"></label>
+        ${'suivi' in b0 && !p0.est_titulaire ? `<label class="champ large case"><input type="checkbox" name="suivi" ${suivi(b0) ? 'checked' : ''}><span>Suivre son statut (jeton sur le plan et carte). Décoché : simple occupant du local.</span></label>` : ''}
         <div class="champ large"><span>Couleur du bureau</span><div class="bx-couleurs">${COULEURS.map(([n, h]) => `<button type="button" data-coul="${h}" style="background:${h}" aria-label="${n}" title="${n}"></button>`).join('')}<label>Autre <input type="color" name="couleur" value="${hex(b0.couleur)}"></label></div></div>
         <div class="champ large"><span>Identité</span><p class="bx-id">${identite(p0)}</p><div class="rangee"><button type="button" class="btn" data-personne>Ouvrir la fiche (grade, numéros)</button></div></div>
       </div>
@@ -473,7 +505,7 @@ export function installerBureaux(c) {
     async fd => {
       const b = bur(), lien = (fd.get('lien') || '').trim() || null, local = fd.get('local_id') || null;
       if (lien && !lienSur(lien)) { toast('Le lien doit commencer par http:// ou https://'); return false; }
-      const { error } = await sb.from('bureaux').update({ role: (fd.get('role') || '').trim() || null, lien, couleur: fd.get('couleur') }).eq('id', id);
+      const { error } = await sb.from('bureaux').update({ role: (fd.get('role') || '').trim() || null, lien, couleur: fd.get('couleur'), ...('suivi' in b && !p0.est_titulaire ? { suivi: fd.has('suivi') } : {}) }).eq('id', id);
       if (error) { toast('Échec : ' + messageErreur(error)); return false; }
       if (local !== (b.local_id || null)) {
         const autre = local && bureaux().find(x => x.local_id === local && x.id !== id);
@@ -486,6 +518,7 @@ export function installerBureaux(c) {
     const ic = d.querySelector('[name=couleur]'), marquer = () => d.querySelectorAll('[data-coul]').forEach(x => x.setAttribute('aria-pressed', x.dataset.coul === ic.value.toLowerCase()));
     d.querySelectorAll('[data-coul]').forEach(x => x.onclick = () => { ic.value = x.dataset.coul; marquer(); }); ic.oninput = marquer; marquer();
     d.querySelector('[data-personne]').onclick = () => { d.close(); c.ouvrirPersonne(parId(S.personnes, b0.personne_id)); };
+    const rem = d.querySelector('[data-remplacer]'); if (rem) rem.onclick = () => { d.close(); affecter(b0.local_id); };
     const ret = d.querySelector('[data-retirer]');
     if (ret) ret.onclick = async () => {
       if (ret.dataset.sur !== '1') { ret.dataset.sur = '1'; ret.textContent = 'Confirmer (la personne et ses tâches restent)'; return; }
@@ -501,8 +534,8 @@ export function installerBureaux(c) {
       const t = enCours(b), O = ouvertes(b), D = terminees(b), jeSuis = moi(b), lien = lienSur(b.lien);
       const libres = jeSuis ? [] : S.actions.filter(a => a.type === 'Tâche' && ouvert(a) && !a.delegue_a_id && !a.en_attente_de_id).sort((x, y) => (x.echeance || '9').localeCompare(y.echeance || '9'));
       const ligne = (a, bout) => `<li><button type="button" class="bx-lg" data-t="${a.id}"><b>${tk('actions', a)}${esc(a.titre)}</b><small>${esc([a.statut, a.echeance && 'échéance ' + jourDate(a.echeance)].filter(Boolean).join(', '))}</small></button>${bout}</li>`;
-      zone.innerHTML = `<h3>Statut</h3><div class="bx-choix">${Object.keys(STATUTS).map(s => `<button type="button" class="btn" data-s="${s}" aria-pressed="${b.statut === s}">${s}</button>`).join('')}</div>
-        <p class="aide">${esc(b.statut)}, ${esc(depuis(b))}${aConfirmer(b) ? '. À confirmer : touche le statut encore vrai.' : ''}</p>
+      zone.innerHTML = `${suivi(b) ? `<h3>Statut</h3><div class="bx-choix">${Object.keys(STATUTS).map(s => `<button type="button" class="btn" data-s="${s}" aria-pressed="${b.statut === s}">${s}</button>`).join('')}</div>
+        <p class="aide">${esc(b.statut)}, ${esc(depuis(b))}${aConfirmer(b) ? '. À confirmer : touche le statut encore vrai.' : ''}</p>` : `<p class="aide">Occupant de ${esc(parId(S.bxLocaux, b.local_id)?.nom || 'l’étage')}${fonctionDe(p0) ? ', ' + esc(fonctionDe(p0)) : ''}. Son statut n’est pas suivi.</p>`}
         ${lien ? `<p><a href="${esc(lien)}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(nomCourt(p0))} dans un nouvel onglet</a></p>` : ''}
         <h3>Tâche en cours</h3>${t ? `<ul class="bx-liste">${ligne(t.a, t.epinglee ? '<button type="button" class="btn" data-detacher>Détacher</button>' : '')}</ul>` : '<p class="aide">Aucune tâche en cours. Épingle une tâche ouverte pour l’afficher au bureau.</p>'}
         <h3>${jeSuis ? 'Mes tâches ouvertes' : 'Tâches assignées, ouvertes'} <span class="nb">${O.length}</span></h3>
@@ -540,38 +573,72 @@ export function installerBureaux(c) {
     return `${c.pastille(p)} ${esc([p.numero_personnel, p.numero_enregistrement, p.valide_jusqu_au && 'valide jusqu’au ' + jourDate(p.valide_jusqu_au) + ' ' + p.valide_jusqu_au.slice(0, 4)].filter(Boolean).join(', '))}`;
   }
 
-  /* ================= Ajouter un bureau ================= */
-  function ajouterBureau() {
-    const pris = new Set(S.bxBureaux.filter(b => b.actif).map(b => b.personne_id));
-    const gens = S.personnes.filter(p => p.nature !== 'Organisation' && p.actif !== false && !pris.has(p.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-    const occupes = new Set(S.bxBureaux.map(b => b.local_id));
-    dialogue(`<form><div class="tete-d"><h2>Ajouter un bureau</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div><div class="corps">
-      <label class="champ large"><span>Personne ou IA déjà dans Parties prenantes</span><select name="personne_id"><option value="">— Choisir</option>${gens.map(p => `<option value="${p.id}">${esc(p.nom)}${p.nature === 'Personne' ? '' : ` (${esc(p.nature)})`}</option>`).join('')}</select></label>
-      <label class="champ large"><span>ou nom d’une nouvelle IA (crée sa fiche, sans grade ni numéro)</span><input name="ia" maxlength="60" autocomplete="off"></label>
-      <label class="champ large"><span>Rôle sur la plaque</span><input name="role" maxlength="80" autocomplete="off"></label>
-      <label class="champ"><span>Local</span><select name="local_id"><option value="">Sans local pour l’instant</option>${attribuables().filter(l => !occupes.has(l.id)).map(l => `<option value="${l.id}">${esc(l.nom)}</option>`).join('')}</select></label>
-      <label class="champ"><span>Couleur</span><input type="color" name="couleur" value="${COULEURS[S.bxBureaux.length % COULEURS.length][1]}"></label>
-      </div><div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Ajouter</button></div></form>`, async fd => {
-      let pid = fd.get('personne_id') || null; const ia = (fd.get('ia') || '').trim();
-      if (!pid && !ia) { toast('Choisis une personne ou écris le nom d’une IA'); return false; }
-      if (pid && ia) { toast('Choisis une personne ou crée une IA, pas les deux'); return false; }
-      if (ia) {
-        const deja = S.personnes.find(p => plat(p.nom) === plat(ia));
-        if (deja) { toast(`« ${deja.nom} » existe déjà : choisis sa fiche dans la liste`); return false; }
-        const r = await sb.from('personnes').insert({ nom: ia, nature: 'IA', actif: true }).select('*').single();
+  /* ================= Affecter quelqu'un (lot 50) ================= */
+  const GRIS = '#8a8578';
+  // Bureau pas encore enregistré. Celui d'une personne retirée du plan est repris (même rôle, même couleur).
+  function provisoire(p, plus = {}) {
+    const a = S.bxBureaux.find(b => b.personne_id === p.id);
+    return { statut: 'Hors ligne', statut_depuis: null, ordre: 9999, lien: null, ...(a || {}), id: a?.id || crypto.randomUUID(), personne_id: p.id, role: a?.role || fonctionDe(p) || null,
+      couleur: a?.couleur || (p.nature === 'IA' ? COULEURS[S.bxBureaux.length % COULEURS.length][1] : GRIS), suivi: p.nature === 'IA', actif: true, local_id: null, ...plus };
+  }
+  // Recherche dans les Parties prenantes : nom, fonction ou département. creer(nom, nature) : propose de créer la fiche absente.
+  function choixPersonne(zone, { libelle, choisir, creer = null, exclure = new Set(), detail = () => '' }) {
+    zone.innerHTML = `<label class="champ"><span>${esc(libelle)}</span><input type="search" autocomplete="off" placeholder="Nom, fonction ou département"></label><ul class="bx-resultats"></ul>`;
+    const inp = zone.querySelector('input'), ul = zone.querySelector('ul');
+    const maj = () => {
+      const q = plat(inp.value).trim(), G = S.personnes.filter(p => p.nature !== 'Organisation' && p.actif !== false && !exclure.has(p.id));
+      if (!q) { ul.innerHTML = ''; return; }
+      const R = G.filter(p => q.split(/\s+/).every(m => plat([p.nom, p.fonction, p.relation_role, parId(S.unites || [], p.departement_id)?.nom].join(' ')).includes(m)))
+        .sort((a, b) => plat(b.nom).startsWith(q) - plat(a.nom).startsWith(q) || a.nom.localeCompare(b.nom, 'fr'));
+      const exact = S.personnes.some(p => plat(p.nom).trim() === q);
+      ul.innerHTML = R.slice(0, 8).map(p => `<li><button type="button" data-p="${p.id}"><b>${esc(p.nom)}</b><small>${esc([p.nature === 'Personne' ? '' : p.nature, fonctionDe(p), detail(p)].filter(Boolean).join(', '))}</small></button></li>`).join('')
+        + (R.length > 8 ? `<li class="aide">${R.length - 8} de plus : précise le nom.</li>` : '')
+        + (!R.length && !creer ? '<li class="aide">Personne à ce nom. Les personnes déjà sur le plan sont dans la liste du haut.</li>' : '')
+        + (creer && !exact && q.length > 1 ? `<li class="bx-creer"><span class="aide">Pas dans la liste?</span><button type="button" class="btn" data-creer="Personne">Créer « ${esc(inp.value.trim())} » (personne)</button><button type="button" class="btn" data-creer="IA">Créer une IA</button></li>` : '');
+      ul.querySelectorAll('[data-p]').forEach(x => x.onclick = () => choisir(parId(S.personnes, x.dataset.p)));
+      ul.querySelectorAll('[data-creer]').forEach(x => x.onclick = () => creer(inp.value.trim(), x.dataset.creer));
+    };
+    inp.oninput = maj;
+    inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ul.querySelector('[data-p]')?.click(); } };
+    return inp;
+  }
+  // Affecter une personne à un local, tout de suite (sans passer par le brouillon). local : local déjà choisi, ou rien.
+  function affecter(local = null) {
+    if (!occupantsActifs()) return toast(MSG_OCCUPANTS);
+    const chez = l => bureaux().find(b => b.local_id === l), nomL = l => parId(S.bxLocaux, l)?.nom;
+    const sortant = local && chez(local); let qui = null; // { p } fiche existante · { nom, nature } fiche à créer
+    const d = dialogue(`<form><div class="tete-d"><h2>${local ? 'Affecter ' + esc(nomL(local)) : 'Affecter quelqu’un'}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div><div class="corps">
+      ${sortant ? `<p class="champ large aide" style="margin:0">Occupé par ${esc(personne(sortant).nom)}, qui n’aura plus de local.</p>` : ''}
+      <div class="champ large" data-qui></div>
+      <label class="champ"><span>Local</span><select name="local_id"><option value="">— Choisir</option>${attribuables().map(l => { const o = chez(l.id); return `<option value="${l.id}" ${l.id === local ? 'selected' : ''}>${esc(l.nom)}${o ? ` (occupé par ${esc(nomCourt(personne(o)))})` : ' (libre)'}</option>`; }).join('')}</select></label>
+      <label class="champ"><span>Rôle sur la plaque</span><input name="role" maxlength="80" autocomplete="off"></label>
+      <label class="champ large case"><input type="checkbox" name="suivi"><span>Suivre son statut (jeton sur le plan et carte). Décoché : simple occupant du local.</span></label>
+      </div><div class="pied"><button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn primaire">Affecter</button></div></form>`, async fd => {
+      const l = fd.get('local_id') || null;
+      if (!qui) { toast('Choisis une personne dans la liste'); return false; }
+      if (!l && !fd.has('suivi')) { toast('Choisis un local'); return false; }
+      if (qui.nom) {
+        const r = await sb.from('personnes').insert({ nom: qui.nom, nature: qui.nature, actif: true }).select('*').single();
         if (r.error) { toast('Échec : ' + r.error.message); return false; }
-        pid = r.data.id; S.personnes.push(r.data);
+        S.personnes.push(r.data); qui = { p: r.data }; // un deuxième essai ne crée pas de doublon
       }
-      const p = parId(S.personnes, pid), ancien = S.bxBureaux.find(b => b.personne_id === pid);
-      const ligne = { role: (fd.get('role') || '').trim() || p?.relation_role || p?.fonction || null, couleur: fd.get('couleur'), local_id: fd.get('local_id') || null, actif: true };
-      const { error } = ancien ? await sb.from('bureaux').update(ligne).eq('id', ancien.id)
-        : await sb.from('bureaux').insert({ ...ligne, personne_id: pid, ordre: Math.max(0, ...S.bxBureaux.map(b => b.ordre)) + 1 });
-      if (error) { toast('Échec : ' + messageErreur(error)); if (ia) c.rafraichir(); return false; }
-      if (E) { E.places = new Map(E.places); }
-      toast(`Bureau ajouté : ${p?.nom || ia}`); await c.rafraichir();
-      // Aménagement en cours : le nouveau bureau entre dans le brouillon.
-      if (E) { S.bxBureaux.forEach(b => { if (!E.places.has(b.id)) E.places.set(b.id, b.local_id); }); dessiner(); }
+      const b = provisoire(qui.p), autre = l && chez(l), role = (fd.get('role') || '').trim() || null;
+      const p = { occupants: [{ id: b.id, personne_id: qui.p.id, role, couleur: b.couleur, suivi: fd.has('suivi') || !!qui.p.est_titulaire }],
+        places: [{ id: b.id, local_id: l }, ...(autre && autre.id !== b.id ? [{ id: autre.id, local_id: null }] : [])] };
+      const { error } = await sb.rpc('bureaux_amenager', { p });
+      if (error) { toast('Échec : ' + messageErreur(error)); return false; }
+      if (role !== (b.role || null)) { const r = await sb.from('bureaux').update({ role }).eq('id', b.id); if (r.error) toast('Affecté, mais rôle non enregistré : ' + r.error.message); }
+      toast(l ? `${qui.p.nom} est à « ${nomL(l)} »` : `${qui.p.nom} ajouté, sans local`); await c.rafraichir();
     });
+    d.classList.add('bx-dialogue');
+    const zone = d.querySelector('[data-qui]'), f = d.querySelector('form');
+    const retenu = x => { qui = x; const p = x.p, b = p && S.bxBureaux.find(y => y.personne_id === p.id);
+      f.elements.role.value = p ? b?.role || fonctionDe(p) : ''; f.elements.suivi.checked = p ? (b?.actif ? suivi(b) : p.nature === 'IA') : x.nature === 'IA';
+      zone.innerHTML = `<span>Personne</span><p class="bx-retenu"><b>${esc(p ? p.nom : x.nom)}</b> <small>${esc(p ? (b?.actif && b.local_id ? 'quitte ' + nomL(b.local_id) : fonctionDe(p)) : `nouvelle fiche (${x.nature}), sans grade ni numéro`)}</small> <button type="button" class="btn">Changer</button></p>`;
+      zone.querySelector('button').onclick = chercher; };
+    const chercher = () => { qui = null; choixPersonne(zone, { libelle: 'Personne (Parties prenantes)', choisir: p => retenu({ p }), creer: (nom, nature) => retenu({ nom, nature }),
+      exclure: new Set(sortant ? [sortant.personne_id] : []), detail: p => { const b = bureaux().find(x => x.personne_id === p.id); return b?.local_id ? 'au ' + nomL(b.local_id) : ''; } }).focus(); };
+    chercher();
   }
 
   return { actif, vues: { bureaux: vueBureaux }, enEdition: () => !!E };
