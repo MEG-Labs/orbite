@@ -20,7 +20,7 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Feuille de temps | La journée minute par minute : séances de chrono, interruptions, fly, réunions, plancher; copie pour Excel |
 | | Revue hebdo | Captures, retards, projets sans suite, charge, abonnements, énergie et charge sur 7 jours, facteur d'estimation, checklist |
 | | Point projets (lundi) | Pop-up hebdomadaire : météo, avancement, prochaine action, bloquant, cible, décision et statut de chaque projet actif; 3 priorités de la semaine; historique dans chaque projet |
-| Vie | QG du Centre | La maison : plans et locaux numérotés (LOC), panneaux de disjoncteurs avec état consigné, fiches d'urgence, photos |
+| Vie | QG du Centre | La maison : plans et locaux numérotés (LOC), panneaux de disjoncteurs avec état consigné, équipements, entretien, listes saisonnières, achats à prévoir, fiches d'urgence, photos |
 | | Transports | Trajets de la semaine, responsable et statut, génération de la semaine type |
 | | Horaires | Qui est où : semaine type par personne, exceptions datées HOR-AAAA-NNN, jours fériés du Québec, école selon le calendrier scolaire (jour du cycle, cours spéciaux) |
 | | Véhicules | Programme d'entretien saisonnier, interventions, pneus montés, dépenses |
@@ -393,6 +393,18 @@ Module **QG du Centre** (Vie; sous « Plus » sur mobile) : `qg.js`, `qg.css`, m
 - **Répertoire PDF** par panneau (`fichePdf`), à coller dans la porte. La version Centre est consignée au registre des appositions, « PDF sans en-tête » ne l'est pas.
 - **Urgence** (`qg_urgences`) : étapes, une par ligne. « à compléter » s'affiche en rouge. Lisible hors ligne par la copie de l'appareil.
 - **Photos et PDF** : seau privé `qg` (10 Mo par fichier), liens signés d'une heure. Retirer masque le fichier.
+
+### Équipements, entretien, saisons, achats à prévoir (lot 52)
+
+Migration `20261231_qg_entretien.sql`, après celle du lot 51. Sans elle, ces sections affichent la marche à suivre.
+
+- **Équipements** : fiches du Registre (famille MAI par défaut) reliées à un local par `qg_equipements`. Créer ou relier une fiche existante depuis le QG; la localisation du Registre suit le local. Un panneau peut pointer vers sa fiche (`qg_panneaux.objet_id`) pour avoir un tag NFC.
+- **Entretien** (`qg_entretiens`, `qg_realisations`) : la base crée l'Action « avance_jours » avant l'échéance (tâche pg_cron `orbite-qg-entretiens`, chaque matin, et à chaque enregistrement), dans le projet du réglage `qg_projet`. Une seule Action ouverte par entretien.
+- **Suivi des Actions** (déclencheurs `actions_qg`, `actions_qg_supprimee`) : terminée = réalisation inscrite, prochaine échéance = date du jour + intervalle; annulée, abandonnée ou supprimée = tour sauté; rouverte = réalisation retirée, sauf si l'Action suivante existe.
+- **Vérifications du Registre** (fréquence par famille) : affichées dans Entretien pour les équipements reliés, sans être dupliquées ni créer d'Action.
+- **Saisons** (`qg_listes`, `qg_listes_items`) : une Action par an et par liste; tout cocher la termine; les coches s'effacent au départ suivant.
+- **Achats à prévoir** (`qg_achats_prevus`) : par année; « Envoyer aux Achats » crée la ligne ACH et garde le lien.
+- **Page du tag** (`equipement.html`) : ouvre le local ou le panneau (`#qg=NUMÉRO`) et inscrit un entretien fait aujourd'hui, en deux touches.
 
 ## Automatisations (Supabase)
 

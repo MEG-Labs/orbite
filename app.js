@@ -281,6 +281,13 @@ async function chargerDonnees() {
     qgHistorique: ['qg_historique', () => tout(() => sb.from('qg_historique').select('*').order('cree_le', { ascending: false }), { max: 1000 }).then(facultative)],
     qgUrgences: ['qg_urgences', () => tout(() => sb.from('qg_urgences').select('*')).then(facultative)],
     qgFichiers: ['qg_fichiers', () => tout(() => sb.from('qg_fichiers').select('*')).then(facultative)],
+    // Lot 52 : entretien, listes, équipements, achats à prévoir. Tables absentes (migration 20261231 pas encore faite) → null.
+    qgEquipements: ['qg_equipements', () => tout(() => sb.from('qg_equipements').select('*'), { cle: ['objet_id'] }).then(facultative)],
+    qgEntretiens: ['qg_entretiens', () => tout(() => sb.from('qg_entretiens').select('*')).then(facultative)],
+    qgRealisations: ['qg_realisations', () => tout(() => sb.from('qg_realisations').select('*')).then(facultative)],
+    qgListes: ['qg_listes', () => tout(() => sb.from('qg_listes').select('*')).then(facultative)],
+    qgListesItems: ['qg_listes_items', () => tout(() => sb.from('qg_listes_items').select('*')).then(facultative)],
+    qgAchats: ['qg_achats_prevus', () => tout(() => sb.from('qg_achats_prevus').select('*')).then(facultative)],
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
     sstSecteurs: ['sst_secteurs', () => tout(() => sb.from('sst_secteurs').select('*').order('ordre')).then(facultative)],
     sstDemandes: ['sst_demandes', () => tout(() => sb.from('sst_demandes').select('*').order('cree_le', { ascending: false })).then(facultative)],
@@ -336,7 +343,7 @@ async function chargerDonnees() {
 /* ---------- Copie locale et lecture différentielle (lot 48) ---------- */
 // BRUT garde chaque table telle que reçue. À chaque rafraîchissement, S est refait à partir d'elle : un changement fait
 // seulement à l'écran (écriture refusée, essai abandonné) ne survit pas, exactement comme avec un rechargement complet.
-const VERSION = 'v120'; // même numéro que sw.js : une nouvelle version relit tout une fois
+const VERSION = 'v121'; // même numéro que sw.js : une nouvelle version relit tout une fois
 const CLE_COPIE = 'orbite-cache';
 const BRUT = new Map(), LU = { etat: null, jour: null, version: null, complet: 0 };
 const poser = cles => cles.forEach(k => { if (BRUT.has(k)) S[k] = JSON.parse(BRUT.get(k)); });
@@ -2250,7 +2257,7 @@ async function demarrer(session) {
   const h = location.hash.slice(1); L9.restaurer(h); // onglets de l’appareil, puis lien direct éventuel
   $('#app').innerHTML = '<div class="connexion"><p style="color:var(--brume);font-family:var(--mono)">Chargement…</p></div>';
   majMeteo();
-  try { await charger(); M.synchroTheme(); rendre(); AN.purger(); H.vider(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
+  try { await charger(); M.synchroTheme(); rendre(); AN.purger(); H.vider(); if (h !== 'fermer') setTimeout(() => { L18.proposer(); M.proposerRevue(); setTimeout(() => G.proposerMelee(), 400); }, 600); if (h === 'fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); } L17.lienDirect(h) || QG.lienDirect(h); } catch (e) { $('#app').innerHTML = `<div class="connexion"><p class="erreur">Impossible de charger les données : ${esc(e.message)}</p></div>`; }
 }
 
 M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens(p), aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, versLocal, depuisLocal,
@@ -2333,14 +2340,14 @@ T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => r
 BX = installerBureaux({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, jourDate, fmtHeure, ouvert, ouvrirAction, ouvrirPersonne,
   horaires: () => L25, habitudes: () => M.habitudesEtat(), cafes: () => S.lot13 ? S.cafes.filter(x => cleJour(x.pris_le) === aujourdhui()).length : null,
   plaquette: (g, l) => L15.plaquetteSVG(g, l), pastille: p => L15.pastille(p) }); // lot 49
-QG = installerQg({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), jourDate, cleJour, fmtHeure, ouvrirPersonne, ouvrirObjet: o => L17.ouvrirObjet(o) }); // lot 51
+QG = installerQg({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), jourDate, cleJour, fmtHeure, aujourdhui, plusJours, ouvrirPersonne, ouvrirAction, ouvrirObjet: o => L17.ouvrirObjet(o), ouvrirSource: (t, id) => M.ouvrirSource(t, id) }); // lots 51 et 52
 PDF.FICHES.qg_panneaux = QG.fichePdf; // répertoire d’un panneau
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session || RETOUR?.venantDuRetour()) return; // lot 43 : changement d’adresse causé par le bouton Précédent
   if (location.hash === '#fermer') { history.replaceState(null, '', location.pathname); L6.ouvrirFermeture(); return; }
   // Lot 21 : #objet=NUMÉRO (page du tag) et #tag=NUMÉRO (QR « Écrire depuis mon téléphone ») ouvrent la fiche de l’objet.
-  if (L17.lienDirect(location.hash.slice(1))) return;
+  if (L17.lienDirect(location.hash.slice(1)) || QG.lienDirect(location.hash.slice(1))) return;
   // Lien de notification (#revue, #agenda…) alors que l’app est déjà ouverte : on affiche ce module.
   const h = location.hash.slice(1), k = L9.ALIAS[h] || h;
   if (MODULES.some(m => m.k === k) && (S.vue !== k || h !== k)) { S.vue = k; S.filtres = h === 'organigramme' ? { sous: 'organigramme' } : {}; S.reorg = false; if (h !== k) history.replaceState(null, '', '#' + k); rendre(); window.scrollTo(0, 0); }

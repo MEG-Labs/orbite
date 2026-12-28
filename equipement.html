@@ -138,6 +138,11 @@ setTimeout(function () { window.__echecTag('La page n’a pas répondu en 15 sec
       </div>
     </section>
 
+    <section class="bloc" id="bloc-qg" hidden>
+      <header><h2>QG du Centre</h2></header>
+      <div class="tap-corps" id="zone-qg"></div>
+    </section>
+
     <section class="bloc">
       <header><h2>Fiche</h2></header>
       <dl class="tap-lignes" id="f-lignes"></dl>
@@ -173,7 +178,7 @@ import { enregistrerVerification, urlOrbiteObjet, frequenceDe, delaiAlerte, date
 const $ = id => document.getElementById(id);
 const numero = (new URLSearchParams(location.search).get('n') || '').trim().toUpperCase();
 const DEMO = numero === 'DEMO';
-let sb = null, objet = null, familles = [], famille = null, parentFam = null, division = null, proprio = null, verifs = [];
+let sb = null, objet = null, familles = [], famille = null, parentFam = null, division = null, proprio = null, verifs = [], qg = null;
 
 // État de l’objet → tampon d’ORBITE (mêmes couleurs que les statuts des tâches, dans chaque thème).
 const TAMPON_ETAT = { en_service: 'Terminé', en_reserve: 'À traiter', en_reparation: 'Bloqué', prete: 'En attente', archive: 'En pause' };
@@ -250,6 +255,7 @@ function afficher() {
     $('f-verifs').appendChild(li);
   });
   const lien = urlOrbiteObjet(o.numero_enregistrement);
+  afficherQg();
   $('lien-orbite').href = lien; $('barre-fiche').href = lien; $('barre-fiche').hidden = DEMO;
 }
 
@@ -282,7 +288,37 @@ async function charger() {
   parentFam = famille?.parent_id ? familles.find(f => f.id === famille.parent_id) : null;
   division = rd.data || null; proprio = rp.data || null;
   verifs = rv.error ? [] : (rv.data || []);
+  qg = await chargerQg();
   return rv.error ? 'sans-verifs' : true;
+}
+
+/* ---------- QG du Centre (lot 52) : local, panneau et entretiens de cet objet ---------- */
+// Tables absentes (migration pas encore faite) ou erreur : la section ne s’affiche pas, le reste de la page marche.
+async function chargerQg() {
+  try {
+    const [rl, rp] = await Promise.all([sb.from('qg_locaux').select('id').eq('objet_id', objet.id).maybeSingle(), sb.from('qg_panneaux').select('id').eq('objet_id', objet.id).eq('actif', true).maybeSingle()]);
+    const local = rl.data || null, re = await sb.from('qg_entretiens').select('*').eq(local ? 'local_id' : 'objet_id', local ? local.id : objet.id).eq('actif', true).order('prochaine_le');
+    return { local, panneau: rp.data || null, entretiens: re.data || [] };
+  } catch { return null; }
+}
+function afficherQg() {
+  const z = $('zone-qg'); z.innerHTML = '';
+  const lien = qg && (qg.panneau ? 'Ouvrir le panneau' : qg.local ? 'Ouvrir le local' : '');
+  if (lien) { const a = document.createElement('a'); a.className = 'btn primaire tap-gros'; a.href = './#qg=' + encodeURIComponent(objet.numero_enregistrement); a.textContent = lien; z.appendChild(a); }
+  for (const e of qg?.entretiens || []) {
+    const n = ecartJours(e.prochaine_le), b = document.createElement('button'), p = document.createElement('p');
+    b.type = 'button'; b.className = 'btn tap-gros'; b.style.whiteSpace = 'normal'; b.textContent = `Fait aujourd’hui : ${e.titre}`;
+    p.className = 'aide'; p.textContent = !e.prochaine_le ? 'Jamais inscrit' : n < 0 ? `En retard de ${-n} j` : `Dû le ${dateFr(e.prochaine_le)}`;
+    b.onclick = async () => {
+      if (!b.dataset.sur) { b.dataset.sur = 1; b.textContent = 'Confirmer : fait aujourd’hui'; return; }
+      b.disabled = true; message('info', 'Enregistrement…');
+      const r = await sb.rpc('qg_entretien_fait', { p: { id: e.id, fait_le: aujourdhuiMtl() } });
+      if (r.error) { b.disabled = false; message('err', 'Rien n’a été enregistré : ' + r.error.message); return; }
+      qg = await chargerQg(); afficherQg(); message('ok', `✓ ${e.titre} : fait.\nProchaine échéance : ${dateFr(r.data)}.`); window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    z.append(b, p);
+  }
+  $('bloc-qg').hidden = !z.children.length;
 }
 
 /* ---------- Vérifications ---------- */

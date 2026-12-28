@@ -94,3 +94,29 @@
   .qg-plan { min-width: 640px; }
   .qg-pan { display: flex; flex-direction: column; }
 }
+
+/* ================= Lot 52 : entretien, saisons, équipements, achats ================= */
+.qg-rangs { list-style: none; margin: 0; padding: 0; }
+.qg-rangs > li { display: flex; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px 14px; }
+.qg-rangs > li + li { border-top: 1px solid var(--trait, var(--acier)); }
+.qg-rangs > li > div:first-child { flex: 1; min-width: 0; }
+.qg-rangs b { font: 600 16px/1.4 var(--sans); overflow-wrap: anywhere; }
+.qg-rangs small { display: block; font-size: 13.5px; line-height: 1.5; color: var(--brume); overflow-wrap: anywhere; }
+.qg-rangs small.qg-off { color: var(--rouge); }
+.qg-rangs small.qg-bientot { color: var(--jaune); }
+.qg-rangs .qg-boutons { margin: 0; justify-content: flex-end; }
+.qg-projet { display: flex; gap: 8px; align-items: center; color: var(--brume); }
+.qg-projet select { min-height: 44px; max-width: 260px; }
+.qg-total { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 14px; border-top: 2px solid var(--acier); }
+.qg-jauge { height: 10px; border: 1px solid var(--acier); background: var(--coque-2); }
+.qg-jauge i { display: block; height: 100%; background: var(--vert); }
+.qg-coche { display: flex; gap: 12px; align-items: center; min-height: 46px; border-bottom: 1px solid var(--trait, var(--acier)); cursor: pointer; overflow-wrap: anywhere; }
+.qg-coche input { flex: none; width: 22px; height: 22px; accent-color: var(--vert); }
+.qg-coche.ok span { color: var(--brume); text-decoration: line-through; }
+.qg-neuf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.qg-neuf[hidden] { display: none; }
+@media (max-width: 700px) {
+  .qg-rangs > li { flex-direction: column; align-items: stretch; }
+  .qg-rangs .qg-boutons { justify-content: flex-start; }
+  .qg-neuf { grid-template-columns: minmax(0, 1fr); }
+}
