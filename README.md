@@ -20,7 +20,8 @@ Tâches, agenda, projets et organisation de la vie courante. Remplace l'espace N
 | | Feuille de temps | La journée minute par minute : séances de chrono, interruptions, fly, réunions, plancher; copie pour Excel |
 | | Revue hebdo | Captures, retards, projets sans suite, charge, abonnements, énergie et charge sur 7 jours, facteur d'estimation, checklist |
 | | Point projets (lundi) | Pop-up hebdomadaire : météo, avancement, prochaine action, bloquant, cible, décision et statut de chaque projet actif; 3 priorités de la semaine; historique dans chaque projet |
-| Vie | Transports | Trajets de la semaine, responsable et statut, génération de la semaine type |
+| Vie | QG du Centre | La maison : plans et locaux numérotés (LOC), panneaux de disjoncteurs avec état consigné, fiches d'urgence, photos |
+| | Transports | Trajets de la semaine, responsable et statut, génération de la semaine type |
 | | Horaires | Qui est où : semaine type par personne, exceptions datées HOR-AAAA-NNN, jours fériés du Québec, école selon le calendrier scolaire (jour du cycle, cours spéciaux) |
 | | Véhicules | Programme d'entretien saisonnier, interventions, pneus montés, dépenses |
 | | Achats | Liste par magasin et dans l'ordre du parcours (départements), mode « En magasin », commandes à recevoir, historique |
@@ -377,6 +378,21 @@ Module **Bureaux** (Pilotage, après Agenda; sous « Plus » sur mobile) : `bure
 - **Occupants** (lot 50, migration `20261229_bureaux_occupants.sql`, `bureaux.suivi`) : toucher un local libre, ou « Affecter quelqu'un », ouvre une recherche dans les Parties prenantes (nom, fonction, département; création de la fiche si elle n'existe pas). Une personne est par défaut un simple occupant : nom sur le plan et dans la liste des locaux, sans statut, jeton ni carte. « Suivre son statut » la fait passer au suivi complet. Aussi possible à plusieurs d'un coup dans « Aménager l'étage ».
 - **Ajouter un type de meuble** : une entrée dans `CATALOGUE` (`bureaux.js`), dessinée autour de 0,0. Aucune migration.
 - **Nature « IA »** (Parties prenantes) : peut porter un grade; les deux numéros définitifs et la validité sont alors attribués par la base, comme pour une personne. Jamais « ma fiche » ni le niveau 20.
+
+## QG du Centre : la maison (lot 51)
+
+Module **QG du Centre** (Vie; sous « Plus » sur mobile) : `qg.js`, `qg.css`, migration `20261230_qg_centre.sql` (avant de pousser le code; sans elle, le module affiche la marche à suivre et le reste ne change pas).
+
+- **Dépôt public** : plans, noms des locaux et circuits ne sont **que dans la base**. Ils se chargent par un script `*HORS_DEPOT*.sql`, à exécuter après la migration.
+- **Locaux** : un local est un objet du Registre (famille `LOC`, numéro définitif). `qg_locaux` ajoute définition, contour, surface et occupant. Créer, renommer ou retirer un local touche le Registre : Ctrl+Z le refuse, comme pour tout objet numéroté. Retirer = archiver.
+- **Plans** (`qg_etages`) : chemins SVG en pieds. Un local ajouté dans l'interface paraît dans la liste, sans contour sur le plan.
+- **Panneaux** : `qg_panneaux` → `qg_disjoncteurs` (une position, ou deux de même parité pour un double) → `qg_circuits` (A, ou A et B pour un tandem). Une position sans disjoncteur actif est vide. La base refuse deux disjoncteurs dans une position.
+- **ON / OFF** : état consigné, jamais mesuré ni commandé. OFF accepte une raison; revenir à ON l'efface. Deux disjoncteurs interverrouillés (`interverrouille_avec`) tous deux ON : avertissement, aucune bascule automatique.
+- **Lier / délier** : `qg_lier`, `qg_delier` (tout ou rien, aperçu avant d'écrire). Rien ne se perd : textes combinés, OFF l'emporte, ampérages différents gardés en note, circuit remis « À confirmer ».
+- **Vérification** : Non vérifié, À confirmer, Vérifié (date et méthode). Historique écrit par la base (`qg_historique`).
+- **Répertoire PDF** par panneau (`fichePdf`), à coller dans la porte. La version Centre est consignée au registre des appositions, « PDF sans en-tête » ne l'est pas.
+- **Urgence** (`qg_urgences`) : étapes, une par ligne. « à compléter » s'affiche en rouge. Lisible hors ligne par la copie de l'appareil.
+- **Photos et PDF** : seau privé `qg` (10 Mo par fichier), liens signés d'une heure. Retirer masque le fichier.
 
 ## Automatisations (Supabase)
 

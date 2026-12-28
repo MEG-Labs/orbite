@@ -28,6 +28,7 @@ import { installerDeploiement } from './deploiement.js'; // lot 37 : déploiemen
 import { installerSst } from './sst.js'; // lot 38 : module SST (demandes, enquêtes, cadenassage, comité)
 import { installerReunions } from './reunions.js'; // lot 34 : réunions structurées, résumé Plaud, PDF
 import { installerBureaux } from './bureaux.js'; // lot 49 : plan de l’étage, qui est où
+import { installerQg } from './qg.js'; // lot 51 : QG du Centre (plans et locaux, panneaux électriques, urgences)
 import { installerTourDeTable } from './tourdetable.js'; // lot 41 : tour de table de la réunion d’équipe
 import { fetchOrbite, decorerToast, installerAnnuler, installerRetour, sansGeste } from './annuler.js'; // lot 43 : Retour et Annuler (Ctrl+Z)
 import { tout, facultative } from './lecture.js'; // lot 47 : lecture au-delà de 1000 lignes
@@ -55,7 +56,7 @@ const CONTEXTES = ['Maison', 'Bureau', 'Téléphone', 'Ordinateur', 'Courses', '
 const S = { session: null, actions: [], projets: [], domaines: [], personnes: [], vue: 'accueil', filtres: {}, agendaPasses: false,
   vehicules: [], entretiens: [], interventions: [], intEnt: [], livres: [], achats: [], abonnements: [], trajets: [], routines: [], notes: [], budget: [], regles: [],
   unites: [], postes: [], titulaires: [], participations: [], reglages: [], journal: [], cahiers: [], push: [], file: [], horsLigne: null };
-let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR, H, BX; // modules, installés après la définition des fonctions communes
+let M, X, L, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L23, L24, L25, G, R, D, SST, T, AN, RETOUR, H, BX, QG; // modules, installés après la définition des fonctions communes
 
 const MODULES = [
   { k: 'accueil', l: 'Accueil', g: 'Pilotage', principal: true },
@@ -70,6 +71,7 @@ const MODULES = [
   { k: 'engagements', l: 'Engagements', g: 'Pilotage' },
   { k: 'revue', l: 'Revue hebdo', g: 'Pilotage' },
   { k: 'feuille', l: 'Feuille de temps', g: 'Pilotage' },
+  { k: 'qg', l: 'QG du Centre', g: 'Vie' }, // lot 51 : la maison
   { k: 'transports', l: 'Transports', g: 'Vie' },
   { k: 'horaires', l: 'Horaires', g: 'Vie' }, // lot 25 : qui est où (semaine type, exceptions, école)
   { k: 'vehicules', l: 'Véhicules', g: 'Vie' },
@@ -136,6 +138,7 @@ function toast(msg) {
 }
 
 const ICONES = {
+  qg: '<path d="M3 11 12 4l9 7M5.5 9.5V20h13V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m13 10-3 4h4l-3 4" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   bureaux: '<path d="M3 21V3h12v5h6v13zM3 12h7M15 8v5M10 21v-5" fill="none" stroke="currentColor" stroke-width="2"/>',
   accueil: '<path d="M3 11 12 4l9 7v9H3z" fill="none" stroke="currentColor" stroke-width="2"/>',
   agenda: '<rect x="3" y="5" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/>',
@@ -268,6 +271,16 @@ async function chargerDonnees() {
     bxLocaux: ['bureaux_locaux', () => tout(() => sb.from('bureaux_locaux').select('*')).then(facultative)],
     bxMeubles: ['bureaux_meubles', () => tout(() => sb.from('bureaux_meubles').select('*')).then(facultative)],
     bxBureaux: ['bureaux', () => tout(() => sb.from('bureaux').select('*')).then(facultative)],
+    // Lot 51 : QG du Centre. Tables absentes (migration 20261230 pas encore faite) → null : le module affiche la marche à suivre.
+    qgEtages: ['qg_etages', () => tout(() => sb.from('qg_etages').select('*')).then(facultative)],
+    qgLocaux: ['qg_locaux', () => tout(() => sb.from('qg_locaux').select('*')).then(facultative)],
+    qgPanneaux: ['qg_panneaux', () => tout(() => sb.from('qg_panneaux').select('*')).then(facultative)],
+    qgDisjoncteurs: ['qg_disjoncteurs', () => tout(() => sb.from('qg_disjoncteurs').select('*')).then(facultative)],
+    qgCircuits: ['qg_circuits', () => tout(() => sb.from('qg_circuits').select('*')).then(facultative)],
+    qgCircuitsLocaux: ['qg_circuits_locaux', () => tout(() => sb.from('qg_circuits_locaux').select('*'), { cle: ['circuit_id', 'local_id'] }).then(facultative)],
+    qgHistorique: ['qg_historique', () => tout(() => sb.from('qg_historique').select('*').order('cree_le', { ascending: false }), { max: 1000 }).then(facultative)],
+    qgUrgences: ['qg_urgences', () => tout(() => sb.from('qg_urgences').select('*')).then(facultative)],
+    qgFichiers: ['qg_fichiers', () => tout(() => sb.from('qg_fichiers').select('*')).then(facultative)],
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
     sstSecteurs: ['sst_secteurs', () => tout(() => sb.from('sst_secteurs').select('*').order('ordre')).then(facultative)],
     sstDemandes: ['sst_demandes', () => tout(() => sb.from('sst_demandes').select('*').order('cree_le', { ascending: false })).then(facultative)],
@@ -323,7 +336,7 @@ async function chargerDonnees() {
 /* ---------- Copie locale et lecture différentielle (lot 48) ---------- */
 // BRUT garde chaque table telle que reçue. À chaque rafraîchissement, S est refait à partir d'elle : un changement fait
 // seulement à l'écran (écriture refusée, essai abandonné) ne survit pas, exactement comme avec un rechargement complet.
-const VERSION = 'v119'; // même numéro que sw.js : une nouvelle version relit tout une fois
+const VERSION = 'v120'; // même numéro que sw.js : une nouvelle version relit tout une fois
 const CLE_COPIE = 'orbite-cache';
 const BRUT = new Map(), LU = { etat: null, jour: null, version: null, complet: 0 };
 const poser = cles => cles.forEach(k => { if (BRUT.has(k)) S[k] = JSON.parse(BRUT.get(k)); });
@@ -461,7 +474,7 @@ function rendre() {
   $('#deco').onclick = seDeconnecter; H.brancher(app);
   horloge();
   const v = document.createElement('div'); $('#vue').appendChild(v);
-  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...BX.vues, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues, ...SST.vues,
+  const rendu = ({ accueil: vueAccueil, agenda: vueAgenda, projets: vueProjets, projet: v => G.actif() ? G.vueProjet(v) : vueProjet(v), actions: vueActions, reperes: vueReperes, ...BX.vues, ...QG.vues, ...G.vues, ...R.vues, ...M.vues, ...X.vues, ...L7.vues, ...L9.vues, ...L11.vues, ...L14.vues, ...L17.vues, ...L23.vues, ...L24.vues, ...L25.vues, ...SST.vues,
     reglages: async v => { await X.vues.reglages(v); M.complementReglages(v); L.complementReglages(v); L9.complementReglages(v); L10.complementReglages(v); L17.complementReglages(v); L20.complementReglages(v); L25.complementReglages(v); organiserReglages(v); } }[S.vue] || vueAccueil)(v);
   // Vues asynchrones (Réglages) : la hauteur est relâchée une fois leur contenu en place.
   const relacher = () => { app.style.minHeight = ''; if (memePage && Math.abs(window.scrollY - defil) > 1) window.scrollTo(0, defil); };
@@ -2247,7 +2260,7 @@ M = installerModules({ sb, S, $, esc, toast, parId, compagniesDe: p => L16.liens
 
 L = installerLot5({ sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, jourLong, cleJour, fmtHeure, dialogue, rafraichir, ouvert,
   rendre: () => rendre(), ouvrirAction, ouvrirPersonne, ficheNote: n => L9.ouvrirNote(n), ficheAchat: a => M.ficheAchat(a), meteo: () => METEO.donnees,
-  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources(), ...L25.sources(), ...G.sources(), ...SST.sources()],
+  personneParNom: n => L7.personneParNom(n), colonnePromis: () => L7.colonnePromis(), sourcesRegistre: () => [...L17.sources(), ...L23.sources(), ...L24.sources(), ...L25.sources(), ...G.sources(), ...SST.sources(), ...QG.sources()],
   horaires: () => L25 }); // lot 25 : conflits avec les horaires, barre de charge selon mon horaire
 
 X = installerExtras({ garderCreation, sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL,
@@ -2292,7 +2305,7 @@ L25 = installerLot25({ sb, S, esc, toast, parId, dialogue, rendre: () => rendre(
 // Lots 29-35 : gestion de projet; lot 34 : réunions. Installés en dernier : ils s’appuient sur les autres modules.
 D = installerDeploiement({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, jourDate, jourLong }); // lot 44 : jourLong pour {date}
 SST = installerSst({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, fmtHeure, ouvrirAction, ouvrirPersonne }); // lot 38
-installerPdf({ sb, S, parId, toast, libRecurrence, G: () => G, L17: () => L17 }); // lot 39 : bouton « PDF ▾ » de chaque fiche
+const PDF = installerPdf({ sb, S, parId, toast, libRecurrence, G: () => G, L17: () => L17 }); // lot 39 : bouton « PDF ▾ » de chaque fiche
 G = installerGestion({ sb, S, esc, toast, parId, dialogue, rafraichir, charger, rendre: () => rendre(), aujourdhui, plusJours, jourDate, jourLong, cleJour,
   liste, ouvert, enRetard, triOuvert, ouvrirAction, ouvrirPersonne, carteProjet, PRIOS, STATUTS_PROJET, vueProjets,
   ouvrirProjetClassique: p => ouvrirProjet(p), M: () => M, L: () => L, L18: () => L18, L23: () => L23, R: () => R, D: () => D });
@@ -2320,6 +2333,8 @@ T = installerTourDeTable({ sb, S, esc, toast, parId, rafraichir, rendre: () => r
 BX = installerBureaux({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), aujourdhui, plusJours, cleJour, jourDate, fmtHeure, ouvert, ouvrirAction, ouvrirPersonne,
   horaires: () => L25, habitudes: () => M.habitudesEtat(), cafes: () => S.lot13 ? S.cafes.filter(x => cleJour(x.pris_le) === aujourdhui()).length : null,
   plaquette: (g, l) => L15.plaquetteSVG(g, l), pastille: p => L15.pastille(p) }); // lot 49
+QG = installerQg({ sb, S, esc, toast, parId, dialogue, rafraichir, rendre: () => rendre(), jourDate, cleJour, fmtHeure, ouvrirPersonne, ouvrirObjet: o => L17.ouvrirObjet(o) }); // lot 51
+PDF.FICHES.qg_panneaux = QG.fichePdf; // répertoire d’un panneau
 L8 = installerLot8({ sb, S, esc, toast, parId, aujourdhui, plusJours, rafraichir, rendre: () => rendre(), carteProjet, sante, STATUTS_PROJET, PRIOS });
 window.addEventListener('hashchange', () => {
   if (!S.session || RETOUR?.venantDuRetour()) return; // lot 43 : changement d’adresse causé par le bouton Précédent
