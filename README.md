@@ -406,6 +406,17 @@ Migration `20261231_qg_entretien.sql`, après celle du lot 51. Sans elle, ces se
 - **Achats à prévoir** (`qg_achats_prevus`) : par année; « Envoyer aux Achats » crée la ligne ACH et garde le lien.
 - **Page du tag** (`equipement.html`) : ouvre le local ou le panneau (`#qg=NUMÉRO`) et inscrit un entretien fait aujourd'hui, en deux touches.
 
+### Points électriques (lot 53)
+
+Onglet **Points électriques** du QG : `qg-points.js`, migration `20270101_qg_points.sql` (après celle du lot 52).
+
+- **Point** (`qg_points`) : `015-P03` = local 015, prise n° 3. Types : P prise, L luminaire, I interrupteur, C chauffage, T thermostat, E appareil branché en direct, D détecteur, R réseau, V caméra. Numéro attribué par la base, définitif, jamais réutilisé. Le local et le type ne changent pas.
+- **Circuits** (`qg_points_circuits`) : un, ou deux pour une prise séparée (haut, bas). Code du circuit : code du panneau (`qg_panneaux.code`) + position, ex. `PP-14`, `PP-5/7`, `PP-8A`. Lier deux disjoncteurs en double transfère les points du voisin.
+- **Contrôles** (`qg_points_commandes`) : ce qu'un interrupteur ou un thermostat commande.
+- **Tournée** (`qg_tournee_terminer`, `qg_tournees`) : couper un disjoncteur, toucher les points morts. Les liens sont corrigés, le circuit devient « Vérifié », ses locaux sont complétés. Le relevé en cours reste sur l'appareil jusqu'à la fin; enregistrer demande le réseau.
+- **Étiquettes** (`etiquettesPoints` dans `etiquette.js`) : PNG de 1 po à 313 ppp, deux étiquettes de 0,5 po superposées, dix par image. La base retient le texte imprimé : si le circuit change, l'étiquette redevient à imprimer.
+- **À vérifier** : effet d'une coupure, points sans circuit, contrôles sans cible, circuits sans point.
+
 ## Automatisations (Supabase)
 
 | Tâche programmée | Quand (heure de Toronto) | Fonction |

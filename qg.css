@@ -120,3 +120,34 @@
   .qg-rangs .qg-boutons { justify-content: flex-start; }
   .qg-neuf { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ================= Lot 53 : points électriques ================= */
+.qg-types { gap: 6px; flex-wrap: wrap; align-items: center; }
+.qg-types .btn { min-width: 44px; padding: 8px; font-weight: 700; }
+.qg-types .btn[aria-pressed="true"] { border-color: var(--orange); box-shadow: inset 0 0 0 2px var(--orange); }
+.qg-consigne { border-left: 4px solid var(--orange); padding: 6px 12px; margin: 0 0 12px; }
+.qg-avis.qg-calme { border-color: var(--vert); }
+.qg-plan.qg-pts { min-width: 0; max-height: 74vh; touch-action: manipulation; }
+.qg-pts .fond { opacity: .5; }
+.qg-pts.pose, .qg-pts.pose polygon { cursor: crosshair; }
+.qg-pts.pose .qg-pt { pointer-events: none; }
+.qg-plan.qg-pts polygon.choisi { fill-opacity: .1; stroke: none; }
+.qg-pt { cursor: pointer; }
+.qg-pt .cible { fill: transparent; }
+.qg-pt .rond { fill: var(--coque); stroke: var(--craie); stroke-width: calc(var(--qg-r) * .18); }
+.qg-plan .qg-pt text { font-size: calc(var(--qg-r) * 1.25); stroke: none; fill: var(--craie); }
+.qg-pt.sans .rond { stroke: var(--rouge); stroke-dasharray: calc(var(--qg-r) * .5) calc(var(--qg-r) * .3); }
+.qg-pt.lie .rond { stroke: #5b8fc9; stroke-width: calc(var(--qg-r) * .32); stroke-dasharray: none; }
+.qg-pt.choisi .rond { fill: var(--craie); }
+.qg-pt.mort .rond { fill: var(--vert); stroke: var(--vert); stroke-dasharray: none; }
+.qg-plan .qg-pt.choisi text, .qg-plan .qg-pt.mort text { fill: var(--coque); }
+.qg-pt:focus-visible { outline: none; }
+.qg-pt:focus-visible .rond { stroke: var(--orange); stroke-width: calc(var(--qg-r) * .4); }
+.qg-legende { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 10px 0; color: var(--brume); font-size: 14px; }
+.qg-legende b { color: var(--craie); }
+.qg-etqs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.qg-etq { display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 210px; height: 52px; padding: 0 10px; background: #fff; color: #000; border: 1px dashed #888; }
+.qg-etq b { font: 700 25px Arial, Helvetica, sans-serif; white-space: nowrap; }
+.qg-etq i { font: 700 15px/1.15 Arial, Helvetica, sans-serif; text-align: right; white-space: nowrap; }
+.qg-fiche select { max-width: 100%; min-height: 44px; }
+.qg-trois > * { min-width: 0; }

@@ -11,8 +11,9 @@
 //   Navigation S.filtres.sous (apercu, plans, panneaux…) : chaque onglet est une étape du bouton Précédent (lot 43).
 import { boutonPdf } from './pdf.js';
 import { numero } from './tickets.js';
+import { installerPoints } from './qg-points.js'; // lot 53 : points électriques
 
-const ONGLETS = [['apercu', 'Vue d’ensemble'], ['plans', 'Plans et locaux'], ['panneaux', 'Panneaux'], ['entretien', 'Entretien'], ['saisons', 'Saisons'], ['equipements', 'Équipements'], ['achats', 'Achats à prévoir'], ['urgence', 'Urgence']];
+const ONGLETS = [['apercu', 'Vue d’ensemble'], ['plans', 'Plans et locaux'], ['panneaux', 'Panneaux'], ['points', 'Points électriques'], ['entretien', 'Entretien'], ['saisons', 'Saisons'], ['equipements', 'Équipements'], ['achats', 'Achats à prévoir'], ['urgence', 'Urgence']];
 const VERIF = { non_verifie: 'Non vérifié', a_confirmer: 'À confirmer', verifie: 'Vérifié' };
 const FILTRES = ['Tous', 'Impairs', 'Pairs', 'Tandems', 'Doubles', 'OFF', 'À confirmer', 'Vides'];
 const CHAMPS = { description: 'Description', amperage: 'Ampérage', etat: 'État', raison_off: 'Raison', statut_verification: 'Vérification', methode_verification: 'Méthode', position_fin: 'Deuxième position', calibre_fil: 'Calibre de fil', note: 'Note', actif: 'En service' };
@@ -60,7 +61,7 @@ export function installerQg(c) {
   const conflit = d => { const a = d.interverrouille_avec && parId(S.qgDisjoncteurs, d.interverrouille_avec); return a?.actif ? a : null; };
 
   /* ================= Écriture ================= */
-  const msg = e => /qg_panneaux_nom_u/.test(e?.message) ? 'un panneau porte déjà ce nom' : /qg_disjoncteurs_double/.test(e?.message) ? 'un double occupe deux positions de même parité' : e?.message || String(e);
+  const msg = e => /qg_panneaux_nom_u/.test(e?.message) ? 'un panneau porte déjà ce nom' : /qg_panneaux_code_u/.test(e?.message) ? 'un panneau porte déjà ce code' : /qg_disjoncteurs_double/.test(e?.message) ? 'un double occupe deux positions de même parité' : e?.message || String(e);
   async function ecrire(promesse, ok) {
     const { error, data } = await promesse;
     if (error) { toast('Échec, rien n’a été enregistré : ' + msg(error)); return false; }
@@ -80,8 +81,8 @@ export function installerQg(c) {
     const s = sous(), v = racine;
     v.innerHTML = `<div class="qg"><div class="entete-vue"><div><h1>QG du Centre</h1><p class="sous-titre">La maison : locaux, panneaux, entretien et achats.</p></div></div>
       <div class="outils"><div class="onglets" role="group" aria-label="Sections du QG">${ONGLETS.map(([k, l]) => `<button type="button" data-sous="${k}" aria-pressed="${k === s}">${l}</button>`).join('')}</div></div>
-      ${{ apercu, plans, panneaux: panneauxHtml, urgence, entretien: entretienHtml, saisons, equipements: equipementsHtml, achats }[s]()}</div>`;
-    brancher(v); vignettes(v);
+      ${{ apercu, plans, panneaux: panneauxHtml, points: PT.html, urgence, entretien: entretienHtml, saisons, equipements: equipementsHtml, achats }[s]()}</div>`;
+    brancher(v); if (s === 'points') PT.brancher(v); vignettes(v);
   }
   const sur = (v, sel, f) => v.querySelectorAll(sel).forEach(x => { x.onclick = e => { e.stopPropagation(); f(x); }; });
   function brancher(v) {
@@ -172,7 +173,7 @@ const EQ = equipements().filter(y => y.x.local_id === l.id), EN = entretiens().f
       <h3>Circuits</h3>${K.length ? `<ul class="qg-liste">${K.map(ligneCircuit).join('')}</ul>${K.some(x => x.k.statut_verification !== 'verifie') ? '<p class="qg-aide">Certains liens viennent de libellés non vérifiés.</p>' : ''}` : '<p class="qg-aide">Aucun circuit relié. Les locaux se cochent dans la fiche d’un circuit.</p>'}
 ${lot52() ? `<h3>Équipements</h3>${EQ.length ? `<ul class="qg-liste">${EQ.map(({ o }) => `<li><button type="button" data-objet="${o.id}"><span class="qg-num">${esc(o.numero_enregistrement)}</span><span>${esc(o.libelle)}</span></button></li>`).join('')}</ul>` : '<p class="qg-aide">Aucun équipement dans ce local.</p>'}
       <h3>Entretien</h3>${EN.length ? `<ul class="qg-liste">${EN.map(e => `<li><button type="button" data-entretien="${e.id}"><span>${esc(e.titre)}${e.prochaine_le ? `, ${jour(e.prochaine_le)}` : ''}</span></button></li>`).join('')}</ul>` : '<p class="qg-aide">Aucun entretien prévu.</p>'}` : ''}
-      ${fichiersHtml('local', l.id)}</section>`;
+      ${PT.blocLocal(l)}${fichiersHtml('local', l.id)}</section>`;
   }
   const ouiNon = (d, bouton, texte, f) => { const b = d.querySelector(bouton); if (b) b.onclick = () => { if (b.dataset.sur) return f(b); b.dataset.sur = 1; b.textContent = texte; }; };
   const entete = t => `<div class="tete-d"><h2>${esc(t)}</h2><button type="button" class="btn discret" data-fermer aria-label="Fermer">✕</button></div>`;
@@ -277,7 +278,7 @@ ${lot52() ? `<h3>Équipements</h3>${EQ.length ? `<ul class="qg-liste">${EQ.map((
       ${champ('Vérification', `<select name="verif">${Object.entries(VERIF).map(([v, l]) => opt(v, l, v === k.statut_verification)).join('')}</select>`)}${champ('Méthode', `<input name="methode" maxlength="200" placeholder="ex. disjoncteur coupé, prises mortes" value="${esc(k.methode_verification)}">`)}
       ${k.verifie_le ? `<p class="champ large qg-aide">Vérifié le ${jourDate(cleJour(k.verifie_le))} à ${fmtHeure.format(new Date(k.verifie_le))}.</p>` : ''}
       <fieldset class="champ large qg-cases"><legend>Locaux alimentés</legend>${locaux().map(l => `<label><input type="checkbox" name="locaux" value="${l.id}" ${mes.has(l.id) ? 'checked' : ''}> ${esc(court(l))} ${esc(nomL(l))}</label>`).join('')}</fieldset>
-      <div class="champ large qg-boutons">${voisin ? `<button type="button" class="btn" data-lier>Lier à la position ${d.position_debut + 2}</button>` : ''}${d.position_fin ? '<button type="button" class="btn" data-delier>Délier le double</button>' : ''}<button type="button" class="btn danger" data-vider>Marquer la position vide</button></div>
+      ${PT.blocCircuit(k)}<div class="champ large qg-boutons">${voisin ? `<button type="button" class="btn" data-lier>Lier à la position ${d.position_debut + 2}</button>` : ''}${d.position_fin ? '<button type="button" class="btn" data-delier>Délier le double</button>' : ''}<button type="button" class="btn danger" data-vider>Marquer la position vide</button></div>
       ${h.length ? `<details class="champ large"><summary>Historique (${h.length})</summary><ul class="qg-histo">${h.map(x => `<li>${jourDate(cleJour(x.cree_le))} ${fmtHeure.format(new Date(x.cree_le))}, ${CHAMPS[x.champ] || x.champ} : ${esc(val(x.champ, x.ancienne_valeur))} → ${esc(val(x.champ, x.nouvelle_valeur))}</li>`).join('')}</ul></details>` : ''}
       </div>${pied('Enregistrer')}</form>`, async fd => !!await ecrire(sb.rpc('qg_circuit_enregistrer', { p: { id: k.id, description: txt(fd, 'description'), amperage: nb(fd, 'amperage'), calibre_fil: txt(fd, 'calibre'), note: txt(fd, 'note'), statut_verification: fd.get('verif'), methode_verification: txt(fd, 'methode'), locaux: fd.getAll('locaux') } }), `Position ${pos(d, k)} enregistrée`));
     const b = dlg.querySelector('[data-lier]'); if (b) b.onclick = () => { dlg.close(); lier(d, k, voisin); };
@@ -294,10 +295,10 @@ ${lot52() ? `<h3>Équipements</h3>${EQ.length ? `<ul class="qg-liste">${EQ.map((
   }
   function fichePanneau(p) {
     const d = dialogue(`<form>${entete(p ? p.nom : 'Ajouter un panneau')}<div class="corps">${champ('Nom', `<input name="nom" required maxlength="80" placeholder="ex. Panneau n° 3" value="${esc(p?.nom)}" ${p ? '' : 'autofocus'}>`, 1)}
-      ${champ('Ampérage principal (A)', `<input name="amperage" type="number" min="1" max="1000" value="${p?.amperage_principal ?? ''}">`)}${champ('Nombre de positions', `<input name="positions" type="number" min="1" max="84" required value="${p?.nb_positions ?? 12}">`)}
+      ${'code' in (p || S.qgPanneaux[0] || {}) ? champ('Code sur les étiquettes', `<input name="code" maxlength="4" pattern="[A-Za-z0-9]{1,4}" title="1 à 4 lettres ou chiffres" placeholder="ex. P3" value="${esc(p?.code)}">`) : ''}${champ('Ampérage principal (A)', `<input name="amperage" type="number" min="1" max="1000" value="${p?.amperage_principal ?? ''}">`)}${champ('Nombre de positions', `<input name="positions" type="number" min="1" max="84" required value="${p?.nb_positions ?? 12}">`)}
       ${champ('Marque et modèle', `<input name="marque" maxlength="80" value="${esc(p?.marque_modele)}">`)}${champ('Local', `<select name="local_id">${optsLocaux(p?.local_id)}</select>`)}${lot52() ? champ('Fiche du Registre (pour son tag NFC)', `<select name="objet_id">${optsEquip(p?.objet_id)}</select>`, 1) : ''}${champ('Notes', `<textarea name="notes" maxlength="600">${esc(p?.notes)}</textarea>`, 1)}</div>
       ${pied(p ? 'Enregistrer' : 'Ajouter', p ? '<button type="button" class="btn danger gauche" data-retirer>Retirer</button>' : '')}</form>`, async fd => {
-      const x = { nom: txt(fd, 'nom'), amperage_principal: nb(fd, 'amperage'), nb_positions: nb(fd, 'positions'), marque_modele: txt(fd, 'marque'), local_id: txt(fd, 'local_id'), notes: txt(fd, 'notes'), ...(lot52() ? { objet_id: txt(fd, 'objet_id') } : {}) };
+      const x = { nom: txt(fd, 'nom'), amperage_principal: nb(fd, 'amperage'), nb_positions: nb(fd, 'positions'), marque_modele: txt(fd, 'marque'), local_id: txt(fd, 'local_id'), notes: txt(fd, 'notes'), ...(lot52() ? { objet_id: txt(fd, 'objet_id') } : {}), ...(fd.has('code') ? { code: txt(fd, 'code')?.toUpperCase() || null } : {}) };
       if (p) return !!await ecrire(sb.from('qg_panneaux').update(x).eq('id', p.id), 'Panneau enregistré');
       const r = await ecrire(sb.from('qg_panneaux').insert({ ...x, ordre: Math.max(0, ...S.qgPanneaux.map(y => y.ordre)) + 1 }).select('*').single(), 'Panneau ajouté');
       if (r?.id) aller('panneaux', { qgPanneau: r.id }); return !!r;
@@ -507,10 +508,11 @@ ${lot52() ? `<h3>Équipements</h3>${EQ.length ? `<ul class="qg-liste">${EQ.map((
   /* ---------- Recherche globale (Ctrl K) ---------- */
   function sources() {
     if (!actif()) return [];
-    return [...(lot52() ? [['Entretien de la maison', entretiens(), e => [e.titre, e.notes], e => e.titre, e => e.prochaine_le ? quandDu(e.prochaine_le) : 'À démarrer', e => { aller('entretien'); ficheEntretien(e); }],
+    return [...PT.sources(), ...(lot52() ? [['Entretien de la maison', entretiens(), e => [e.titre, e.notes], e => e.titre, e => e.prochaine_le ? quandDu(e.prochaine_le) : 'À démarrer', e => { aller('entretien'); ficheEntretien(e); }],
       ['Achats à prévoir', S.qgAchats.filter(a => a.actif), a => [a.titre, a.notes], a => a.titre, a => [a.annee, argent(a.budget)].filter(Boolean).join(', '), a => { aller('achats'); ficheAchat(a); }]] : []),
       ['Circuits électriques', tous(), x => [x.k.description, x.d.note, `${x.p.nom} ${pos(x.d, x.k)}`], x => libCircuit(x.k), x => `${x.p.nom}, position ${pos(x.d, x.k)}, ${x.k.etat}`,
       x => { F.q = ''; F.filtre = 'Tous'; aller('panneaux', { qgPanneau: x.p.id }); montrer(x.d.id); }]];
   }
+  const PT = installerPoints({ S, sb, esc, toast, parId, norm, dialogue, jourDate, cleJour, rafraichir: c.rafraichir, court, nomL, nomP, locaux, etages, tous, circuits, libCircuit, VERIF, chemin, contour, entete, pied, champ, opt, txt, ouiNon, ecrire, msg, dessiner, aller });
   return { actif, vues: { qg: vueQg }, sources, fichePdf, lienDirect };
 }

@@ -288,6 +288,11 @@ async function chargerDonnees() {
     qgListes: ['qg_listes', () => tout(() => sb.from('qg_listes').select('*')).then(facultative)],
     qgListesItems: ['qg_listes_items', () => tout(() => sb.from('qg_listes_items').select('*')).then(facultative)],
     qgAchats: ['qg_achats_prevus', () => tout(() => sb.from('qg_achats_prevus').select('*')).then(facultative)],
+    // Lot 53 : points électriques. Tables absentes (migration 20270101 pas encore faite) → null.
+    qgPoints: ['qg_points', () => tout(() => sb.from('qg_points').select('*')).then(facultative)],
+    qgPointsCircuits: ['qg_points_circuits', () => tout(() => sb.from('qg_points_circuits').select('*'), { cle: ['point_id', 'circuit_id'] }).then(facultative)],
+    qgPointsCommandes: ['qg_points_commandes', () => tout(() => sb.from('qg_points_commandes').select('*'), { cle: ['controle_id', 'cible_id'] }).then(facultative)],
+    qgTournees: ['qg_tournees', () => tout(() => sb.from('qg_tournees').select('*')).then(facultative)],
     // Lot 38 : module SST. Tables absentes (migration 20261214 pas encore faite) → null : le module affiche la marche à suivre.
     sstSecteurs: ['sst_secteurs', () => tout(() => sb.from('sst_secteurs').select('*').order('ordre')).then(facultative)],
     sstDemandes: ['sst_demandes', () => tout(() => sb.from('sst_demandes').select('*').order('cree_le', { ascending: false })).then(facultative)],
@@ -343,7 +348,7 @@ async function chargerDonnees() {
 /* ---------- Copie locale et lecture différentielle (lot 48) ---------- */
 // BRUT garde chaque table telle que reçue. À chaque rafraîchissement, S est refait à partir d'elle : un changement fait
 // seulement à l'écran (écriture refusée, essai abandonné) ne survit pas, exactement comme avec un rechargement complet.
-const VERSION = 'v121'; // même numéro que sw.js : une nouvelle version relit tout une fois
+const VERSION = 'v122'; // même numéro que sw.js : une nouvelle version relit tout une fois
 const CLE_COPIE = 'orbite-cache';
 const BRUT = new Map(), LU = { etat: null, jour: null, version: null, complet: 0 };
 const poser = cles => cles.forEach(k => { if (BRUT.has(k)) S[k] = JSON.parse(BRUT.get(k)); });

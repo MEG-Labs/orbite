@@ -75,6 +75,32 @@ async function etiquette({ numero, numeroCentre, date, sceau, h }) {
   return c;
 }
 
+// Lot 53 : étiquettes des points électriques. Une étiquette = numéro (gros) · circuit (une ou deux lignes), en noir.
+// Chaque image fait 1 po de haut : deux étiquettes DIFFÉRENTES de 0,5 po superposées, cinq paires côte à côte,
+// séparées par un trait de coupe pointillé. points : [{ numero, lignes: [texte, …] }]. Retourne des Blob image/png.
+export async function etiquettesPoints(points, paires = 5) {
+  const gros = 'bold 88px Arial, Helvetica, sans-serif', petit = n => `bold ${n > 1 ? 46 : 58}px Arial, Helvetica, sans-serif`, ecart = 34, bord = 22;
+  const essai = document.createElement('canvas').getContext('2d'), largeur = (t, f) => { essai.font = f; return Math.ceil(essai.measureText(t).width); };
+  const M = points.map(p => { const f = petit(p.lignes.length), g = largeur(p.numero, gros), d = Math.max(0, ...p.lignes.map(t => largeur(t, f))); return { p, f, g, d, l: bord * 2 + g + ecart + d }; });
+  const images = [];
+  for (let i = 0; i < M.length; i += paires * 2) {
+    const lot = M.slice(i, i + paires * 2), col = []; for (let k = 0; k < lot.length; k += 2) col.push(lot.slice(k, k + 2));
+    const W = col.map(c => Math.max(...c.map(m => m.l))), c = document.createElement('canvas'); c.width = W.reduce((a, b) => a + b, 0); c.height = HAUTEUR;
+    const x = c.getContext('2d'); x.fillStyle = ENCRE; let x0 = 0;
+    col.forEach((paire, n) => {
+      paire.forEach((m, r) => {
+        const y = r ? HAUTEUR - BANDE : 0, milieu = (t, f, cy) => { x.font = f; const k = x.measureText(t); return cy + (k.actualBoundingBoxAscent - k.actualBoundingBoxDescent) / 2; };
+        x.textBaseline = 'alphabetic'; x.textAlign = 'left'; const yg = milieu('0', gros, y + BANDE / 2); x.fillText(m.p.numero, x0 + bord, yg);
+        x.textAlign = 'right'; m.p.lignes.forEach((t, j) => { const cy = y + BANDE / 2 + (j - (m.p.lignes.length - 1) / 2) * 60, yp = milieu('0', m.f, cy); x.fillText(t, x0 + W[n] - bord, yp); });
+      });
+      x0 += W[n]; if (n < col.length - 1) for (let y = 4; y < HAUTEUR; y += 14) x.fillRect(x0 - 1, y, 2, 6);
+    });
+    const brut = await new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('PNG impossible à produire')), 'image/png'));
+    images.push(await avecResolution(brut, PPP));
+  }
+  return images;
+}
+
 export function telechargerBlob(blob, nomFichier) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = nomFichier;
