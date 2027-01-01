@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- « only light » : interdit à Android, Fully Kiosk et Chrome d'assombrir la page de force; elle gère elle-même son bleu de nuit. -->
+<meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Tableau</title>
@@ -15,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..900&display=swap">
 <style>
+:root{color-scheme:only light}
 html{margin:0;height:100%;overflow:hidden;background:#0f1a33;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;height:100%;overflow:hidden;background:#0f1a33;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #app{transform-origin:0 0}
