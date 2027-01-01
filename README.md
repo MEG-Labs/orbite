@@ -422,10 +422,11 @@ Onglet **Points électriques** du QG : `qg-points.js`, migration `20270101_qg_po
 Page `cuisine.html` pour une tablette au mur (Fully Kiosk, Galaxy Tab A8, 1280 × 800; se met à l'échelle des autres écrans). Migration `supabase/migrations/20270102_tablette_cuisine.sql`, Edge Function `cuisine` (un seul fichier, « Verify JWT » désactivé), bloc Réglages › Agenda › Tablette cuisine (`cuisine.js`).
 
 - **Accès** : `cuisine.html#jeton=…`, sans session ORBITE. Le jeton est dans `secrets_serveur` (clé `cuisine`), créé, renouvelé ou retiré par `cuisine_jeton(geste)` (propriétaire seulement). Il voyage dans l'en-tête `x-cuisine-jeton` et reste après le « # » de l'adresse : GitHub ne le reçoit jamais.
-- **Écran** : prochain départ, transports et agenda du jour, qui est où, demain, cinq jours suivants; bouton « Voir le mois ». Sombre de 20 h à 6 h. Retour au jour après 2 min sans toucher.
+- **Écran** : prochain départ, transports et agenda du jour, qui est où, demain, cinq jours suivants; bouton « Voir le mois ». Style propre à la tablette (lot 55, indépendant des thèmes d'ORBITE) : pastel le jour, bleu de nuit de 20 h à 6 h (`SOIR` et `MATIN` dans `cuisine.html`), une couleur par personne. Retour au jour après 2 min sans toucher.
 - **Gestes permis** : attribuer un trajet (Papa, Maman, Mamie), retirer le nom, cocher ou décocher « Fait », d'aujourd'hui à 14 jours. Rien d'autre ne s'écrit.
 - **Vie privée** : titres des calendriers de `cuisine_calendriers` et des événements ORBITE du domaine Famille; « Rendez-vous » si un mot de `cuisine_mots` s'y trouve ou si le domaine est Santé; tout le reste est une plage « occupé » sans titre. Ni lieu, ni note. Réglage absent : tout est masqué.
 - **Relecture** aux 2 minutes; sans réseau, dernières données affichées avec leur heure. La page se recharge à 4 h pour prendre la dernière version. `cuisine.html` n'est pas dans la coquille hors ligne (`sw.js`).
+- **Messages** : « Lien à renouveler » = mauvais jeton; « Accès bloqué » = « Verify JWT » est activé sur la fonction `cuisine`.
 - **Météo** : Open-Meteo, sans clé; ville dans le réglage `cuisine_meteo`.
 - **Semaine type** : le déclencheur `aa_jour_sans_classe` ignore les congés, les journées pédagogiques et l'été (`calendrier_scolaire`). Un trajet ajouté à la main n'est jamais bloqué.
 
