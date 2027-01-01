@@ -704,7 +704,7 @@ export function installerModules(c) {
         <button data-sem="-7">‹ Précédente</button><button data-sem="0" aria-pressed="${base === dimancheDe(auj)}">Cette semaine</button><button data-sem="7">Suivante ›</button>
       </div></div>
       ${Object.keys(parJour).length ? Object.keys(parJour).map(j => `<section class="jour ${j === auj ? 'aujourdhui' : ''}"><h3>${esc(c.jourLong(j))}${j === auj ? ' · aujourd’hui' : ''}</h3><ul class="lignes">${parJour[j].map(ligneTrajet).join('')}</ul></section>`).join('')
-        : bloc('Semaine', 0, vide('Aucun trajet cette semaine. « Créer la semaine type » ajoute les trajets habituels du lundi au vendredi, sans responsable.'))}`;
+        : bloc('Semaine', 0, vide('Aucun trajet cette semaine. « Créer la semaine type » ajoute les trajets habituels des jours de classe, sans responsable.'))}`;
     v.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { const n = +b.dataset.sem; S.filtres.semaine = n === 0 ? dimancheDe(auj) : plusJours(base, n); c.rendre(); });
     $('#ajTraj').onclick = () => ficheTrajet({ statut: 'À attribuer' });
     $('#genSem').onclick = async e => {
@@ -714,7 +714,7 @@ export function installerModules(c) {
     const creerSemaineType = async () => {
       const { data: n, error } = await sb.rpc('creer_semaine_type', { p_lundi: plusJours(base, 1) }); // base = dimanche
       if (error) return toast(/creer_semaine_type/.test(error.message) ? 'La semaine type demande la migration 20261226_sauvegarde_complete.sql (Supabase › SQL Editor).' : 'Échec : ' + error.message);
-      if (!n) return toast('La semaine type existe déjà');
+      if (!n) return toast('Rien à créer : la semaine existe déjà, ou il n’y a pas de classe');
       toast(`${n} trajet${n > 1 ? 's' : ''} créé${n > 1 ? 's' : ''}`); rafraichir();
     };
     v.querySelectorAll('[data-resp]').forEach(s => s.onchange = async () => {

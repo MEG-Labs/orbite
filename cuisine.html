@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Tableau</title>
+<!-- ORBITE · Lot 54 · Tablette de cuisine (Fully Kiosk, 1280 × 800).
+     Adresse : cuisine.html#jeton=… (Réglages › Tablette cuisine). Aucune session ORBITE : la page ne parle qu'à la fonction
+     Supabase « cuisine », qui n'envoie que l'agenda familial, les transports et l'école. Le jeton reste après le « # » :
+     il n'est jamais envoyé à GitHub. Sans jeton valide, la page ne montre qu'un message générique. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1f1a14;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{transform-origin:0 0}
+.cu{--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .25  0 0 0 0 .14  0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");--papier:#e9ddc0;--fiche:#f2e9d3;--creux:#e3d4b0;--trait:#bba674;--encre:#2b231a;--pale:#5f523e;--vert:#2f5a3a;--rouge:#982c23;--bleu:#24406b;--violet:#553a78;--voile:rgba(43,35,26,.55);
+ position:relative;width:100%;height:100%;box-sizing:border-box;padding:18px 24px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden;background:var(--grain),var(--papier);color:var(--encre);font-family:"Special Elite","Courier New",monospace;font-size:19px;line-height:1.25}
+.cu.nuit{--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95  0 0 0 0 .85  0 0 0 0 .65  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");--papier:#1f1a14;--fiche:#2a241c;--creux:#3d3326;--trait:#4a3e2e;--encre:#e8dcbf;--pale:#b3a587;--vert:#9fd0a9;--rouge:#ec8f7e;--bleu:#9cbbe6;--violet:#c3abe3;--voile:rgba(0,0,0,.65)}
+.cu *{box-sizing:border-box}
+.cu button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.cu button:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+.cu h1,.cu h2,.cu h3,.cu p{margin:0;font-weight:700}
+.cu .imp,.cu h1,.cu h2,.cu h3{font-family:"Old Standard TT","Times New Roman",serif}
+.cu .tete{display:flex;align-items:center;gap:22px;height:74px;border-bottom:4px double var(--encre);padding-bottom:10px}
+.cu .tete h1{font-size:46px;line-height:1}
+.cu .cycle{font-size:22px;color:var(--pale);padding-top:12px}
+.cu .pousse{margin-left:auto}
+.cu .meteo{display:flex;align-items:center;gap:10px;font-size:22px}
+.cu .horloge{font-size:50px;line-height:1;font-weight:700}
+.cu .btn{min-height:54px;padding:0 24px;border:2px solid var(--encre);border-radius:3px;font-family:"Old Standard TT",serif;font-weight:700;font-size:23px;display:inline-flex;align-items:center;justify-content:center;background:var(--fiche)}
+.cu .btn.plein{background:var(--encre);color:var(--papier)}
+.cu .haut{flex:1;min-height:0;display:grid;grid-template-columns:840px 1fr;gap:16px}
+.cu .fiche{background:var(--fiche);border:1px solid var(--trait);border-radius:3px;padding:16px 20px;display:flex;flex-direction:column;min-width:0;min-height:0}
+.cu .fiche h2{font-size:26px;line-height:1.1;margin-bottom:6px}
+.cu .fiche h3{font-size:21px;line-height:1.1;padding-bottom:5px;border-bottom:1px solid var(--encre)}
+.cu .prochain{display:flex;align-items:center;gap:20px;background:var(--creux);border:2px solid var(--encre);padding:10px 18px;border-radius:3px;min-height:88px;width:100%;margin-bottom:14px}
+.cu .prochain .gros{font-family:"Old Standard TT",serif;font-weight:700;font-size:44px;line-height:1;white-space:nowrap}
+.cu .prochain .quoi{flex:1;font-size:23px}
+.cu .prochain .quoi span{display:block;font-size:18px;color:var(--pale)}
+.cu .duo{display:grid;grid-template-columns:minmax(0,1fr) 366px;gap:26px;flex:1;min-height:0}
+.cu .trajet{display:grid;grid-template-columns:78px 1fr auto;gap:10px;align-items:center;width:100%;min-height:66px;border-bottom:1px solid var(--trait)}
+.cu .demain .trajet{min-height:54px;grid-template-columns:78px 1fr auto}
+.cu .trajet .h{font-size:21px;white-space:nowrap}
+.cu .fait .h,.cu .fait .q{color:var(--pale);text-decoration:line-through}
+.cu .tampon{display:inline-block;padding:5px 10px 3px;border:2px solid currentColor;border-radius:3px;font-size:18px;line-height:1.1;white-space:nowrap;transform:rotate(-2deg)}
+.cu .t-Papa{color:var(--bleu)}.cu .t-Maman{color:var(--violet)}.cu .t-Mamie{color:var(--vert)}.cu .t-vide{color:var(--rouge);border-style:dashed}
+.cu .rang{display:grid;grid-template-columns:82px 1fr;gap:10px;padding:7px 0 5px;border-bottom:1px solid var(--trait)}
+.cu .rang b{font-weight:400}
+.cu .rang.occ{color:var(--pale)}
+.cu .pale{color:var(--pale)}
+.cu .suite{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;height:166px}
+.cu .suite button{background:var(--fiche);border:1px solid var(--trait);border-radius:3px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;font-size:18px;overflow:hidden}
+.cu .suite .j{display:flex;justify-content:space-between;align-items:baseline;width:100%;font-family:"Old Standard TT",serif;font-weight:700;font-size:23px}
+.cu .suite .j span{font-family:"Special Elite",monospace;font-weight:400;font-size:18px;color:var(--pale)}
+.cu .rouge{color:var(--rouge)}
+.cu .mois{flex:1;min-height:0;display:flex;flex-direction:column}
+.cu .jours{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-family:"Old Standard TT",serif;font-weight:700;font-size:20px;padding-bottom:6px}
+.cu .jours div{padding-left:10px}
+.cu .grille{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);border-top:1px solid var(--encre);border-left:1px solid var(--trait)}
+.cu .grille button,.cu .grille .hors{border-right:1px solid var(--trait);border-bottom:1px solid var(--trait);padding:7px 10px;overflow:hidden;background:var(--fiche);display:flex;flex-direction:column;gap:2px;font-size:16px;line-height:1.25}
+.cu .grille .hors{background:none}
+.cu .grille .conge{background:var(--creux)}
+.cu .grille .auj{box-shadow:inset 0 0 0 3px var(--encre)}
+.cu .grille .n{display:flex;justify-content:space-between;align-items:baseline;width:100%;font-family:"Old Standard TT",serif;font-weight:700;font-size:25px;line-height:1}
+.cu .grille .n span{font-family:"Special Elite",monospace;font-weight:400;font-size:16px;color:var(--pale)}
+.cu .ev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.cu .voile{position:absolute;inset:0;background:var(--voile);display:flex;align-items:center;justify-content:center}
+.cu .boite{width:720px;background:var(--fiche);border:2px solid var(--encre);outline:1px solid var(--encre);outline-offset:4px;border-radius:3px;padding:28px 32px;display:flex;flex-direction:column;gap:20px}
+.cu .boite h2{font-size:34px;line-height:1.1}
+.cu .choix{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cu .choix button{height:92px;border:3px solid currentColor;border-radius:3px;font-size:30px;text-align:center}
+.cu .choix .pris{background:var(--creux);outline:3px solid currentColor;outline-offset:3px}
+.cu .bas{display:flex;gap:14px}
+.cu .bas .btn{flex:1}
+.cu .t-autre{color:var(--encre)}
+.cu .defile{overflow-y:auto;scrollbar-width:none;min-height:0}
+.cu .defile::-webkit-scrollbar{display:none}
+.cu .duo>div{display:flex;flex-direction:column;min-height:0}
+.cu .rien{padding:12px 0;color:var(--pale)}
+.cu .etat{font-size:17px;color:var(--rouge);line-height:1.15;max-width:190px}
+.cu .avis{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:var(--encre);color:var(--papier);padding:14px 26px 11px;border-radius:3px;font-size:22px}
+.cu .message{margin:auto;max-width:760px;text-align:center;font-size:24px}
+.cu .message h1{font-size:44px;margin-bottom:16px}
+.cu button:disabled{opacity:.5}
+.cu [data-mois]{font-size:44px;line-height:1;padding:0 22px 8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { SUPABASE_URL, FUSEAU } from './config.js';
+const API = SUPABASE_URL + '/functions/v1/cuisine';
+const jeton = new URLSearchParams(location.hash.slice(1)).get('jeton') || '';
+const CACHE = 'orbite-cuisine';
+const RELIRE = 2 * 60e3, RETOUR = 2 * 60e3, FEUILLE = 45e3; // relecture, retour au jour, fermeture d'une fenêtre oubliée
+const SOIR = 20, MATIN = 6;
+
+/* ---------- Outils ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fCle = new Intl.DateTimeFormat('en-CA', { timeZone: FUSEAU, year: 'numeric', month: '2-digit', day: '2-digit' });
+const fHm = new Intl.DateTimeFormat('en-CA', { timeZone: FUSEAU, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const auj = () => fCle.format(new Date()), hmIci = (d = new Date()) => fHm.format(d);
+const enMin = h => { const [a, b] = h.split(':'); return +a * 60 + +b; };
+const plus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const J = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+const M = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const dow = j => new Date(j + 'T12:00:00Z').getUTCDay();
+const num = j => +j.slice(8) === 1 ? '1er' : String(+j.slice(8));
+const jourLong = j => `${J[dow(j)]} ${num(j)} ${M[+j.slice(5, 7) - 1]}`;
+const heure = h => { if (h === '24:00') return 'minuit'; const [a, b] = h.split(':'); return `${+a} h${b === '00' ? '' : ' ' + b}`; };
+const pl = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const degre = t => String(Math.round(t)).replace('-', '−') + '°';
+
+/* ---------- Données ---------- */
+let D = { trajets: {}, agenda: {}, ecole: {}, ou: {}, lus: {}, meteo: null, resp: ['Papa', 'Maman', 'Mamie'] }; // rangées par jour
+let E = { vue: 'jour', mois: null, sel: null, jour: null, avis: '', erreur: '', refuse: !jeton, pret: false, luLe: null, dernierGeste: Date.now(), ouvertLe: 0, envoi: false };
+let meteo = null, ecritures = 0;
+try { const g = JSON.parse(localStorage.getItem(CACHE)); if (g && jeton && g.cle === jeton.slice(0, 8)) { D = g.D; meteo = g.meteo; E.luLe = g.luLe; E.pret = true; } } catch { }
+const garder = () => { try { localStorage.setItem(CACHE, JSON.stringify({ cle: jeton.slice(0, 8), D, meteo, luLe: E.luLe })); } catch { } };
+
+async function api(chemin, corps) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15e3);
+  try {
+    const r = await fetch(API + chemin, { method: corps ? 'POST' : 'GET', signal: ctl.signal, cache: 'no-store',
+      headers: { 'x-cuisine-jeton': jeton, ...(corps ? { 'content-type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) { E.refuse = true; try { localStorage.removeItem(CACHE); } catch { } }
+    if (!r.ok) throw Object.assign(new Error(d.erreur || 'Erreur'), { serveur: true });
+    E.refuse = false; return d;
+  } finally { clearTimeout(t); }
+}
+async function charger(du, au) {
+  const avant = ecritures;
+  const d = await api(`?du=${du}&au=${au}`);
+  if (avant !== ecritures) return; // un geste est parti pendant la lecture : cette copie est déjà vieille
+  for (let j = d.du; j <= d.au; j = plus(j, 1)) { D.trajets[j] = []; D.agenda[j] = []; delete D.ecole[j]; D.lus[j] = 1; if (d.ou[j]) D.ou[j] = d.ou[j]; }
+  d.trajets.forEach(t => D.trajets[t.j].push(t)); d.agenda.forEach(e => D.agenda[e.j].push(e)); Object.assign(D.ecole, d.ecole);
+  D.meteo = d.meteo; if (d.responsables?.length) D.resp = d.responsables;
+  // Les jours passés depuis plus d'un mois ne servent plus.
+  const vieux = plus(auj(), -40); for (const k of ['trajets', 'agenda', 'ecole', 'ou', 'lus']) for (const j of Object.keys(D[k])) if (j < vieux) delete D[k][j];
+  E.luLe = Date.now(); E.pret = true;
+}
+const bornesMois = m => { const [a, b] = m.split('-').map(Number); return [m + '-01', new Date(Date.UTC(a, b, 0, 12)).toISOString().slice(0, 10)]; };
+async function relire() {
+  if (!jeton) return rendre();
+  try {
+    await charger(auj(), plus(auj(), 7));
+    if (E.vue === 'mois') await charger(...bornesMois(E.mois));
+    E.erreur = ''; garder();
+  } catch (e) { E.erreur = e.serveur ? 'Serveur indisponible' : 'Hors ligne'; }
+  rendre();
+}
+async function relireMeteo() {
+  const l = D.meteo; if (!l?.lat || !l?.lon) { meteo = null; return; }
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+l.lat}&longitude=${+l.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=${encodeURIComponent(FUSEAU)}&forecast_days=8`);
+    if (!r.ok) return;
+    const d = await r.json();
+    meteo = { le: Date.now(), t: d.current.temperature_2m, c: d.current.weather_code, jours: Object.fromEntries(d.daily.time.map((j, i) => [j, { c: d.daily.weather_code[i], max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i] }])) };
+    garder(); rendre();
+  } catch { }
+}
+// Codes météo de l'OMM, tels que donnés par Open-Meteo.
+const ciel = c => c === 0 ? ['soleil', 'soleil'] : c <= 2 ? ['variable', 'nuage'] : c === 3 ? ['nuageux', 'nuage'] : c <= 48 ? ['brouillard', 'nuage'] : [56, 57, 66, 67].includes(c) ? ['verglas', 'pluie']
+  : c <= 67 || (c >= 80 && c <= 82) ? ['pluie', 'pluie'] : c <= 77 || c === 85 || c === 86 ? ['neige', 'neige'] : ['orages', 'orage'];
+const NUAGE = '<path d="M9 21a6 6 0 0 1 1-12 8 8 0 0 1 15 2 5 5 0 0 1 0 10z"/>';
+const ICONES = { soleil: '<circle cx="17" cy="17" r="6"/><path d="M17 4v4M17 26v4M4 17h4M26 17h4M8 8l3 3M23 23l3 3M26 8l-3 3M11 23l-3 3"/>', nuage: NUAGE, pluie: NUAGE + '<path d="M12 25l-1 4M18 25l-1 4M24 25l-1 4"/>', neige: NUAGE + '<path d="M11 26v.1M17 28v.1M23 26v.1"/>', orage: NUAGE + '<path d="M18 23l-3 4h4l-3 4"/>' };
+const icone = n => `<svg width="38" height="38" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`;
+
+/* ---------- Lecture par jour ---------- */
+const deJour = (k, j) => D[k][j] || [];
+const trouver = id => Object.values(D.trajets).flat().find(t => t.id === id);
+const ecoleTexte = j => { const x = D.ecole[j]; if (!x) return ''; return x.c ? `École, jour ${x.c}` : { conge: 'Congé scolaire', pedagogique: 'Journée pédagogique', accueil: 'Accueil des élèves' }[x.s] || 'Pas de classe'; };
+const classeQui = t => 't-' + (t.qui && ['Papa', 'Maman', 'Mamie'].includes(t.qui) ? t.qui : t.qui ? 'autre' : 'vide');
+const tampon = (t, st = '') => `<span class="tampon ${classeQui(t)}"${st}>${esc(t.qui || 'À attribuer')}</span>`;
+const minuscule = s => s ? s[0].toLowerCase() + s.slice(1) : '';
+function ouEst(p, j) {
+  if (p.absence) return p.absence;
+  if (!p.blocs.length) return p.ecole ? 'Pas d’école' : 'Maison';
+  const m = j === auj() ? enMin(hmIci()) : -1;
+  const b = p.blocs.find(x => enMin(x.f) > m);
+  if (!b) return 'Journée terminée';
+  if (b.ecole) return ['École', ...b.cours.map(minuscule)].join(', ');
+  return `${b.lieu || 'Occupé'} ${m >= 0 && enMin(b.d) > m ? 'à ' + heure(b.d) : 'jusqu’à ' + heure(b.f)}`;
+}
+const evt = e => `${e.d ? heure(e.d) + ' ' : ''}${e.t}`;
+
+/* ---------- Affichage ---------- */
+const ligneTrajet = t => `<button class="trajet${t.fait ? ' fait' : ''}" data-trajet="${esc(t.id)}"><span class="h">${heure(t.h)}</span><span class="q">${esc(t.t)}</span>${tampon(t)}</button>`;
+const listeTrajets = j => deJour('trajets', j).map(ligneTrajet).join('') || '<div class="rien">Aucun transport.</div>';
+function rangAgenda(e, j) {
+  const passe = j === auj() && e.d && enMin(e.f || e.d) < enMin(hmIci());
+  return `<div class="rang${e.o || passe ? ' occ' : ''}"><b>${e.d ? heure(e.d) : 'Journée'}</b><span>${esc(e.t)}${e.o && e.f ? ' jusqu’à ' + heure(e.f) : ''}</span></div>`;
+}
+function bandeau() {
+  const m = enMin(hmIci()), a = auj();
+  for (let i = 0; i <= 7; i++) {
+    const j = plus(a, i), t = deJour('trajets', j).find(t => !t.fait && (i > 0 || enMin(t.h) >= m - 5));
+    if (!t) continue;
+    const d = enMin(t.h) - m;
+    const gros = i === 0 ? (d <= 0 ? 'Maintenant' : d < 60 ? d + ' min' : Math.floor(d / 60) + ' h ' + String(d % 60).padStart(2, '0')) : i === 1 ? 'Demain' : J[dow(j)];
+    return `<button class="prochain" data-trajet="${esc(t.id)}"><div class="gros">${gros}</div><div class="quoi">${esc(t.t)}<span>Prochain départ à ${heure(t.h)}</span></div>${tampon(t, ' style="font-size:24px"')}</button>`;
+  }
+  return `<div class="prochain" style="display:flex"><div class="quoi">Aucun transport dans les 7 prochains jours</div></div>`;
+}
+function tete() {
+  const a = auj(), mj = meteo?.jours?.[a], frais = meteo && Date.now() - meteo.le < 3 * 36e5;
+  const gauche = E.vue === 'mois'
+    ? `<h1>${M[+E.mois.slice(5) - 1].replace(/^./, c => c.toUpperCase())} ${E.mois.slice(0, 4)}</h1><button class="btn" data-mois="-1" aria-label="Mois précédent">‹</button><button class="btn" data-mois="1" aria-label="Mois suivant">›</button>`
+    : `<h1>${jourLong(a)}</h1><div class="cycle">${ecoleTexte(a)}</div>`;
+  return `<header class="tete">${gauche}<div class="meteo pousse">${E.erreur ? `<div class="etat">${E.erreur}${E.luLe ? ', données de ' + heure(hmIci(new Date(E.luLe))) : ''}</div>` : ''}${frais ? `${icone(ciel(meteo.c)[1])}<div>${degre(meteo.t)}, ${ciel(meteo.c)[0]}${mj ? `<div class="pale" style="font-size:17px">max ${degre(mj.max)}, min ${degre(mj.min)}</div>` : ''}</div>` : ''}</div>
+    <div class="horloge imp">${heure(hmIci()).replace(/ h$/, ' h 00')}</div><button class="btn plein" data-bascule>${E.vue === 'mois' ? 'Retour au jour' : 'Voir le mois'}</button></header>`;
+}
+function vueJour() {
+  const a = auj(), d = plus(a, 1), md = meteo?.jours?.[d];
+  // Journée chargée : les éléments passés cèdent la place.
+  let ag = deJour('agenda', a); if (ag.length > 4) ag = ag.filter(e => !e.d || enMin(e.f || e.d) >= enMin(hmIci()));
+  const ou = D.ou[a] || [], dEcole = (D.ou[d] || []).filter(p => p.blocs[0]?.ecole && p.blocs[0].cours.length);
+  const suite = [2, 3, 4, 5, 6].map(i => {
+    const j = plus(a, i), t = deJour('trajets', j), vides = t.filter(x => !x.qui && !x.fait).length, mm = meteo?.jours?.[j];
+    const moi = (D.ou[j] || []).find(p => !p.ecole), l = deJour('agenda', j).filter(e => !e.o).map(evt);
+    const autres = [ecoleTexte(j), moi && (moi.absence || moi.blocs[0]) ? `${moi.nom} : ${minuscule(moi.absence || moi.blocs[0].lieu || 'occupé')}` : ''].filter(Boolean);
+    const lignes = l.length > 2 ? [l[0], `+ ${l.length - 1} autres`] : [...l, ...autres].slice(0, 2);
+    return `<button data-jour="${j}"><div class="j">${J[dow(j)]} ${num(j)}<span>${mm ? degre(mm.max) : ''}</span></div>${lignes.map(x => `<div class="ev">${esc(x)}</div>`).join('') || '<div class="ev pale">Rien de prévu</div>'}${t.length ? `<div class="ev ${vides ? 'rouge' : 'pale'}">${vides ? `${vides} à attribuer` : 'Transports réglés'}</div>` : ''}</button>`;
+  }).join('');
+  return `<div class="haut">
+    <section class="fiche">${bandeau()}<div class="duo">
+      <div><h3>Transports</h3><div class="defile">${listeTrajets(a)}</div></div>
+      <div><h3>Agenda</h3><div class="defile">${ag.map(e => rangAgenda(e, a)).join('') || '<div class="rien">Rien de prévu.</div>'}</div>
+        ${ou.length ? `<h3 style="margin-top:16px">Qui est où</h3><div style="flex:none">${ou.map(p => `<div class="rang"><b>${esc(p.nom)}</b><span>${esc(ouEst(p, a))}</span></div>`).join('')}</div>` : ''}</div>
+    </div></section>
+    <section class="fiche demain"><h2>Demain, ${minuscule(J[dow(d)])} ${num(d)}</h2><p class="pale" style="font-weight:400;padding-bottom:12px">${[ecoleTexte(d), md ? `${degre(md.max)}, ${ciel(md.c)[0]}` : ''].filter(Boolean).join(', ') || '&nbsp;'}</p>
+      <div class="defile"><h3>Transports</h3>${listeTrajets(d)}<h3 style="margin-top:16px">Agenda et école</h3>
+      ${[...deJour('agenda', d).map(e => rangAgenda(e, d)), ...dEcole.map(p => `<div class="rang"><b>${esc(p.nom)}</b><span>${esc(p.blocs[0].cours.join(', '))}</span></div>`)].join('') || '<div class="rien">Rien de prévu.</div>'}</div>
+    </section></div><nav class="suite" aria-label="Cinq jours suivants">${suite}</nav>`;
+}
+function vueMois() {
+  const [du, au] = bornesMois(E.mois), a = auj(); let cases = '';
+  for (let i = (dow(du) + 6) % 7; i > 0; i--) cases += '<div class="hors"></div>';
+  for (let j = du; j <= au; j = plus(j, 1)) {
+    const x = D.ecole[j], l = [...(x && !x.c ? [ecoleTexte(j).replace('Journée péd', 'Péd').replace(' scolaire', '')] : x?.n ? [x.n] : []), ...deJour('agenda', j).filter(e => !e.o).map(e => e.t)];
+    cases += `<button class="${x && !x.c ? 'conge ' : ''}${j === a ? 'auj' : ''}" data-jour="${j}"><div class="n">${+j.slice(8)}<span>${x?.c ? 'jour ' + x.c : ''}</span></div>${l.slice(0, l.length > 3 ? 2 : 3).map(t => `<div class="ev">${esc(t)}</div>`).join('')}${l.length > 3 ? `<div class="ev pale">+ ${l.length - 2} autres</div>` : ''}</button>`;
+  }
+  return `<div class="mois"><div class="jours">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div>${minuscule(J[d])}</div>`).join('')}</div><div class="grille">${cases}</div></div>`;
+}
+function feuille() {
+  const t = E.sel && trouver(E.sel);
+  if (t) return `<div class="voile" data-fond><div class="boite" role="dialog" aria-label="Transport"><div><h2>${esc(t.t)}</h2><p class="pale" style="font-weight:400;font-size:22px;padding-top:8px">${jourLong(t.j)}, ${heure(t.h)}</p></div>
+    <p class="imp" style="font-size:24px">Qui s’en occupe?</p>
+    <div class="choix">${D.resp.map(r => `<button class="${classeQui({ qui: r })}${t.qui === r ? ' pris' : ''}" data-qui="${esc(r)}"${E.envoi ? ' disabled' : ''}>${esc(r)}</button>`).join('')}</div>
+    <div class="bas"><button class="btn" data-qui=""${E.envoi || !t.qui ? ' disabled' : ''}>Retirer le nom</button><button class="btn" data-fait${E.envoi ? ' disabled' : ''}>${t.fait ? 'Pas encore fait' : 'Marquer fait'}</button><button class="btn plein" data-fermer>Fermer</button></div></div></div>`;
+  if (!E.jour) return '';
+  const j = E.jour, l = deJour('agenda', j), ec = ecoleTexte(j), tr = deJour('trajets', j);
+  return `<div class="voile" data-fond><div class="boite" role="dialog" aria-label="Journée"><div><h2>${jourLong(j)}</h2>${ec ? `<p class="pale" style="font-weight:400;font-size:22px;padding-top:8px">${ec}${D.ecole[j].n ? ', ' + esc(D.ecole[j].n) : ''}</p>` : ''}</div>
+    <div class="defile" style="max-height:460px;font-size:21px">${l.map(e => rangAgenda(e, j)).join('')}${tr.map(ligneTrajet).join('')}${l.length || tr.length ? '' : '<div class="rien">Rien de prévu.</div>'}</div>
+    <div class="bas"><button class="btn plein" data-fermer>Fermer</button></div></div></div>`;
+}
+const app = document.getElementById('app');
+let dernier = '';
+function rendre() {
+  const h = +hmIci().slice(0, 2), nuit = h >= SOIR || h < MATIN;
+  let html;
+  if (E.refuse || !E.pret) html = `<div class="message"><h1>${E.refuse ? 'Lien à renouveler' : E.erreur || 'Chargement…'}</h1><p style="font-weight:400">${E.refuse ? 'Cette adresse n’est pas valide ou a été remplacée. Copie la nouvelle dans les réglages, puis colle-la ici.' : E.erreur ? 'Nouvel essai dans quelques instants.' : ''}</p></div>`;
+  else html = tete() + (E.vue === 'mois' ? vueMois() : vueJour()) + feuille();
+  html = `<div class="cu${nuit ? ' nuit' : ''}">${html}${E.avis ? `<div class="avis" role="status">${esc(E.avis)}</div>` : ''}</div>`;
+  if (html !== dernier) { const pos = [...app.querySelectorAll('.defile')].map(x => x.scrollTop); app.innerHTML = dernier = html; app.querySelectorAll('.defile').forEach((x, i) => { x.scrollTop = pos[i] || 0; }); }
+  // La page est dessinée pour 1280 × 800 et se met à l'échelle de l'écran.
+  const z = Math.min(innerWidth / 1280, innerHeight / 800);
+  app.style.cssText = `width:${innerWidth / z}px;height:${innerHeight / z}px;transform:scale(${z})`;
+}
+let tAvis;
+function dire(m) { E.avis = m; rendre(); clearTimeout(tAvis); tAvis = setTimeout(() => { E.avis = ''; rendre(); }, 4e3); }
+
+/* ---------- Gestes ---------- */
+async function changer(t, corps, local, message) {
+  const avant = { ...t }; Object.assign(t, local); E.envoi = true; ecritures++; rendre();
+  try { const r = await api('', { id: t.id, ...corps }); Object.assign(trouver(t.id) || t, r.trajet); garder(); E.erreur = ''; E.envoi = false; dire(message); }
+  catch (e) { Object.assign(trouver(t.id) || t, avant); E.envoi = false; dire(e.serveur ? `Non enregistré : ${e.message}` : 'Non enregistré : pas de réseau. Réessaie dans un instant.'); }
+  ecritures++;
+}
+app.addEventListener('click', e => {
+  const b = e.target.closest('button'), d = b?.dataset;
+  if (!b) { if (e.target.matches('[data-fond]')) { E.sel = E.jour = null; rendre(); } return; }
+  const t = E.sel && trouver(E.sel);
+  if (d.trajet) { E.sel = d.trajet; E.ouvertLe = Date.now(); }
+  else if (d.jour) { E.jour = d.jour; E.ouvertLe = Date.now(); }
+  else if ('fermer' in d) { if (E.sel) E.sel = null; else E.jour = null; }
+  else if ('qui' in d && t) { const qui = d.qui || null; if (qui === t.qui) return; E.sel = null; return changer(t, { geste: 'attribuer', qui }, { qui }, qui ? `${qui} s’occupe du départ de ${heure(t.h)}` : `Départ de ${heure(t.h)} à attribuer`); }
+  else if ('fait' in d && t) { E.sel = null; return changer(t, { geste: 'fait', fait: !t.fait }, { fait: !t.fait }, t.fait ? 'Marqué pas encore fait' : 'Marqué fait'); }
+  else if ('bascule' in d) { E.vue = E.vue === 'mois' ? 'jour' : 'mois'; E.mois = auj().slice(0, 7); if (E.vue === 'mois') relire(); }
+  else if (d.mois) { const [a, m] = E.mois.split('-').map(Number); E.mois = new Date(Date.UTC(a, m - 1 + +d.mois, 1, 12)).toISOString().slice(0, 7); relire(); }
+  rendre();
+});
+addEventListener('pointerdown', () => { E.dernierGeste = E.ouvertLe = Date.now(); });
+
+/* ---------- Battement ---------- */
+let jourVu = auj(), rechargeLe = '';
+setInterval(() => {
+  const n = Date.now();
+  if ((E.sel || E.jour) && n - E.ouvertLe > FEUILLE) E.sel = E.jour = null;
+  if (E.vue === 'mois' && n - E.dernierGeste > RETOUR) E.vue = 'jour';
+  if (auj() !== jourVu) { jourVu = auj(); relire(); relireMeteo(); }
+  // À 4 h, la page se recharge pour prendre la dernière version, seulement si le site répond.
+  if (hmIci().startsWith('04:') && rechargeLe !== auj()) { rechargeLe = auj(); if (n - ouverte > 36e5) fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) location.reload(); }).catch(() => { }); }
+  rendre();
+}, 5e3);
+const ouverte = Date.now();
+setInterval(relire, RELIRE); setInterval(relireMeteo, 20 * 60e3);
+addEventListener('online', () => { relire(); relireMeteo(); }); addEventListener('resize', rendre);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) relire(); });
+addEventListener('hashchange', () => location.reload());
+rendre(); relire().then(relireMeteo);
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // Plan du jour, délégations, réglages (notifications, calendriers, sauvegardes, Jira), file hors ligne.
 import { SUPABASE_URL } from './config.js';
 import { tk, numero, avecNumero } from './tickets.js'; // lot 22 : numéros de tickets
+import { installerCuisine } from './cuisine.js'; // lot 54 : tablette de cuisine
 
 export function installerExtras(c) {
   const { sb, S, $, esc, toast, parId, aujourdhui, plusJours, jourDate, cleJour, dialogue, rafraichir, liste, ouvert, COULEURS_CAL } = c;
@@ -13,6 +14,7 @@ export function installerExtras(c) {
     if (error) { toast('Échec : ' + error.message); return false; }
     return true;
   }
+  const CUISINE = installerCuisine({ sb, S, esc, toast, reglage, ecrireReglage }); // lot 54
   async function appeler(fonction, corps = {}) {
     const { data, error } = await sb.functions.invoke(fonction, { body: corps });
     if (error) throw error;
@@ -131,6 +133,7 @@ export function installerExtras(c) {
             <p>Ajoute ce lien dans Outlook : <b>Calendrier › Ajouter un calendrier › À partir d’Internet</b>. Tes événements, tâches planifiées et trajets apparaîtront dans un calendrier « ORBITE », mis à jour automatiquement.</p>
             <div class="rangee"><input readonly value="${esc(lienCal)}" id="lienCal" aria-label="Lien du calendrier"><button class="btn" id="copierCal">Copier</button></div>
             <p class="aide">Ce lien est privé : toute personne qui l’a peut lire ton agenda ORBITE.</p></div>`)}
+          ${bloc('Tablette cuisine', null, CUISINE.contenu())}
           ${bloc('Calendriers importés', null, `<div class="reglage">
             <p>Colle le lien <b>iCal (.ics)</b> d’un calendrier pour voir ses événements dans ORBITE. Ils sont relus chaque heure.</p>
             <p class="aide"><b>Google Agenda</b> (sur ordinateur) : Paramètres › clique le calendrier à gauche › <b>Intégrer l’agenda</b> › « Adresse secrète au format iCal ».<br>
@@ -158,6 +161,7 @@ export function installerExtras(c) {
     $('#testNotif').onclick = async () => { try { const r = await appeler('rappels', { test: true }); toast(r.envoyes ? 'Notification envoyée' : (r.raison || 'Aucun appareil abonné')); } catch (e) { toast('Échec : ' + e.message); } };
     $('#hMatin').onchange = async e => { if (await ecrireReglage('rappel_heure', +e.target.value)) toast(`Résumé à ${e.target.value} h`); };
     $('#hSoir').onchange = async e => { if (await ecrireReglage('rappel_soir_heure', +e.target.value)) toast(`Rappel à ${e.target.value} h`); };
+    CUISINE.brancher(v); // lot 54
     // Calendriers
     $('#copierCal').onclick = async () => { try { await navigator.clipboard.writeText($('#lienCal').value); toast('Lien copié'); } catch { $('#lienCal').select(); } };
     const synchroniser = async (bouton) => {

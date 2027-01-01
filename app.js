@@ -399,7 +399,7 @@ async function retirerSuivanteSiRouverte(a, statut) {
 // Les blocs sont déplacés tels quels : leurs boutons restent branchés.
 const ONGLETS_REGLAGES = [
   ['general', 'Général', ['Thème', 'Notifications', 'Domaines de vie']],
-  ['agenda', 'Agenda', ['Calendriers importés', 'ORBITE dans Outlook', 'Classement automatique', 'Patron de rencontre', 'Transports', 'Horaires']],
+  ['agenda', 'Agenda', ['Calendriers importés', 'ORBITE dans Outlook', 'Classement automatique', 'Patron de rencontre', 'Transports', 'Horaires', 'Tablette cuisine']],
   ['travail', 'Travail', ['Menu d’interruption', 'Registre']],
   ['connexions', 'Connexions', ['Jira', 'Spotify']],
   ['donnees', 'Données', ['Sauvegardes', 'Hors ligne']],
